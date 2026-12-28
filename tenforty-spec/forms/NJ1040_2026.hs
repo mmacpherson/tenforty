@@ -1,4 +1,4 @@
--- | Full-year residents, NJ-1040 and Worksheets D, F, G and H.
+-- | Full-year residents, NJ-1040 and Worksheets A–D, F, G and H.
 -- https://nj.gov/treasury/taxation/pdf/current/1040i.pdf (2026)
 module NJ1040_2026 (nj1040_2026, njInputs) where
 
@@ -8,7 +8,7 @@ import StateTaxTable
 import TenForty
 
 njInputs :: [Text]
-njInputs = map ("nj_1040_" <>) ["Age62", "Partner62", "PartnerPension", "PartnerOther", "Students", "Treasury", "OtherMuni", "Medical", "Property", "Rent", "AgeOnly", "OtherUnearned", "SpecialEligible"]
+njInputs = map ("nj_1040_" <>) ["Age62", "Partner62", "PartnerPension", "PartnerOther", "Students", "Treasury", "OtherMuni", "Medical", "Property", "Rent", "AgeOnly", "OtherUnearned", "SpecialEligible", "WageAdd", "IraA", "IraB", "ValueA", "ValueB", "BasisA", "BasisB", "Contributed", "Recovered", "Employer", "Expected"]
 
 -- Page 63, columns 1/3 and 2/4/5 respectively.
 single, joint :: Table
@@ -43,14 +43,50 @@ nj1040_2026 = form "nj_1040" 2026 $ do
   ageOnly <- keyInput "AgeOnly" "childless" "Childless, all nonfinancial EIC conditions except age satisfied"
   residual <- keyInput "OtherUnearned" "unearned" "Other taxable unearned income included in NJ total income"
   specialEligible <- keyInput "SpecialEligible" "eligible" "Special Exclusion qualification established for the household"
+  njWageAdd <- keyInput "WageAdd" "resident" "New Jersey box 16 excess over federal wages"
+  njIraA <- keyInput "IraA" "resident" "Filer traditional IRA distributions"
+  njIraB <- keyInput "IraB" "resident" "Spouse traditional IRA distributions"
+  njValueA <- keyInput "ValueA" "resident" "Filer year-end IRA value"
+  njValueB <- keyInput "ValueB" "resident" "Spouse year-end IRA value"
+  njBasisA <- keyInput "BasisA" "resident" "Filer opening NJ IRA basis"
+  njBasisB <- keyInput "BasisB" "resident" "Spouse opening NJ IRA basis"
+  njContributed <- keyInput "Contributed" "resident" "Employee NJ pension contributions"
+  njRecovered <- keyInput "Recovered" "resident" "Prior NJ pension basis recovery"
+  njEmployer <- keyInput "Employer" "resident" "Employer also contributed"
+  njExpected <- keyInput "Expected" "resident" "Stipulated pension expected return"
   let fed f k = importForm (lineRef f k)
       zero = dollars 0
       pair a b = byStatusE (byStatus a b a b b)
       amount s j m = byStatusE (fmap dollars (byStatus s j m s s))
       income = fed "us_schedule_1"
-      wages = fed "wages" "L1z"
-      pension = fed "wages" "L5b"
-      eligible = age .+. partner
+      annual = fed "wages" "L5b"
+      proportion x y = ifPos y (dollars 1 .*. (x ./. y)) zero
+      -- NJ-1040 p. 15, Worksheet C separately for each owner.
+      ira prefix gross value basis = do
+        let entry n = interior (LineId (prefix <> n)) "ira"
+        assets <- entry "3" (value .+. gross)
+        earnings <- entry "5" (assets .-. basis)
+        fraction <- entry "6" (proportion earnings assets)
+        included <- entry "7" (gross .*. (fraction ./. dollars 1))
+        recovered <- entry "8" (gross .-. included)
+        _ <- entry "Remaining" (basis .-. recovered)
+        pure (included, recovered)
+  wages <- interior "L15" "wages" (fed "wages" "L1z" .+. njWageAdd)
+  (iraA, exemptA) <- ira "CA" njIraA njValueA njBasisA
+  (iraB, exemptB) <- ira "CB" njIraB njValueB njBasisB
+  -- Pages 13–14, level payments for a full year. Use the original
+  -- contribution for the method test and the unrecovered amount for the limit.
+  receipts <- interior "A1" "receipts" (annual .*. rate 3)
+  difference <- interior "A3" "difference" (receipts .-. njContributed)
+  three <- interior "ThreeYear" "method" (ifPos njEmployer (ifGte difference zero (dollars 1) zero) zero)
+  ratio <- interior "B3" "fraction" (proportion njContributed njExpected)
+  let opening = njContributed .-. njRecovered
+  recovered <- interior "RecoveredNow" "excluded" (smallerOf opening (ifPos three annual (annual .*. (ratio ./. dollars 1))))
+  _ <- interior "RemainingBasis" "pension" (opening .-. recovered)
+  annuity <- interior "TaxablePension" "pension" (annual .-. recovered)
+  pension <- interior "L20a" "taxable" (annuity .+. iraA .+. iraB)
+  _ <- interior "L20b" "excluded" (recovered .+. exemptA .+. exemptB)
+  let eligible = age .+. partner
       aged = fed "us_schedule_1a" "Filer65" .+. fed "us_schedule_1a" "Spouse65"
       children = fed "us_form_8812" "L4" .+. students
   exemptions <- interior "L13" "exemptions" (amount 1000 2000 1000 .+. (aged .+. fed "wages" "FilerBlind" .+. students) .*. rate 1000 .+. children .*. rate 1500)
@@ -79,14 +115,14 @@ nj1040_2026 = form "nj_1040" 2026 $ do
           )
           zero
   let qualifying household spouse = ifPos age (household .-. spouse) zero .+. ifPos partner spouse zero
-  owned <- interior "ExA" "eligible" (qualifying pension other)
+  owned <- interior "ExA" "eligible" (qualifying pension (other .+. iraB))
   cap <- interior "ExB" "limit" (chart owned)
   excluded <- interior "L28a" "pension" (cents (smallerOf owned cap))
   -- Page 4: round the return entry, keeping Worksheet D line 1 exact.
   maximumD <- interior "D1" "maximum" (chart total)
   unused <- interior "D3" "unused" (maximumD .-. excluded)
   earnings <- interior "D8" "earnings" (wages .+. business)
-  remaining <- interior "Remaining" "eligible_other" (qualifying total (partnerOther .+. other) `subtractNotBelowZero` excluded)
+  remaining <- interior "Remaining" "eligible_other" (qualifying total (partnerOther .+. other .+. iraB) `subtractNotBelowZero` excluded)
   let onlyOne = byStatusE (byStatus zero (ifPos age (ifPos partner zero (dollars 1)) partner) zero zero zero)
       unclaimed = ifPos onlyOne (smallerOf remaining (max0 unused)) (max0 unused)
   d9 <- interior "D9" "unclaimed" (ifGte (dollars 3000) earnings unclaimed zero)

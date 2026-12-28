@@ -67,3 +67,6 @@ and the recorded E09 conflict.
   Only the transcribed figures are published evidence. Compare primary
   columns, keeping exact chart products. Exclude literal alternatives
   and hypothetical results below the filing threshold.
+
+See [wage and retirement transfers](transfers/evidence.md) for unequal wage
+boxes, separate IRA ownership, and pension basis recovery.
