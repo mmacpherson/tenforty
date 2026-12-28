@@ -29,7 +29,7 @@ pins the finite-difference agreement on the runtime directly.
 import math
 
 import pytest
-from hypothesis import assume, given, settings
+from hypothesis import assume, example, given, settings
 from hypothesis import strategies as st
 
 from tenforty import GraphDirectionalError, GraphResourceError, evaluate_return
@@ -171,7 +171,16 @@ def _tested_slopes(wrt: str, case: dict):
         assert isinstance(error.__cause__, GraphResourceError)
         assert any(0 < case[name] < 1e-100 for name in INCOME_NATURALS)
         assert error.field == wrt
-        assert backend.gradients(request, "total_tax")[wrt] is None
+        try:
+            rates = backend.gradients(request, "total_tax")
+        except GraphResourceError as point_error:
+            # A planning twin can have a slope even if a return field is
+            # too small for a float. Require the identical forward failure.
+            with pytest.raises(GraphResourceError) as forward:
+                _total_tax(case)
+            assert point_error.as_dict() == forward.value.as_dict()
+        else:
+            assert rates[wrt] is None
     else:
         yield exact
 
@@ -182,6 +191,17 @@ def _tested_slopes(wrt: str, case: dict):
     filing_status=st.sampled_from(FEDERAL_STATUSES),
     wrt=st.sampled_from(INCOME_NATURALS),
     incomes=_INCOME_VECTOR,
+)
+@example(
+    filing_status="Widow(er)",
+    wrt="w2_income",
+    incomes=dict.fromkeys(INCOME_NATURALS, 0.0)
+    | dict(
+        self_employment_income=5e-324,
+        long_term_capital_gains=126979.0,
+        schedule_1_income=123230.0,
+        rental_income=6.485593797885012e-109,
+    ),
 )
 def test_autodiff_matches_finite_difference(filing_status, wrt, incomes):
     """Where the path is locally linear, the gradient equals its slope.
