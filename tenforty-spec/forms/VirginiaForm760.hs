@@ -9,7 +9,7 @@
 --
 -- * Filing status (p. 8; tax.virginia.gov/filing-status): federal Single, Head
 --   of Household and Qualifying Widow(er) file Virginia Filing Status 1.
--- * Rounding (p. 8): every amount entered is rounded to the nearest dollar,
+-- * Rounding (p. 9): every amount entered is rounded to the nearest dollar,
 --   50 cents up. Line 16 is "round to whole dollars" on the form.
 -- * Exemptions (p. 8): Section A is $930 for you, your spouse on Filing Status
 --   2 only (form label "Spouse if Filing Status 2"), and each dependent;
@@ -130,7 +130,10 @@ virginiaForm760 year = form "va_760" (vyYear year) $ do
   -- AFAGI: federal AGI less taxable Social Security and Tier 1 benefits.
   ageExcess <- interior "AgeIncomeExcess" "age_income_excess" ((l1 .-. l5) `excessOf` incomeLimit)
   let incomeBased = max0 ((incomeClaimants .*. rate 12000) .-. ageExcess)
-  l4 <- interior "L4" "age_deduction" ((flatClaimants .*. rate 12000) .+. incomeBased)
+      -- Worksheet line 15 and Dollar Amounts (pp. 9–10): enter
+      -- each spouse's half in a separate whole-dollar box.
+      entered = ifGte incomeClaimants (dollars 2) (roundE (incomeBased .*. rate 0.5) .*. rate 2) incomeBased
+  l4 <- interior "L4" "age_deduction" ((flatClaimants .*. rate 12000) .+. entered)
   l7 <- roundE <$> rawFact DollarsUnit "L7" "subtractions" "Subtractions from Schedule ADJ line 7"
   l8 <- interior "L8" "total_subtractions" (sumOf [l4, l5, l6, l7])
   l9 <- keyOutput "L9" "va_agi" "Virginia adjusted gross income" (l3 .-. l8)
