@@ -3456,7 +3456,9 @@ def marginal_rate(
 ) -> float:
     """Compute marginal tax rate via autodiff (graph backend only).
 
-    This computes the derivative of `output` with respect to `wrt`. A state
+    The exact graph follows an increase in `wrt` and rounds the planning
+    slope of `output` to a float once. At a smooth point this gives the
+    derivative. At a jump the rate excludes the size of the jump. A state
     return outside graph scope, which graph is not yet validated for, raises
     ``UnsupportedReturnError`` before computing unless ``allow_unvalidated=True``.
     Whole-dollar rounding on a line carries an identity planning slope, so
@@ -3465,7 +3467,8 @@ def marginal_rate(
 
     If increasing the input from zero directly requires a missing state
     fact, a state or combined rate raises UnsupportedInputError with code
-    required_fact. Federal-only rates remain available.
+    required_fact. Federal-only rates remain available. An unavailable
+    exact direction raises GraphDirectionalError naming the input and output.
     """
     if wrt in _DISCRETE_INPUTS:
         raise ValueError(f"{wrt} is discrete and cannot be differentiated")
@@ -3594,9 +3597,8 @@ def marginal_rates(
 ) -> dict[str, float | None]:
     """Compute marginal rates for every continuous public input.
 
-    Smooth inputs are differentiated together in one reverse pass per resolved
-    output. At a piecewise boundary, affected entries use the composed
-    function's right-hand derivative, matching :func:`marginal_rate`. A state
+    Each input uses the same exact planning rule as :func:`marginal_rate`.
+    Unavailable directions have value None. A state
     return outside graph scope, which graph is not yet validated for, raises
     ``UnsupportedReturnError`` before computing unless ``allow_unvalidated=True``.
     Whole-dollar rounding on a line carries an identity planning slope, so

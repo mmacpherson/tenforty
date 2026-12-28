@@ -409,7 +409,11 @@ def test_released_2025_diagnostic():
     exact = _input_runtime(request, exact=True)[0]
     axes = GraphBackend()._input_nodes(request, "w2_income")
     assert exact._planning_rate(["us_1040_L24_total_tax"], axes) == 0.12
-    assert marginal_rate(**args) == pytest.approx(0.12 + 0.15)
+    assert marginal_rate(**args) == 0.12
+    raw = _input_runtime(request, exact=False)[0]
+    assert raw.gradient_multi_output(["us_1040_L24_total_tax"], axes) == pytest.approx(
+        0.12 + 0.15
+    )
 
 
 def test_positive_gain_inside_fifteen_percent_band(loaded):
