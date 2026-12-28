@@ -282,18 +282,28 @@ use `FamilyCredits` in `investment_eic`. Replace the same-child and
 equal-box confirmations with the family confirmations and the payroll
 confirmation. All CTC children must count for EIC. Other dependents may
 include older children and parents. Supply at most four dependents and
-up to $500,000 of wages ($95,000 with three or more CTC children).
-Confirm non-earned, noninvestment Schedule 1 other income, equal boxes
-1 and 5 and covered wages capped at the wage base. Only with three or
-more CTC children, also confirm `NoAdditionalMedicareOrRailroadWithholding`
-and ordinary employee withholding rounded half up annually per owner
-and box. Supply the separate-filer living answer when Schedule R could
-apply, in addition to the EIC residence facts.
+use the [family combinations](../tests/fixtures/family-credits-2026/gaps/evidence.md)
+for age and blindness, Schedule 1-A amounts and special gains.
+Confirm non-earned, noninvestment Schedule 1 other income with
+`OtherLine9NonEarned`. An unclassified amount, employee pay or farm
+income cannot use this confirmation. Supply the separate-filer living
+answer when Schedule R could apply, in addition to EIC residence facts.
+A childless separate filer on this path has zero EIC.
+
+Use equal boxes 1 and 5 and covered wages capped at the wage base.
+With three or more CTC children and household wages up to $125,000,
+confirm `NoAdditionalMedicareOrRailroadWithholding` and use ordinary
+employee withholding rounded half up annually per owner and box.
+Above that wage range omit the withholding confirmation. Preparation
+requires wages less business losses alone to make Schedule 8812 line 20
+at least the full $1,700 per child, so Part II-B cannot affect line 28.
+The ordinary wage and separate-return limits still apply.
 
 For the [combined credit limit worksheets](../tests/fixtures/credit-order-2026/evidence.md),
 supply the `chain` field of `FamilyCredits` with a `CreditChain` for
-Single or joint filers with one or two qualifying children. Use ordinary
-facts plus the chain confirmations in place of `NoOtherCreditsOrTaxes`
+Single or joint filers with one or two qualifying children and up to
+$500,000 in wages. Use ordinary facts plus the chain confirmations
+in place of `NoOtherCreditsOrTaxes`
 and the family payroll confirmation. Supply eligible care expenses and
 each earner's elective deferrals (up to $1,000). Here boxes 3 and 5
 equal box 1 plus deferrals. Use no investment income. This path permits
