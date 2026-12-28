@@ -1,0 +1,359 @@
+"""The estimate ledger is separate from private worksheet attestations."""
+
+from collections.abc import Callable
+from dataclasses import dataclass, field
+
+from tenforty.models import Assumption
+from tests.development_runner import DevelopmentRefusalError
+
+
+@dataclass(frozen=True)
+class Rule:
+    """One omission decision, keyed to the fact named in the brief."""
+
+    source: str
+    treatment: str
+    parameters: str = ""
+    scope: str = ""
+    open_decision: bool = False
+    departure: bool = False
+    apply: Callable | None = None
+
+
+def _reject(field_name, rule):
+    raise DevelopmentRefusalError(
+        RULES[rule].treatment, stage="prepare", field=field_name
+    )
+
+
+def _owners(v, estimate):
+    split = v["filer_self_employment_income"] is not None
+    if not split and not any(
+        v[k]
+        for k in ("self_employment_income", "qbi_w2_wages", "qbi_ubia", "qbi_is_sstb")
+    ):
+        return
+    estimate.used.add("owners")
+    estimate.business = True
+    if v["filing_status"] == "Married/Joint":
+        if not split:
+            v.update(
+                filer_self_employment_income=v["self_employment_income"],
+                spouse_self_employment_income=0,
+                self_employment_income=0,
+            )
+        for owner in ("filer", "spouse"):
+            key = owner + "_social_security_wages"
+            if v[key] is None:
+                if split and v["w2_income"]:
+                    _reject(key, "owners")
+                v[key] = 0
+
+
+def _children(v, estimate):
+    if v["num_dependents"] > 4:
+        _reject("num_dependents", "counts")
+    if v["num_ctc_dependents"] is None:
+        v["num_ctc_dependents"] = v["num_dependents"]
+        if v["num_dependents"]:
+            estimate.used.add("children")
+
+
+def _eic(v, estimate):
+    estimate.used.add("eic")
+    eligible = v["eitc_eligible"]
+    if eligible is False:
+        estimate.eic = False
+    elif eligible and v["num_eitc_children"] is not None:
+        estimate.eic = v["filing_status"] != "Married/Sep"
+
+
+def _counts(v, estimate):
+    if (
+        estimate.eic
+        and not v["num_ctc_dependents"] <= v["num_eitc_children"] <= v["num_dependents"]
+    ):
+        estimate.used.add("counts")
+        estimate.eic = None
+
+
+def _other(v, estimate):
+    if (v["num_dependents"] or estimate.eic) and v["schedule_1_income"]:
+        _reject("schedule_1_income", "rent")
+
+
+RULES = {
+    "route": Rule(
+        "Scalar contract",
+        "Select 2026 explicitly. Federal auto or graph only. Reject other years, states, state detail, OTS and non-raising error modes. Unvalidated opt-in cannot enable a year.",
+        "year state backend state_facts state_adjustment allow_unvalidated on_error",
+        departure=True,
+    ),
+    "status": Rule(
+        "Residency, community allocation and qualifying status",
+        "Estimate a full-year resident return with the stated filing status and amounts already allocated. Omitted status means Single.",
+        "filing_status",
+        "ResidentAllYear StatusVerified StatusAndStandardDeductionVerified NoCommunityAllocation",
+    ),
+    "scope": Rule(
+        "Care, HSA, saver, repayments and other credits",
+        "Exclude additional income, adjustments, AMT preferences, repayments, care, HSA, saver and other unmodeled taxes and credits. Dependent exemptions have no federal effect.",
+        "dependent_exemptions taxable_interest tax_exempt_interest incentive_stock_option_gains",
+        "NoOtherIncomeOrAdjustments NoOtherAMTItems NoCreditsBeyondAgeOrOtherTaxes",
+    ),
+    "charity": Rule(
+        "Non-itemizer charity, new line 12f",
+        "Estimate without a line 12f deduction when taking Standard.",
+        scope="NoLine12fCharity",
+        open_decision=True,
+    ),
+    "components": Rule(
+        "Non-tax components before section 68",
+        "Use amounts net of component limits and before section 68. Refuse unresolved section 68 elections at the Schedule A screen.",
+        scope="BeforeSection68 NonTaxAmountsNetOfComponentLimits",
+        open_decision=True,
+        departure=True,
+    ),
+    "participation": Rule(
+        "Active business and material participation",
+        "Refuse MaterialParticipation if the minimum can bind, including the equality screen and mixed-sign owner controls.",
+        scope="MaterialParticipation",
+        open_decision=True,
+        departure=True,
+    ),
+    "elections": Rule(
+        "Nonstandard benefit or investment election",
+        "Model current-year net benefits and ordinary gain elections only. Unsupported elections require refusal if identified. Aggregates cannot reveal them.",
+        scope="NetSSA1099NoRepaymentOrLumpSumElection NoWorksheetExclusionsOrSpecialAdjustments",
+        open_decision=True,
+    ),
+    "medicare": Rule(
+        "Box 5",
+        "Use household box 1 as total box 5. The model needs only their totals for Medicare tax.",
+        "w2_income",
+    ),
+    "owners": Rule(
+        "Joint earnings and covered wages",
+        "One Schedule SE on unsplit profit. Count capped wages for a nonjoint owner and no covered wages for an unsplit joint business. Split profits require both covered amounts with wages. Refuse an incompatible split.",
+        "self_employment_income filer_self_employment_income spouse_self_employment_income filer_social_security_wages spouse_social_security_wages",
+        "CoveredWagesEqualCappedBox1",
+        departure=True,
+        apply=_owners,
+    ),
+    "payroll": Rule(
+        "Boxes 4 and 6 and ACTC eligibility",
+        "Leave line 28 undetermined. Do not estimate payroll withholding or a refund.",
+    ),
+    "deduction": Rule(
+        "MFS spouse itemizes, spouse age or blindness eligibility",
+        "Auto compares deduction amounts and takes Standard on ties. Separate filers must choose Itemized if required. Otherwise assume Standard available. Age and blind flags assert qualifying boxes.",
+        "standard_or_itemized filer_65_or_older spouse_65_or_older filer_blind spouse_blind",
+        "SpouseNotItemizing SpouseNoGrossIncomeNotFilingNotClaimable",
+    ),
+    "living": Rule(
+        "Living arrangement on M",
+        "Require lived_with_spouse for positive benefits or a contingent age credit on separate returns.",
+        "lived_with_spouse",
+    ),
+    "children": Rule(
+        "CTC subset, ages and IDs",
+        "Count all dependents as qualifying children when the subset is omitted. Zero explicitly selects only other dependents.",
+        "num_dependents num_ctc_dependents",
+        apply=_children,
+    ),
+    "eic": Rule(
+        "EIC eligibility and child count",
+        "Leave federal_earned_income_credit (line 27a) undetermined without both facts, except explicit ineligibility gives zero. True asserts the demographic rules including childless Rule 11. Separate returns exclude the separated-spouse exception.",
+        "eitc_eligible num_eitc_children",
+        apply=_eic,
+    ),
+    "counts": Rule(
+        "EIC eligibility and child count",
+        "Refuse more than four dependents. Leave EIC undetermined if the count cannot be represented as qualifying children plus additional dependents within the four-person evidence.",
+        departure=True,
+        apply=_counts,
+    ),
+    "rent": Rule(
+        "Rental participation, losses, investment expenses and signed other income",
+        "Use allowed net passive rent with no investment expenses. Other income is outside investment income. Refuse unclassified other income with family credits. Refuse potential excess business losses without the Form 461 classification.",
+        "rental_income schedule_1_income",
+        "PassiveRentAndNoInvestmentExpenses OtherIncomeIsNoninvestment SignedLine9Verified",
+        departure=True,
+        apply=_other,
+    ),
+    "business": Rule(
+        "Business qualification, loss carryovers and SSTB",
+        "Use domestic regular-method Schedule C with allowed losses, no carryovers and supplied expensed wages and qualified basis. Require explicit SSTB status above the threshold even though the signature defaults to false. Refuse two businesses requiring 8995-A.",
+        "qbi_is_sstb qbi_w2_wages qbi_ubia",
+        "DomesticNonfarm RegularSEMethod LossesFullyAllowed NoOtherQBIOrCarryovers NoBusinessWagesOrUBIA VerifiedBusinessWagesAlreadyExpensed VerifiedQualifiedPropertyBasis NoQBIOrCarryovers AcceptDraft8995 AcceptDraft8995A",
+        departure=True,
+    ),
+    "gains": Rule(
+        "Gain character, carryovers and AMT basis",
+        "Use final eligible components and equal AMT basis without Form 4952 adjustments. Total dividends include the qualified portion.",
+        "ordinary_dividends qualified_dividends short_term_capital_gains long_term_capital_gains collectibles_gain unrecaptured_section_1250_gain",
+        "EligibleQualifiedDividends FinalScheduleDComponents NoForm4952OrBasisDifference AcceptDraftGainWorksheets",
+    ),
+    "salt": Rule(
+        "SALT exclusions, legacy AMT split",
+        "No excluded income added to SALT MAGI. Allow the legacy non-tax total equally for AMT unless a structured split is supplied instead.",
+        "federal_itemized itemized_deductions state_and_local_taxes",
+        "NoSALTExclusions AcceptDraftScheduleA",
+    ),
+    "distribution": Rule(
+        "Taxable distribution portions, early tax, disability, Schedule R line 13b",
+        "Require taxable portions for positive distributions. Estimate qualified plans with rollover or basis recovery, no additional distribution taxes, no disability wages or credit and zero Schedule R line 13b.",
+        "ira_distributions taxable_ira_distributions pensions taxable_pensions unemployment_compensation social_security_benefits",
+        "UntaxedIRAIsRolloverOrBasis UntaxedPensionIsCodeCostRecovery QualifiedPlansOnly NoEarlyDistributionTax NoMissedDistributionTax NoPreRetirementDisabilityPension NoOtherScheduleRExclusions AgeRouteOnlyNoDisabilityCredit NoDisabilityOrNontaxableBenefits",
+    ),
+    "qualified": Rule(
+        "Scalar contract, Schedule 1-A",
+        "Use qualified amounts only. Tips and overtime are included in wages.",
+        "qualified_tips qualified_overtime vehicle_loan_interest",
+        "AmountsEligibleAndFullyAllowed",
+    ),
+    "claim": Rule(
+        "Lift 5 dependent screen",
+        "Claimable flags default to false. Refuse joint claims by either spouse, surviving spouse claims and claimable unearned income over $2,700. Claimable with benefits, other income or ISO also awaits evidence.",
+        "filer_claimable_as_dependent spouse_claimable_as_dependent",
+        "NotClaimable ClaimableStatusVerified",
+        open_decision=True,
+        departure=True,
+    ),
+}
+
+
+@dataclass
+class Estimate:
+    """Resolve the scalar estimate without manufacturing verified flags."""
+
+    used: set[str] = field(default_factory=set)
+    business: bool = False
+    require_type: bool = False
+
+    eic: bool | None = None
+
+    @classmethod
+    def resolve(cls, values, supplied):
+        """Apply the ordered policies to a fresh scalar binding."""
+        estimate = cls({"scope", "living", "payroll"})
+        if values["w2_income"]:
+            estimate.used.add("medicare")
+        for rule in RULES.values():
+            if rule.apply:
+                rule.apply(values, estimate)
+        estimate.require_type = estimate.business and "qbi_is_sstb" not in supplied
+        return estimate
+
+    def check_minimum(self, values, lines):
+        """Require participation if either treatment could affect the minimum."""
+        # A loss belonging to a nonparticipant can change the active sum.
+        opposite_signs = values["spouse_self_employment_income"] and (
+            (values["filer_self_employment_income"] < 0)
+            != (values["spouse_self_employment_income"] < 0)
+        )
+        # Include equality conservatively. The output float can hide a
+        # rational phase-in value just below the minimum.
+        if lines["limited"] <= 400 and (lines["minimum"] or opposite_signs):
+            _reject("MaterialParticipation", "participation")
+
+    def credit_inputs(self, values, wages):
+        """Use 8812 and line 27a only. No claim is made on line 28."""
+        ct = values["num_ctc_dependents"]
+        return dict(
+            us_form_8812_L4=ct,
+            us_form_8812_L6=values["num_dependents"] - ct,
+            us_form_8812_AutoLimit=1,
+            refunds_L18a=wages / 100,
+            refunds_OtherQC=values["num_eitc_children"] - ct if self.eic else 0,
+            refunds_Barred=int(self.eic is False),
+        )
+
+    def account(self, names):
+        """Fail closed if a new worksheet condition lacks an estimate rule."""
+        for name in names:
+            for key, rule in RULES.items():
+                if name in rule.scope.split():
+                    self.used.add(key)
+                    break
+            else:
+                raise DevelopmentRefusalError(
+                    "No estimate policy", stage="prepare", field=name
+                )
+
+    def records(self, values):
+        """Report material estimates without suggesting unused income sources."""
+        if not self.business:
+            self.used.difference_update({"business", "participation"})
+        if values["filing_status"] != "Married/Sep":
+            self.used.discard("living")
+        if values["standard_or_itemized"] == "Standard":
+            self.used.difference_update({"components", "salt"})
+        if values["standard_or_itemized"] == "Itemized":
+            self.used.discard("charity")
+        if not any(values[k] for k in RULES["distribution"].parameters.split()):
+            self.used.discard("distribution")
+        if not any(values[k] for k in RULES["qualified"].parameters.split()):
+            self.used.discard("qualified")
+        if "gains" in self.used:
+            self.used.add("elections")
+
+        return tuple(
+            Assumption(
+                id=f"preview.{key}",
+                state=None,
+                input_path=None,
+                value="estimate",
+                text=RULES[key].treatment,
+            )
+            for key in sorted(self.used)
+        )
+
+
+MARKER = "## Public argument rehearsal"
+
+
+def render(signature):
+    """Render the same rules used for admission, including scalar defaults."""
+    rows = [
+        MARKER,
+        "",
+        "Private estimates only. The source column identifies the omitted-facts rows of the 26 December 2026 path-combination brief, supplemented by the scalar contract and dependent screen. Defaults follow each argument. Records describe estimate conventions and do not certify caller facts. Departure marks a difference from 2025. Open marks a pending decision.",
+        "",
+        "| Record or rule | Source and omitted arguments | Treatment | Decision |",
+        "|---|---|---|---|",
+    ]
+    for key, rule in RULES.items():
+        params = ", ".join(
+            f"`{k}={signature.parameters[k].default!r}`"
+            for k in rule.parameters.split()
+        )
+        flags = [
+            label
+            for label, active in (
+                ("Open", rule.open_decision),
+                ("Departure", rule.departure),
+            )
+            if active
+        ]
+        rows.append(
+            f"| `preview.{key}` | {rule.source}{(' ' + params) if params else ''} | {rule.treatment} | {', '.join(flags) or 'Convention'} |"
+        )
+    return "\n".join(rows) + "\n\n"
+
+
+if __name__ == "__main__":
+    from inspect import signature
+
+    from scripts.generate_federal_preview import MARKER as manifest_marker
+    from scripts.generate_federal_preview import PAGE
+    from tenforty import evaluate_return
+
+    text = PAGE.read_text(encoding="utf-8")
+    start = text.split(manifest_marker)[0].split(MARKER)[0]
+    PAGE.write_text(
+        start
+        + render(signature(evaluate_return))
+        + text[text.index(manifest_marker) :],
+        encoding="utf-8",
+    )

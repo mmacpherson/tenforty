@@ -73,7 +73,7 @@ can still be calculated for the subsets below.
 | `long_term_capital_gains` | Subset | Signed line 15 total including both special parts. Only the allowed net loss reaches 1040 line 7a and Form 8960. |
 | `collectibles_gain` | Subset | Final Schedule D line 18 amount after the 28% Rate Gain Worksheet. Supply the result yourself. |
 | `unrecaptured_section_1250_gain` | Subset | Final line 19 amount. Together with line 18 it cannot exceed the long-term gain. |
-| `rental_income` | Subset | Fully allowed passive net rent or loss outside qualified business income (QBI). A loss cannot reduce other EIC investment categories. |
+| `rental_income` | Subset | Fully allowed passive net rent or loss outside qualified business income (QBI). A loss cannot reduce other EIC investment categories. The Form 461 screen below also applies. |
 | `schedule_1_income` | Subset | Verified signed contribution to Schedule 1 line 9. Family credits require nonnegative, non-earned income of known character. |
 | `incentive_stock_option_gains` | Subset | Form 6251 line 2i exercise adjustment with verified AMT facts. Excluded for claimable filers. Gains combinations allow up to $1.5 million of adjustment. |
 
@@ -178,6 +178,24 @@ and investment combinations. That test and wage-only health savings
 account cases have extra questions in the reference below. They do not
 add care, saver or health savings account inputs to the release contract.
 
+### Potential excess business losses
+
+[Form 461](https://www.irs.gov/pub/irs-pdf/f461.pdf) lines 14–16 use net
+business losses above $256,000 ($512,000 joint). The $128,000 single-line
+test in the [instructions](https://www.irs.gov/pub/irs-pdf/i461.pdf)
+determines when to file the form. It does not limit the deduction.
+
+The estimate nets both Schedule C amounts and includes potential losses
+from rent and signed other income. Wages and capital losses stay out.
+It cannot attribute unclassified gains to a business. If the rental loss
+can put the return over the limit, the private worksheet requires
+`RentalNotBusiness461` to exclude it, separately from passive loss
+eligibility. The scalar estimate cannot supply this fact. Both paths
+limit the magnitude of net rental income to $1.25 million.
+If the remaining possible loss exceeds the limit, preparation refuses
+the signed other income. The calculation cannot add back an excess on
+Schedule 1 line 8p.
+
 ## Open decisions
 
 Four proposed departures from the 2025 input contract remain open.
@@ -241,6 +259,35 @@ Wage changes also move Medicare and applicable covered wages.
 A tax step can put the target between adjacent cents. Any proposed hit
 or pair of neighbors needs a fresh forward calculation. A rejected
 trial cannot establish that the target is unreachable.
+
+## Public argument rehearsal
+
+Private estimates only. The source column identifies the omitted-facts rows of the 26 December 2026 path-combination brief, supplemented by the scalar contract and dependent screen. Defaults follow each argument. Records describe estimate conventions and do not certify caller facts. Departure marks a difference from 2025. Open marks a pending decision.
+
+| Record or rule | Source and omitted arguments | Treatment | Decision |
+|---|---|---|---|
+| `preview.route` | Scalar contract `year=2025`, `state=None`, `backend='auto'`, `state_facts=None`, `state_adjustment=0.0`, `allow_unvalidated=False`, `on_error='raise'` | Select 2026 explicitly. Federal auto or graph only. Reject other years, states, state detail, OTS and non-raising error modes. Unvalidated opt-in cannot enable a year. | Departure |
+| `preview.status` | Residency, community allocation and qualifying status `filing_status='Single'` | Estimate a full-year resident return with the stated filing status and amounts already allocated. Omitted status means Single. | Convention |
+| `preview.scope` | Care, HSA, saver, repayments and other credits `dependent_exemptions=0.0`, `taxable_interest=0.0`, `tax_exempt_interest=0.0`, `incentive_stock_option_gains=0.0` | Exclude additional income, adjustments, AMT preferences, repayments, care, HSA, saver and other unmodeled taxes and credits. Dependent exemptions have no federal effect. | Convention |
+| `preview.charity` | Non-itemizer charity, new line 12f | Estimate without a line 12f deduction when taking Standard. | Open |
+| `preview.components` | Non-tax components before section 68 | Use amounts net of component limits and before section 68. Refuse unresolved section 68 elections at the Schedule A screen. | Open, Departure |
+| `preview.participation` | Active business and material participation | Refuse MaterialParticipation if the minimum can bind, including the equality screen and mixed-sign owner controls. | Open, Departure |
+| `preview.elections` | Nonstandard benefit or investment election | Model current-year net benefits and ordinary gain elections only. Unsupported elections require refusal if identified. Aggregates cannot reveal them. | Open |
+| `preview.medicare` | Box 5 `w2_income=0.0` | Use household box 1 as total box 5. The model needs only their totals for Medicare tax. | Convention |
+| `preview.owners` | Joint earnings and covered wages `self_employment_income=0.0`, `filer_self_employment_income=None`, `spouse_self_employment_income=None`, `filer_social_security_wages=None`, `spouse_social_security_wages=None` | One Schedule SE on unsplit profit. Count capped wages for a nonjoint owner and no covered wages for an unsplit joint business. Split profits require both covered amounts with wages. Refuse an incompatible split. | Departure |
+| `preview.payroll` | Boxes 4 and 6 and ACTC eligibility | Leave line 28 undetermined. Do not estimate payroll withholding or a refund. | Convention |
+| `preview.deduction` | MFS spouse itemizes, spouse age or blindness eligibility `standard_or_itemized='Auto'`, `filer_65_or_older=False`, `spouse_65_or_older=False`, `filer_blind=False`, `spouse_blind=False` | Auto compares deduction amounts and takes Standard on ties. Separate filers must choose Itemized if required. Otherwise assume Standard available. Age and blind flags assert qualifying boxes. | Convention |
+| `preview.living` | Living arrangement on M `lived_with_spouse=None` | Require lived_with_spouse for positive benefits or a contingent age credit on separate returns. | Convention |
+| `preview.children` | CTC subset, ages and IDs `num_dependents=0`, `num_ctc_dependents=None` | Count all dependents as qualifying children when the subset is omitted. Zero explicitly selects only other dependents. | Convention |
+| `preview.eic` | EIC eligibility and child count `eitc_eligible=None`, `num_eitc_children=None` | Leave federal_earned_income_credit (line 27a) undetermined without both facts, except explicit ineligibility gives zero. True asserts the demographic rules including childless Rule 11. Separate returns exclude the separated-spouse exception. | Convention |
+| `preview.counts` | EIC eligibility and child count | Refuse more than four dependents. Leave EIC undetermined if the count cannot be represented as qualifying children plus additional dependents within the four-person evidence. | Departure |
+| `preview.rent` | Rental participation, losses, investment expenses and signed other income `rental_income=0.0`, `schedule_1_income=0.0` | Use allowed net passive rent with no investment expenses. Other income is outside investment income. Refuse unclassified other income with family credits. Refuse potential excess business losses without the Form 461 classification. | Departure |
+| `preview.business` | Business qualification, loss carryovers and SSTB `qbi_is_sstb=False`, `qbi_w2_wages=0.0`, `qbi_ubia=0.0` | Use domestic regular-method Schedule C with allowed losses, no carryovers and supplied expensed wages and qualified basis. Require explicit SSTB status above the threshold even though the signature defaults to false. Refuse two businesses requiring 8995-A. | Departure |
+| `preview.gains` | Gain character, carryovers and AMT basis `ordinary_dividends=0.0`, `qualified_dividends=0.0`, `short_term_capital_gains=0.0`, `long_term_capital_gains=0.0`, `collectibles_gain=0.0`, `unrecaptured_section_1250_gain=0.0` | Use final eligible components and equal AMT basis without Form 4952 adjustments. Total dividends include the qualified portion. | Convention |
+| `preview.salt` | SALT exclusions, legacy AMT split `federal_itemized=None`, `itemized_deductions=0.0`, `state_and_local_taxes=0.0` | No excluded income added to SALT MAGI. Allow the legacy non-tax total equally for AMT unless a structured split is supplied instead. | Convention |
+| `preview.distribution` | Taxable distribution portions, early tax, disability, Schedule R line 13b `ira_distributions=0.0`, `taxable_ira_distributions=None`, `pensions=0.0`, `taxable_pensions=None`, `unemployment_compensation=0.0`, `social_security_benefits=0.0` | Require taxable portions for positive distributions. Estimate qualified plans with rollover or basis recovery, no additional distribution taxes, no disability wages or credit and zero Schedule R line 13b. | Convention |
+| `preview.qualified` | Scalar contract, Schedule 1-A `qualified_tips=0.0`, `qualified_overtime=0.0`, `vehicle_loan_interest=0.0` | Use qualified amounts only. Tips and overtime are included in wages. | Convention |
+| `preview.claim` | Lift 5 dependent screen `filer_claimable_as_dependent=False`, `spouse_claimable_as_dependent=False` | Claimable flags default to false. Refuse joint claims by either spouse, surviving spouse claims and claimable unearned income over $2,700. Claimable with benefits, other income or ISO also awaits evidence. | Open, Departure |
 
 <!-- Generated by scripts/generate_federal_preview.py -->
 
@@ -440,6 +487,7 @@ An unknown answer cannot establish a required fact.
 | `QualifyingRothAndCodeDOnly` | Form 8880 lines 1–2 contain only eligible Roth IRA contributions and W-2 box 12 code D deferrals. |
 | `RegularNonfarmSEOnly` | Schedule SE Part I reports only regular nonfarm self-employment earnings from Schedule C. |
 | `RegularSEMethod` | Schedule SE Part I uses the regular method, with no optional method, exemption or church employee income. |
+| `RentalNotBusiness461` | None of the rental loss on Schedule 1 line 5 is attributable to a trade or business for section 461(l). Form 461 line 11 removes the loss from the business calculation. |
 | `RequiredIDsValid` | The filers and claimed dependents have the identification numbers required for the credits claimed. |
 | `ResidentAllYear` | For the entire tax year, was this filer a US citizen or US tax resident without relying on a spouse election under section 6013(g) or (h)? Check residency start and end dates. Exclude dual-status and Form 1040-NR returns. |
 | `SameChildHomeAllYear` | That same child lived with the filer in their home all year. Count temporary absences for school, vacation, business or medical care. Exclude cases relying on the exceptions for birth, death, adoption, placement or kidnapping. |

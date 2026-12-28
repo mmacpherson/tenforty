@@ -722,6 +722,7 @@ confirmationDescriptions =
     describeText "QualifyingRothAndCodeDOnly" "Form 8880 lines 1–2 contain only eligible Roth IRA contributions and W-2 box 12 code D deferrals.",
     describeText "RegularNonfarmSEOnly" "Schedule SE Part I reports only regular nonfarm self-employment earnings from Schedule C.",
     describeText "RegularSEMethod" "Schedule SE Part I uses the regular method, with no optional method, exemption or church employee income.",
+    describeText "RentalNotBusiness461" "None of the rental loss on Schedule 1 line 5 is attributable to a trade or business for section 461(l). Form 461 line 11 removes the loss from the business calculation.",
     describeText "ScheduleCLine31Only" "Form 1040 income consists only of Schedule C line 31 profit through Schedule 1 line 3.",
     describeText "SeparateSoleOwners" "Each spouse separately owns the business on that spouse's Schedule C and reports its profit on their own Schedule SE line 2.",
     describeText "SignedLine9Verified" "The signed Schedule 1 line 9 contribution is verified after exclusions and loss limits, with no overlap with separately supplied income.",
