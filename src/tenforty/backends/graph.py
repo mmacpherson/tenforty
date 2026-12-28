@@ -2296,20 +2296,19 @@ class GraphBackend:
             for nodes, *_ in _missing_marginal_facts(tax_input, output_nodes)
             for node in nodes
         }
-        rates = {}
-        for name, nodes in zip(natural_names, input_groups, strict=True):
-            if not blocked.isdisjoint(nodes):
-                rates[name] = None
-                continue
-            try:
-                rates[name] = evaluator._planning_rate(output_nodes, nodes)
-            except (ValueError, OverflowError):
-                # A bad output invalidates the whole request, even if the
-                # directional pass is where it was first encountered.
-                for node in output_nodes:
-                    evaluator.eval(node)
-                rates[name] = None
-        return rates
+        available = {
+            name: nodes
+            for name, nodes in zip(natural_names, input_groups, strict=True)
+            if blocked.isdisjoint(nodes)
+        }
+        values = evaluator._planning_rates(output_nodes, list(available.values()))
+        if None in values:
+            # Distinguish an invalid point from a failed direction. An
+            # individual output error invalidates the entire request.
+            for node in output_nodes:
+                evaluator.eval(node)
+        rates = dict(zip(available, values, strict=True))
+        return {name: rates.get(name) for name in natural_names}
 
     def solve(
         self,
