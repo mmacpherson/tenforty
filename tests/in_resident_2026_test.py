@@ -58,9 +58,17 @@ def _request(row, *, transfer=None):
     state = dict(
         treasury_interest=amount("treasury_interest"),
         qualifying_children=children,
+        dependent_kind="child" if children else None,
+        treasury_owner={"T": "f", "S": "s"}.get(row["treasury_owner"]),
+        bank_owner=None,
+        unemployment_owner=None,
+        ss_owner=None,
+        joint_housing=None,
+        joint_elders_lived_together=None,
+        perry_ky_credit=False,
         filer_county=county("county_T_lived_worked"),
         spouse_county=county("county_S_lived_worked"),
-        wage_split_filer_pct=int(split) if split.isdigit() else None,
+        filer_wages=amount("W") * int(split) / 100 if split.isdigit() else None,
         transfer=transfer,
         ohio=ohio,
         acquired_after_2011={"A": True, "B": False}.get(acquisition),
@@ -78,9 +86,9 @@ def _refuse(field):
 
 
 def _county(code, field):
-    if code not in (29, 49):
+    if type(code) is not int or not 1 <= code <= 92:
         _refuse(field)
-    return code == 49
+    return code
 
 
 FEDERAL = set(
@@ -91,7 +99,9 @@ lived_with_spouse eitc_eligible""".split()
 )
 RESIDENT = set(
     """treasury_interest qualifying_children filer_county spouse_county
-wage_split_filer_pct transfer ohio acquired_after_2011 first_year rent property_tax""".split()
+filer_wages transfer ohio acquired_after_2011 first_year rent property_tax
+bank_owner treasury_owner unemployment_owner ss_owner joint_housing dependent_kind
+joint_elders_lived_together perry_ky_credit""".split()
 )
 
 
@@ -106,11 +116,37 @@ def _scope(federal, state):
     if not 0 <= state["ohio"] <= federal["tax_exempt_interest"]:
         _refuse("ohio")
     children = state["qualifying_children"]
-    if children not in (0, 1, 2) or children != federal["num_dependents"]:
+    kind = state["dependent_kind"]
+    if kind not in (None, "child", "student", "relative"):
+        _refuse("dependent_kind")
+    if federal["filing_status"] == STATUS["M"]:
+        if federal["lived_with_spouse"] is not True:
+            _refuse("lived_with_spouse")
+        if federal["eitc_eligible"]:
+            _refuse("eitc_eligible")
+    if federal["filing_status"] != STATUS["J"]:
+        for field in ("spouse_blind", "spouse_65_or_older"):
+            if federal.get(field):
+                _refuse(field)
+    if state["perry_ky_credit"] is not False:
+        _refuse("perry_ky_credit")
+    count = federal["num_dependents"]
+    if type(count) is not int or not 0 <= count <= 4 or bool(count) != bool(kind):
+        _refuse("num_dependents")
+    if kind in ("student", "relative") and (
+        count != 1 or federal["filing_status"] != STATUS["H"]
+    ):
+        _refuse("dependent_kind")
+    if type(children) is not int or children != (0 if kind == "relative" else count):
         _refuse("qualifying_children")
-    for field in ("num_ctc_dependents", "num_eitc_children"):
-        if federal[field] != children:
-            _refuse(field)
+    if federal["num_ctc_dependents"] != (count if kind == "child" else 0):
+        _refuse("num_ctc_dependents")
+    if federal["num_eitc_children"] != children:
+        _refuse("num_eitc_children")
+    if type(state["first_year"]) is not int or (
+        state["first_year"] and kind != "child"
+    ):
+        _refuse("first_year")
     if state["first_year"] not in (0, 1) or state["first_year"] > children:
         _refuse("first_year")
     for field in ("rent", "property_tax"):
@@ -125,21 +161,28 @@ def _scope(federal, state):
 
 
 def _two_counties(federal, state):
-    split = state["wage_split_filer_pct"]
-    if split is None or not 0 <= split <= 100:
-        _refuse("wage_split_filer_pct")
-    if federal["taxable_interest"] != state["treasury_interest"]:
-        _refuse("taxable_interest")
-    for field in (
-        "unemployment_compensation",
-        "social_security_benefits",
-        "tax_exempt_interest",
+    split = state["filer_wages"]
+    if split is None or not 0 <= split <= federal["w2_income"]:
+        _refuse("filer_wages")
+    if federal["tax_exempt_interest"]:
+        _refuse("tax_exempt_interest")
+    if (state["rent"] or state["property_tax"]) and state["joint_housing"] is not True:
+        _refuse("joint_housing")
+    bank = federal["taxable_interest"] - state["treasury_interest"]
+    ui = federal["unemployment_compensation"]
+    for key, amount, owners in (
+        ("bank_owner", bank, ("f", "s", "j")),
+        ("treasury_owner", state["treasury_interest"], ("f", "s", "j")),
+        ("ss_owner", federal["social_security_benefits"], ("f", "s")),
+        ("unemployment_owner", ui, ("f", "s")),
     ):
-        if federal[field]:
-            _refuse(field)
-    for field in ("rent", "property_tax"):
-        if state[field]:
-            _refuse(field)
+        if amount and state[key] not in owners:
+            _refuse(key)
+    # Treasury and taxable benefits cancel in their recipient's column.
+    return (
+        bank * {"f": 1, "s": 0, "j": Decimal("0.5")}.get(state["bank_owner"], 0),
+        ui if state["unemployment_owner"] == "f" else 0,
+    )
 
 
 def _evaluate(federal, state):
@@ -148,9 +191,8 @@ def _evaluate(federal, state):
     joint = federal["filing_status"] == "Married/Joint"
     primary = _county(state["filer_county"], "filer_county")
     spouse = _county(state["spouse_county"], "spouse_county") if joint else primary
-    split = state["wage_split_filer_pct"]
-    if primary != spouse:
-        _two_counties(federal, state)
+    split = state["filer_wages"]
+    bank_a, ui_a = _two_counties(federal, state) if primary != spouse else (0, 0)
     if state["ohio"] and type(state["acquired_after_2011"]) is not bool:
         _refuse("acquired_after_2011")
     transfer = state["transfer"]
@@ -165,9 +207,13 @@ def _evaluate(federal, state):
         Rent=state["rent"],
         Property=state["property_tax"],
         FirstYear=state["first_year"],
-        MarionA=primary,
-        MarionB=spouse,
-        WageA=federal["w2_income"] * split / 100 if primary != spouse else 0,
+        CountyA=primary,
+        CountyB=spouse,
+        BankA=bank_a,
+        UiA=ui_a,
+        Dependents=federal["num_dependents"],
+        Children=state["qualifying_children"],
+        WageA=split if primary != spouse else 0,
         Transfer=transfer is True,
     )
     inputs = {
@@ -180,22 +226,39 @@ def _evaluate(federal, state):
         replace(prepared, node_inputs=prepared.node_inputs | inputs),
         additional_outputs=LINES,
     )
-    if (federal["filer_65_or_older"] or federal["spouse_65_or_older"]) and values[
-        "it40_l1"
-    ] < 10000:
-        _refuse("unified_elderly_credit")
-    if (
-        primary != spouse
-        and state["qualifying_children"]
-        and values["raw_a" if primary else "raw_b"] < 0
+    if primary != spouse and values["uc_ws_l7"]:
+        _refuse("unemployment_compensation")
+    if values["it40_l1"] < 10000 and (
+        federal["filer_65_or_older"] or federal["spouse_65_or_older"]
     ):
-        _refuse("dependent_allocation")
-    if (
-        primary != spouse
-        and transfer is None
-        and min(values["raw_a"], values["raw_b"]) < 0
-    ):
-        _refuse("transfer")
+        if joint and federal["filer_65_or_older"] and federal["spouse_65_or_older"]:
+            if state["joint_elders_lived_together"] is not True:
+                _refuse("joint_elders_lived_together")
+        elif federal["filing_status"] != STATUS["S"]:
+            _refuse("unified_elderly_credit")
+    if primary != spouse:
+        pieces = 1000 * facts["Dependents"] + 1500 * (
+            facts["Children"] + facts["FirstYear"]
+        )
+        # Either column could be negative if assigned every exemption.
+        if (
+            transfer is None
+            and not pieces <= values["available_a"] <= values["it40_l7"]
+        ):
+            _refuse("transfer")
+        readings = []
+        if state["treasury_interest"] or federal["social_security_benefits"]:
+            readings.append("in.ct40.owner_deductions")
+        if (
+            state["rent"]
+            or state["property_tax"]
+            or state["bank_owner"] == "j"
+            or state["treasury_owner"] == "j"
+        ):
+            readings.append("in.ct40.equal_joint_split")
+        if federal["filer_blind"] or federal.get("spouse_blind"):
+            readings.append("in.ct40.blind_with_owner")
+        values["readings"] = tuple(readings)
     return values
 
 
@@ -232,6 +295,7 @@ LINES = (
         L8_state="it40_l8 state_tax_l8",
         ExA="ct40_exempt_A",
         ExB="ct40_exempt_B",
+        Available="available_a",
         RawA="raw_a",
         RawB="raw_b",
         C1A="ct40_1A",
@@ -240,7 +304,11 @@ LINES = (
         C3B="ct40_3B",
         L9_county="ct40_4 ct40_7 it40_l9 county_tax_l9",
         L11_liability="it40_l11_tax_before_credits tax_after_nonrefundable_credits it40_l15",
-        L12_refundable="in_eic_A3 sch5_l6 sch5_l13 refundable_credits it40_l12 it40_l14",
+        RateA="ct40_2A",
+        RateB="ct40_2B",
+        S55="sch5_5",
+        S56="in_eic_A3 sch5_l6",
+        L12_refundable="sch5_l13 refundable_credits it40_l12 it40_l14",
         L16_refund="it40_l16 it40_l18 it40_l21_refund",
         L23_owed="it40_l23 it40_l26_owed",
         Net="net_after_all_credits",
@@ -269,7 +337,7 @@ LINES = (
 MISSING = {
     "IN4-CTRL-S-80000-NOCOUNTY": "filer_county",
     "IN4-CTRL-J-100000-NOSPCOUNTY": "spouse_county",
-    "IN4-CTRL-J-100000-NOSPLIT-MH": "wage_split_filer_pct",
+    "IN4-CTRL-J-100000-NOSPLIT-MH": "filer_wages",
 }
 
 
@@ -319,18 +387,19 @@ def test_resident(row):
 @pytest.mark.parametrize(
     ("field", "value"),
     [
-        ("rent", 1),
-        ("property_tax", 1),
+        ("filer_county", 0),
+        ("spouse_county", 93),
         ("treasury_interest", 3001),
         ("first_year", 2),
         ("qualifying_children", 0),
-        ("wage_split_filer_pct", 101),
+        ("filer_wages", 100001),
+        ("perry_ky_credit", True),
         ("part_year", True),
         ("schedule_6", 1),
     ],
 )
 def test_resident_scope(field, value):
-    """Reject facts outside the two-county full-year slice."""
+    """Reject facts outside the full-year resident slice."""
     federal, state = _split()
     _missing((federal, state | {field: value}), field)
 
@@ -358,16 +427,29 @@ def _split(counties="MH"):
 def test_unallocated_income(field, value):
     """Never send unallocated income to the spouse by subtraction."""
     federal, state = _split()
-    _missing((federal | {field: value}, state), field)
+    owner = {
+        "taxable_interest": "bank_owner",
+        "unemployment_compensation": "unemployment_owner",
+        "social_security_benefits": "ss_owner",
+    }
+    _missing((federal | {field: value}, state), owner.get(field, field))
 
 
 @pytest.mark.parametrize("counties", ["MH", "HM"])
 def test_insufficient_marion_income(counties):
-    """Require allocation evidence if the higher-rate base runs out."""
+    """Whole pieces may now move to the other column when Marion fills."""
     federal, state = _split(counties)
-    _missing(
-        (federal, state | {"wage_split_filer_pct": 2 if counties == "MH" else 98}),
-        "dependent_allocation",
+    result = _evaluate(
+        federal,
+        state
+        | {
+            "filer_wages": federal["w2_income"] * (2 if counties == "MH" else 98) / 100,
+            "transfer": False,
+        },
+    )
+    assert (
+        result["ct40_exempt_A" if counties == "MH" else "ct40_exempt_B"]
+        < result["it40_l6"] - 1000
     )
 
 
@@ -383,7 +465,6 @@ def test_separate_interest_and_blindness():
     assert blind["ct40_exempt_A"] == ordinary["ct40_exempt_A"]
     assert blind["ct40_exempt_B"] > ordinary["ct40_exempt_B"]
     _missing((federal | {"num_dependents": 2}, state), "qualifying_children")
-    _missing(
-        (federal | {"w2_income": 1000, "filer_65_or_older": True}, same),
-        "unified_elderly_credit",
-    )
+    _missing((federal, state | {"treasury_owner": None}), "treasury_owner")
+    for key in ("rent", "property_tax"):
+        _missing((federal, state | {key: 1}), "joint_housing")

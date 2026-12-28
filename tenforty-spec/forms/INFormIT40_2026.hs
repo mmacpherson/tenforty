@@ -1,12 +1,21 @@
--- | Full-year Indiana residents, IT-40 (R28/9-26) and CT-40.
+-- | Full-year Indiana residents, IT-40 (R25/9-26) and CT-40.
 -- https://forms.in.gov/Download.aspx?id=17336 pp.5,12,19,26,51-53
 module INFormIT40_2026 (it40, indianaInputs) where
 
-import Data.Text (Text)
+import Control.Monad (foldM)
+import Data.Text (Text, pack)
 import TenForty
 
 indianaInputs :: [Text]
-indianaInputs = map ("in_it40_" <>) ["Treasury", "Ohio", "After2011", "Rent", "Property", "FirstYear", "MarionA", "MarionB", "WageA", "Transfer"]
+indianaInputs = map ("in_it40_" <>) ["Treasury", "Ohio", "After2011", "Rent", "Property", "FirstYear", "CountyA", "CountyB", "BankA", "UiA", "Dependents", "Children", "WageA", "Transfer"]
+
+-- Published CT-40 chart, page 2, https://forms.in.gov/Download.aspx?id=17279
+-- Rates in millionths, in county-code order from Adams (01) to Whitley (92).
+countyRate :: Expr Dollars -> Expr Dollars
+countyRate code = foldl pick (dollars 0) (zip [1 :: Integer ..] millionths)
+  where
+    pick lower (n, amount) = ifGte code (dollars (fromIntegral n)) (dollars (amount / 1000000)) lower
+    millionths = [16000, 15900, 17500, 17900, 25000, 17025, 25234, 24733, 29500, 20000, 23500, 26500, 16500, 15000, 14000, 24500, 21300, 15000, 12000, 20000, 28200, 18900, 21000, 17000, 28800, 13000, 27500, 23500, 11000, 19400, 10000, 17000, 20200, 23500, 19500, 21000, 28640, 25000, 10300, 25000, 14000, 17000, 10000, 16500, 15000, 14500, 17500, 22500, 20200, 12500, 25000, 25400, 21400, 26500, 27200, 10000, 17500, 20000, 17500, 25000, 26500, 14000, 12000, 5000, 14500, 28500, 23000, 30000, 23800, 21500, 17500, 21600, 17000, 8000, 17100, 19900, 17000, 14500, 12800, 26000, 27500, 12500, 15000, 20000, 29000, 21200, 10000, 20000, 12500, 21000, 23200, 16829]
 
 it40 :: Either FormError Form
 it40 = form "in_it40" 2026 $ do
@@ -16,8 +25,12 @@ it40 = form "in_it40" 2026 $ do
   rent <- keyInput "Rent" "rent" "Eligible principal residence rent"
   property <- keyInput "Property" "tax" "Eligible principal residence property tax"
   first <- keyInput "FirstYear" "children" "First eligible year children also marked F on IN-DEP"
-  marionA <- keyInput "MarionA" "residence" "Filer lived in Marion rather than Hamilton on January 1"
-  marionB <- keyInput "MarionB" "residence" "Second CT-40 column uses Marion rather than Hamilton"
+  countyA <- keyInput "CountyA" "county" "Filer January 1 Indiana residence code"
+  countyB <- keyInput "CountyB" "county" "Spouse January 1 Indiana residence code, or filer code for one column"
+  bankA <- keyInput "BankA" "interest" "Filer share of bank interest, including half of joint interest"
+  uiA <- keyInput "UiA" "unemployment" "Filer share of unemployment after Schedule 2 line 10"
+  dependents <- keyInput "Dependents" "count" "Indiana Schedule 3 dependent count"
+  children <- keyInput "Children" "count" "IN-DEP box E count"
   wageA <- keyInput "WageA" "wages" "Filer's wages when two counties apply"
   transfer <- keyInput "Transfer" "elected" "Elect to offset one negative CT-40 column against the other"
   let fed f l = importForm (lineRef f l)
@@ -29,7 +42,6 @@ it40 = form "in_it40" 2026 $ do
       agedA = fed "us_schedule_1a" "Filer65"
       agedB = fed "us_schedule_1a" "Spouse65"
       blind = fed "wages" "FilerBlind"
-      children = fed "us_form_8812" "L4"
   added <- interior "L2" "municipal" (ifPos taxable ohio zero)
   total <- interior "L3" "income" (agi .+. added)
   renter <- interior "S2a" "renter" (smallerOf rent (limit 3000 3000 1500))
@@ -41,9 +53,9 @@ it40 = form "in_it40" 2026 $ do
   uc <- interior "U7" "deduction" (unemployment .-. reduction)
   deductions <- interior "L4" "deductions" (sumOf [renter, owner, roundE treasury, roundE benefits, uc])
   adjusted <- interior "L5" "adjusted" (total .-. deductions)
-  -- Schedule 3 lines 1-5. All dependents in this slice qualify for E.
+  -- Schedule 3 lines 1-5.
   personal <- interior "S31" "personal" (limit 1000 2000 1000)
-  dependent <- interior "S32" "dependents" (children .*. rate 1000)
+  dependent <- interior "S32" "dependents" (dependents .*. rate 1000)
   additional <- interior "S33" "children" ((children .+. first) .*. rate 1500)
   boxes <- interior "Boxes" "count" (sumOf [agedA, agedB, blind, fed "wages" "SpouseBlind"])
   ageBlind <- interior "S34" "age_blind" (boxes .*. rate 1000)
@@ -53,25 +65,53 @@ it40 = form "in_it40" 2026 $ do
   exemptions <- interior "L6" "exemptions" (sumOf [personal, dependent, additional, ageBlind, ageExtra])
   base <- interior "L7" "taxable" (adjusted .-. exemptions)
   state <- interior "L8" "state" (roundE (max0 base .*. rate 0.0295))
-  -- CT-40 chart (https://forms.in.gov/Download.aspx?id=17279).
-  -- The two-county cases have only wages after Treasury interest cancels.
-  -- At the supplied positive bases Marion can absorb every child exemption.
-  let split = ifPos (marionA .-. marionB) (dollars 1) (max0 (marionB .-. marionA))
-      childPieces = dependent .+. additional
-      ownedA = dollars 1000 .+. (agedA .+. blind) .*. rate 1000 .+. senior agedA .+. ifPos marionA childPieces zero
-  exemptA <- interior "ExA" "primary" (ifPos split ownedA exemptions)
+  -- Schedule CT-40, booklet pp. 52-53. Each owner keeps their own
+  -- personal, age and blindness exemptions. Treasury and taxable benefits
+  -- cancel in the recipient's column. Joint housing costs split equally.
+  rateA <- interior "RateA" "county" (countyRate countyA)
+  rateB <- interior "RateB" "county" (countyRate countyB)
+  let split = max0 (countyA .-. countyB) .+. max0 (countyB .-. countyA)
+      own = dollars 1000 .+. (agedA .+. blind) .*. rate 1000 .+. senior agedA
+      incomeA = wageA .+. bankA .+. uiA .-. (renter .+. owner) .*. rate 0.5
+      column x y = ifPos split (ifPos transfer (max0 (x .+. minE zero y)) x) x
+      tax r x = roundE (max0 x .*. (r ./. dollars 1))
+      cost x =
+        let y = base .-. x
+         in tax rateA (column x y) .+. tax rateB (column y x)
+  available <- interior "Available" "primary" (incomeA .-. own)
+  -- Use whole $1,000 and $1,500 pieces, including the first-year piece.
+  -- Minimize the sum after rounding each column, for the stated election.
+  -- Start with everything in B. On equal tax keep the earlier allocation.
+  initial <- interior "Initial" "county" (cost available)
+  let consider (best, placement) (i, j) = do
+        let label prefix = LineId (prefix <> pack (show i <> show j))
+            unit n = dollars (fromIntegral n)
+            amount = unit (1000 * i + 1500 * j)
+            valid = ifGte dependents (unit i) (ifGte (children .+. first) (unit j) (dollars 1) zero) zero
+        candidate <- interior (label "Cost") "county" (ifPos valid (cost (available .-. amount)) initial)
+        chosen <- interior (label "Share") "primary" (ifPos (best .-. candidate) amount placement)
+        lower <- interior (label "Min") "county" (smallerOf candidate best)
+        pure (lower, chosen)
+  (_, piecesA) <- foldM consider (initial, zero) [(i, j) | i <- [0 .. 4 :: Integer], j <- [0 .. 5], i + j > 0]
+  exemptA <- interior "ExA" "primary" (ifPos split (own .+. piecesA) exemptions)
   _ <- interior "ExB" "spouse" (exemptions .-. exemptA)
-  rawA <- interior "RawA" "primary" (ifPos split (wageA .-. exemptA) base)
+  rawA <- interior "RawA" "primary" (ifPos split (incomeA .-. exemptA) base)
   rawB <- interior "RawB" "spouse" (base .-. rawA)
-  let column own other = ifPos split (ifPos transfer (max0 (own .+. minE zero other)) own) own
-      county flag = ifPos flag (rate 0.0202) (rate 0.011)
   a <- interior "C1A" "primary" (column rawA rawB)
   b <- interior "C1B" "spouse" (column rawB rawA)
-  taxA <- interior "C3A" "primary" (roundE (max0 a .*. county marionA))
-  taxB <- interior "C3B" "spouse" (roundE (max0 b .*. county marionB))
+  taxA <- interior "C3A" "primary" (tax rateA a)
+  taxB <- interior "C3B" "spouse" (tax rateB b)
   local <- interior "L9" "county" (taxA .+. taxB)
   liability <- interior "L11" "liability" (state .+. local)
-  credit <- interior "L12" "refundable" (ifPos (dollars 70244 .-. agi) (roundE (fed "refunds" "L27a" .*. rate 0.10)) zero)
+  -- Schedule 5 lines 5 and 6, booklet p. 30. Separate filers in scope
+  -- lived together. Both spouses in a joint return lived in Indiana all year.
+  let seniors = agedA .+. agedB
+      band low middle high = ifGte agi (dollars 3000) (dollars high) (ifGte agi (dollars 1000) (dollars middle) (dollars low))
+      unified = ifGte seniors (dollars 2) (band 140 90 80) (band 100 50 40)
+      eligible = smallerOf seniors (limit 1 1 0)
+  elderly <- interior "S55" "elderly" (ifPos eligible (ifGte agi (dollars 10000) zero unified) zero)
+  eic <- interior "S56" "eic" (ifPos (dollars 70244 .-. agi) (roundE (fed "refunds" "L27a" .*. rate 0.10)) zero)
+  credit <- interior "L12" "refundable" (elderly .+. eic)
   net <- interior "Net" "balance" (liability .-. credit)
   _ <- interior "L16" "refund" (max0 (credit .-. liability))
   _ <- interior "L23" "owed" (max0 net)
