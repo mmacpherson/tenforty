@@ -1,6 +1,6 @@
 //! The exact engine behind the public Python evaluate paths.
 //!
-//! Gradients and the legacy float solver keep using `python::Runtime`.
+//! Public rates use exact planning tangents. The legacy solver uses `python::Runtime`.
 use pyo3::prelude::*;
 use pyo3::types::PyDict;
 #[cfg(feature = "parallel")]
@@ -371,6 +371,38 @@ impl ExactRuntime {
                 PointFailure::NoFloatView(None, kind),
             ))
         })
+    }
+
+    /// One exact point and an independent planning budget per group.
+    fn _planning_rates(
+        &self,
+        outputs: Vec<String>,
+        groups: Vec<Vec<String>>,
+    ) -> PyResult<Vec<Option<f64>>> {
+        if outputs.is_empty() {
+            return Err(pyo3::exceptions::PyValueError::new_err(
+                "Supply at least one output",
+            ));
+        }
+        let outputs = output_nodes(&self.graph, &outputs)?;
+        let groups: Vec<_> = groups
+            .iter()
+            .map(|axes| {
+                // Empty groups represent unavailable directions. Never seed
+                // only the known members of a composed input.
+                axes.iter()
+                    .map(|name| self.graph.node_id(name))
+                    .collect::<Option<Vec<_>>>()
+                    .unwrap_or_default()
+            })
+            .collect();
+        Ok(crate::decisions::planning_rates(
+            &self.graph,
+            self.status,
+            &self.inputs,
+            &outputs,
+            &groups,
+        ))
     }
 
     /// Decision records by node and pass. Empty axes request point decisions only.

@@ -405,6 +405,67 @@ pub(crate) fn planning_sum(
     axes: &[NodeId],
 ) -> Result<Exact, EvalError> {
     let graph = &graph.data;
+    let mut point = Runtime::with_inputs(
+        graph,
+        status,
+        inputs.iter().map(|(&i, v)| (i, v.clone())),
+        meter,
+    );
+    direction_sum(graph, status, inputs, meter, outputs, axes, |root| {
+        point.resolve(root).map(drop)
+    })
+}
+
+/// Resolve the common point once. The meter debits each direction for
+/// the same root set, including dependencies shared between outputs.
+pub(crate) fn planning_rates(
+    graph: &crate::exact_graph::ExactGraph,
+    status: FilingStatus,
+    inputs: &NodeMap<Exact>,
+    outputs: &[NodeId],
+    groups: &[Vec<NodeId>],
+) -> Vec<Option<f64>> {
+    use crate::exact_limits::WorkMeter;
+    let limits = graph.limits;
+    let meter = WorkMeter::new(limits, limits.eval_work);
+    let graph = &graph.data;
+    let mut point = Runtime::with_inputs(
+        graph,
+        status,
+        inputs.iter().map(|(&i, v)| (i, v.clone())),
+        &meter,
+    );
+    for &root in outputs {
+        if point.resolve(root).is_err() {
+            // The caller checks individual output errors before returning
+            // missing directions, as for a scalar planning failure.
+            return vec![None; groups.len()];
+        }
+    }
+    let remaining = limits.eval_work - meter.spent();
+    groups
+        .iter()
+        .map(|axes| {
+            if axes.is_empty() {
+                return None;
+            }
+            let budget = WorkMeter::new(limits, remaining);
+            let rate =
+                direction_sum(graph, status, inputs, &budget, outputs, axes, |_| Ok(())).ok()?;
+            rate.to_f64(&budget).ok()
+        })
+        .collect()
+}
+
+fn direction_sum(
+    graph: &crate::exact_graph::ExactGraphData,
+    status: FilingStatus,
+    inputs: &NodeMap<Exact>,
+    meter: &crate::exact_limits::WorkMeter,
+    outputs: &[NodeId],
+    axes: &[NodeId],
+    mut check_point: impl FnMut(NodeId) -> Result<(), EvalError>,
+) -> Result<Exact, EvalError> {
     let site = |node| OperationSite {
         node,
         meter: Some(meter),
@@ -419,17 +480,11 @@ pub(crate) fn planning_sum(
         let seed = seeds.entry(id).or_insert_with(Exact::zero);
         *seed = seed.add(&Exact::one(), site(id))?;
     }
-    let mut point = Runtime::with_inputs(
-        graph,
-        status,
-        inputs.iter().map(|(&i, v)| (i, v.clone())),
-        meter,
-    );
     let mut sum = Exact::zero();
     for &root in outputs {
         // At a jump the point and its right limit can visit different arms.
         // Both must be defined for a planning rate at this return.
-        point.resolve(root)?;
+        check_point(root)?;
         let d = planning_tangent(graph, status, inputs, meter, root, &seeds, |_, _, _| Ok(()))?;
         sum = sum.add(&d, site(root))?;
     }
@@ -442,6 +497,39 @@ mod tests {
     use crate::exact_graph::ExactGraph;
     use crate::exact_limits::{ExactLimits, WorkMeter};
     use serde_json::json;
+
+    #[test]
+    fn every_group_pays_the_full_scalar_cost_including_point_and_conversion() {
+        let source = json!({
+            "meta":{"schema_version":2},
+            "inputs":[0],"outputs":[1],
+            "nodes":{
+                "0":{"id":0,"name":"x","op":{"type":"input"}},
+                "1":{"id":1,"name":"y","op":{"type":"add","left":0,"right":0}}
+            }
+        })
+        .to_string();
+        let limits = ExactLimits::default();
+        let mut graph = ExactGraph::load(&source, limits).unwrap();
+        let status = FilingStatus::Single;
+        let mut inputs = NodeMap::default();
+        inputs.insert(0, Exact::one());
+        let outputs = [1, 0];
+        let meter = WorkMeter::new(limits, limits.eval_work);
+        let rate = planning_sum(&graph, status, &inputs, &meter, &outputs, &[0]).unwrap();
+        assert_eq!(rate.to_f64(&meter).unwrap(), 3.);
+        let groups = [vec![0], vec![0, 0], vec![0]];
+        graph.limits.eval_work = meter.spent();
+        assert_eq!(
+            planning_rates(&graph, status, &inputs, &outputs, &groups),
+            [Some(3.), None, Some(3.)]
+        );
+        graph.limits.eval_work -= 1;
+        assert_eq!(
+            planning_rates(&graph, status, &inputs, &outputs, &groups),
+            [None, None, None]
+        );
+    }
 
     #[test]
     fn exact_direction_distinguishes_a_tie_from_a_strict_comparison() {

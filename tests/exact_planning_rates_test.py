@@ -64,6 +64,11 @@ def test_unavailable_exact_direction(monkeypatch, year):
                 raise ValueError("work limit")
             return self.runtime._planning_rate(outputs, nodes)
 
+        def _planning_rates(self, outputs, groups):
+            rates = self.runtime._planning_rates(outputs, groups)
+            rates[groups.index(wage_nodes)] = None
+            return rates
+
     from tenforty.models import TaxReturnInput
 
     args = dict(year=year, w2_income=120000)
