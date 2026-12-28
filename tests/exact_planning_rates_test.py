@@ -20,7 +20,12 @@ these gains. No AMT, NIIT, credits or additional wage tax enters the slope.
 
 import pytest
 
-from tenforty import GraphDirectionalError, marginal_rate, marginal_rates
+from tenforty import (
+    GraphDirectionalError,
+    evaluate_return,
+    marginal_rate,
+    marginal_rates,
+)
 from tenforty.backends.graph import GraphBackend
 
 pytestmark = pytest.mark.requires_graph
@@ -129,3 +134,25 @@ def test_reclassifying_long_gain_from_zero(axis, cap):
         == marginal_rates(**args)[axis]
         == (cap - 15) / 100
     )
+
+
+def test_return_cache_can_establish_point_after_isolated_work_limit():
+    """Deep sweep regression. A valid return can have unavailable directions."""
+    from tenforty import GraphResourceError
+
+    args = dict(
+        year=2024,
+        filing_status="Single",
+        self_employment_income=2.2250738585e-313,
+        long_term_capital_gains=144926,
+        rental_income=61624,
+    )
+    point = evaluate_return(**args, backend="graph")
+    assert point.total_tax == point.federal_total_tax
+    with pytest.raises(GraphDirectionalError) as error:
+        marginal_rate(**args, wrt="w2_income")
+    assert isinstance(error.value.__cause__, GraphResourceError)
+    assert error.value.field == "w2_income"
+    rates = marginal_rates(**args)
+    assert rates["w2_income"] is None
+    assert rates == marginal_rates(**args, output="federal_total_tax")

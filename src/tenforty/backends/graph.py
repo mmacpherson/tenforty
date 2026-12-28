@@ -15,7 +15,12 @@ from fractions import Fraction
 from functools import lru_cache
 
 from .. import state_facts as _facts
-from ..errors import GraphDirectionalError, GraphInputError, GraphSolverError
+from ..errors import (
+    GraphDirectionalError,
+    GraphInputError,
+    GraphResourceError,
+    GraphSolverError,
+)
 from ..form_manifest import (
     by_jurisdiction,
     concept_fields,
@@ -1741,7 +1746,12 @@ class GraphBackend:
                     f"Graph backend does not support state returns for {tax_input.state.value}"
                 )
 
-        evaluator, _graph = self._create_evaluator(tax_input)
+        evaluator, _ = self._create_evaluator(tax_input)
+        return self._evaluate_point(tax_input, evaluator)
+
+    def _evaluate_point(
+        self, tax_input: TaxReturnInput, evaluator
+    ) -> InterpretedTaxReturn:
         if tax_input.state:
             _require_declared_outputs(
                 tax_input.state,
@@ -2250,6 +2260,20 @@ class GraphBackend:
                 identifier=output,
             ) from error
 
+    def _check_rate_point(self, tax_input, evaluator, output_nodes):
+        """Separate an invalid output from an unavailable planning direction."""
+        try:
+            for node in output_nodes:
+                evaluator.eval(node)
+        except GraphResourceError:
+            # A cold root can exceed one operation budget even when the
+            # return fits by sharing work across its earlier outputs. Replay
+            # that exact order, then check any additional raw lines too.
+            fresh, _ = self._create_evaluator(tax_input)
+            self._evaluate_point(tax_input, fresh)
+            for node in output_nodes:
+                fresh.eval(node)
+
     def gradients(
         self, tax_input: TaxReturnInput, output: str, *, allow_unvalidated: bool = False
     ) -> dict[str, float | None] | None:
@@ -2303,10 +2327,7 @@ class GraphBackend:
         }
         values = evaluator._planning_rates(output_nodes, list(available.values()))
         if None in values:
-            # Distinguish an invalid point from a failed direction. An
-            # individual output error invalidates the entire request.
-            for node in output_nodes:
-                evaluator.eval(node)
+            self._check_rate_point(tax_input, evaluator, output_nodes)
         rates = dict(zip(available, values, strict=True))
         return {name: rates.get(name) for name in natural_names}
 
