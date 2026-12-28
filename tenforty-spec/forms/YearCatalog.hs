@@ -294,7 +294,7 @@ describeProvisional households item =
       SocialSecurityWorksheet -> ("i1040gi.pdf", "Verify the line 6d checkbox and Social Security Benefits Worksheet lines 1 through 18 against final instructions and Pub 915 Worksheet 1.")
       DistributionLines -> ("i1040gi.pdf", "Verify fully taxable and partial distributions on lines 4a/b and 5a/b, disability pension routing and Schedule 1 line 7 against final instructions.")
       InvestmentNIIT -> ("i8960.pdf", "Check plan and unemployment exclusions. Verify MAGI and passive rental losses against final instructions. Check that active Schedule C income enters line 4a and is excluded on line 4b.")
-      EICLookup -> ("i1040gi.pdf", "Check Step 5 and the second lookup on AGI, plus Worksheet B treatment of each business above and below the Schedule SE stop. Use the published Pub 596 table.")
+      EICLookup -> ("i1040gi.pdf", "Check Step 5 and the second lookup on AGI, plus Worksheet B treatment of each business above and below the Schedule SE stop. Use the EIC Table in Publication 1040 (2026), pp. 16–27.")
       GainNIIT -> ("i8960.pdf", "Check the allowed capital loss transferred from Form 1040 line 7a to Form 8960 line 5a.")
       CreditEarnings -> ("p503.pdf", "Check final Pub 503 against Form 2441 instructions p. 4 for a Schedule C profit below the Schedule SE filing floor. Include it per draft Pub 503 p. 12. Verify earned income against final 1040 Worksheet B and Schedule 8812 instructions.")
       ChildCreditLimit -> ("i1040s8.pdf", "Compute line 13 from the applicable credit limit worksheets in final 2026 Schedule 8812 instructions.")
