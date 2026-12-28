@@ -764,7 +764,37 @@ def _credit_chain(chain: CreditChain, boxes, values):
     return inputs
 
 
-def _investment_credits(policy, boxes, values):
+def _family_withholding(values, wages):
+    """Require ordinary withholding inputs unless Part II-B is unreachable."""
+    count = values["num_ctc_dependents"]
+    if type(count) is not int or count < 3:
+        return False
+    # The lowest wage threshold on Form 8959 is $125,000.
+    if wages <= 12_500_000:
+        return True
+    # A profit contributes nonnegative earnings after half SE tax.
+    # A loss reduces earnings dollar for dollar. Use this lower bound
+    # to prove line 20 covers the full line 16b cap, skipping Part II-B.
+    lower = wages
+    for key in (
+        "self_employment_income",
+        "filer_self_employment_income",
+        "spouse_self_employment_income",
+    ):
+        if values[key] is not None:
+            amount, _ = _parse_amount(values[key], field=key, require_whole_cents=True)
+            loss = _exact_cents_or_none(amount)
+            assert loss is not None
+            lower += min(0, loss)
+    if (lower - 250_000) * 15 < count * 170_000 * 100:
+        _refuse(
+            "w2_income",
+            "Part II-B may need the Additional Medicare withholding worksheet",
+        )
+    return False
+
+
+def _investment_credits(policy, boxes, values, *, withholding):
     status = values["filing_status"]
     children = values["num_eitc_children"]
     family = isinstance(policy, FamilyCredits)
@@ -774,8 +804,15 @@ def _investment_credits(policy, boxes, values):
         _refuse(
             "num_eitc_children", f"supply zero through {maximum} qualifying children"
         )
-    if not children and status not in ("Single", "Married/Joint"):
-        _refuse("num_eitc_children", "childless cases require Single or joint filing")
+    if (
+        not children
+        and status not in ("Single", "Married/Joint")
+        and not (family and status == "Married/Sep")
+    ):
+        _refuse(
+            "num_eitc_children",
+            "unsupported filing status for a childless household on this path",
+        )
     dependents = values["num_dependents"]
     eligible = values["num_ctc_dependents"]
     if type(dependents) is not int or not children <= dependents <= maximum:
@@ -786,17 +823,18 @@ def _investment_credits(policy, boxes, values):
         for name in ("num_dependents", "num_ctc_dependents"):
             if values[name] != children:
                 _refuse(name, "requires the same children for both credits")
-    for name in (
-        "qualified_tips",
-        "qualified_overtime",
-        "vehicle_loan_interest",
-        "collectibles_gain",
-        "unrecaptured_section_1250_gain",
-        "filer_blind",
-        "spouse_blind",
-        "eitc_eligible",
-    ):
-        _check_neutral(name, values[name])
+    _check_neutral("eitc_eligible", values["eitc_eligible"])
+    if not family or chain is not None:
+        for name in (
+            "qualified_tips",
+            "qualified_overtime",
+            "vehicle_loan_interest",
+            "collectibles_gain",
+            "unrecaptured_section_1250_gain",
+            "filer_blind",
+            "spouse_blind",
+        ):
+            _check_neutral(name, values[name])
     if not family:
         _check_neutral("lived_with_spouse", values["lived_with_spouse"])
         _check_neutral("schedule_1_income", values["schedule_1_income"])
@@ -824,14 +862,15 @@ def _investment_credits(policy, boxes, values):
                 _refuse(name, "requires no other or investment income alongside care")
     wages = _cents("w2_income", values["w2_income"])
     if family:
-        if wages > 50_000_000 or (eligible >= 3 and wages > 9_500_000):
+        if chain is not None and wages > 50_000_000:
             _refuse(
-                "w2_income",
-                "family wage limit $500,000, or $95,000 with potential Part II-B",
+                "w2_income", "care and saver credits require wages through $500,000"
             )
     elif not 100 <= wages <= 9_500_000:
         _refuse("w2_income", "requires ordinary wages from $1 through $95,000")
     barred = _separate_eic_barred(policy, status == "Married/Sep")
+    if status == "Married/Sep" and not children:
+        barred = True
     inputs = {
         "us_form_8812_L4": eligible,
         "us_form_8812_AutoLimit": 1,
@@ -868,8 +907,8 @@ def _investment_credits(policy, boxes, values):
                 pay, 18_450_000
             ):
                 _refuse(key, "requires covered wages equal to capped box 1")
-        if family and eligible < 3:
-            # Fewer than three qualifying children. No Part II-B withholding.
+        if not withholding:
+            # Part II-B cannot use withholding in these cases.
             pay = 0
         # Annual employee amounts in cents under EachW2Boxes1And3And5Equal.
         for box, bps in ((4, 620), (6, 145)):
@@ -1044,14 +1083,13 @@ def _ordinary(
         required = set(extension["confirmations"])
         keys = set(extension["inputs"])
         chain = None
+        withholding = True
         if isinstance(eic, FamilyCredits):
             family_policy = loaded.coverage["family_credits"]
             required.remove("OnlySameEligibleChildrenForCTCAndEIC")
             required.remove("EachW2Boxes1And3And5Equal")
-            # Only Part II-B reads withholding. Above the wage base a
-            # W-2 may include Additional Medicare Tax in box 6.
-            count = values["num_ctc_dependents"]
-            if type(count) is int and count < 3:
+            withholding = _family_withholding(values, wages)
+            if not withholding:
                 required.remove("NoAdditionalMedicareOrRailroadWithholding")
             if eic.chain is None:
                 required.add(family_policy["payroll_confirmation"])
@@ -1078,7 +1116,7 @@ def _ordinary(
         _check_all_true_flags(
             eic.confirmations, tuple(required), bucket="confirmations"
         )
-        extra = _investment_credits(eic, boxes, values)
+        extra = _investment_credits(eic, boxes, values, withholding=withholding)
         if chain is not None:
             keys.update(chain_policy["inputs"])
             extra.update(_credit_chain(chain, boxes, values))

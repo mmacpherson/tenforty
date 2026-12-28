@@ -32,13 +32,14 @@ def _excluded(groups, values):
     eic = groups.investment_eic
     if eic is None:
         return
-    yield from (
-        "qualified_tips",
-        "qualified_overtime",
-        "vehicle_loan_interest",
-        "collectibles_gain",
-        "unrecaptured_section_1250_gain",
-    )
+    if not isinstance(eic, FamilyCredits) or eic.chain is not None:
+        yield from (
+            "qualified_tips",
+            "qualified_overtime",
+            "vehicle_loan_interest",
+            "collectibles_gain",
+            "unrecaptured_section_1250_gain",
+        )
     if not isinstance(eic, FamilyCredits):
         yield "schedule_1_income"
         yield "incentive_stock_option_gains"
