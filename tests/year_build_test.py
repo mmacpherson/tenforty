@@ -83,7 +83,7 @@ def test_development_2026_wage_contract():
     indiana = {key for key in inputs if key.startswith("in_it40_")}
     assert indiana == {
         "in_it40_" + k
-        for k in "After2011 FirstYear MarionA MarionB Ohio Property Rent Transfer WageA".split()
+        for k in "After2011 FirstYear MarionA MarionB Ohio Property Rent Transfer Treasury WageA".split()
     }
     assert indiana <= set(coverage["excluded_inputs_zero"])
     assert len(inputs) == len(graph["inputs"]) == 90 + len(indiana)

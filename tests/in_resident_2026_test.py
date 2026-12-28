@@ -56,6 +56,8 @@ def _request(row, *, transfer=None):
         and bool(children or 25 <= age < 65 or (joint and 25 <= spouse_age < 65)),
     )
     state = dict(
+        treasury_interest=amount("treasury_interest"),
+        qualifying_children=children,
         filer_county=county("county_T_lived_worked"),
         spouse_county=county("county_S_lived_worked"),
         wage_split_filer_pct=int(split) if split.isdigit() else None,
@@ -81,14 +83,74 @@ def _county(code, field):
     return code == 49
 
 
+FEDERAL = set(
+    """year filing_status w2_income standard_or_itemized taxable_interest
+tax_exempt_interest unemployment_compensation social_security_benefits num_dependents
+num_ctc_dependents num_eitc_children filer_65_or_older spouse_65_or_older filer_blind
+lived_with_spouse eitc_eligible""".split()
+)
+RESIDENT = set(
+    """treasury_interest qualifying_children filer_county spouse_county
+wage_split_filer_pct transfer ohio acquired_after_2011 first_year rent property_tax""".split()
+)
+
+
+def _scope(federal, state):
+    for facts, fields in ((federal, FEDERAL), (state, RESIDENT)):
+        for field in sorted(facts.keys() ^ fields):
+            if field == "spouse_blind" and facts is federal:
+                continue
+            _refuse(field)
+    if not 0 <= state["treasury_interest"] <= federal["taxable_interest"]:
+        _refuse("treasury_interest")
+    if not 0 <= state["ohio"] <= federal["tax_exempt_interest"]:
+        _refuse("ohio")
+    children = state["qualifying_children"]
+    if children not in (0, 1, 2) or children != federal["num_dependents"]:
+        _refuse("qualifying_children")
+    for field in ("num_ctc_dependents", "num_eitc_children"):
+        if federal[field] != children:
+            _refuse(field)
+    if state["first_year"] not in (0, 1) or state["first_year"] > children:
+        _refuse("first_year")
+    for field in ("rent", "property_tax"):
+        if state[field] < 0:
+            _refuse(field)
+    if state["rent"] and state["property_tax"]:
+        _refuse("property_tax")
+    if federal["standard_or_itemized"] != "Standard":
+        _refuse("standard_or_itemized")
+    if type(federal["eitc_eligible"]) is not bool:
+        _refuse("eitc_eligible")
+
+
+def _two_counties(federal, state):
+    split = state["wage_split_filer_pct"]
+    if split is None or not 0 <= split <= 100:
+        _refuse("wage_split_filer_pct")
+    if federal["taxable_interest"] != state["treasury_interest"]:
+        _refuse("taxable_interest")
+    for field in (
+        "unemployment_compensation",
+        "social_security_benefits",
+        "tax_exempt_interest",
+    ):
+        if federal[field]:
+            _refuse(field)
+    for field in ("rent", "property_tax"):
+        if state[field]:
+            _refuse(field)
+
+
 def _evaluate(federal, state):
     """Bind the resident controls after the ordinary federal projection."""
+    _scope(federal, state)
     joint = federal["filing_status"] == "Married/Joint"
     primary = _county(state["filer_county"], "filer_county")
     spouse = _county(state["spouse_county"], "spouse_county") if joint else primary
     split = state["wage_split_filer_pct"]
-    if primary != spouse and split is None:
-        _refuse("wage_split_filer_pct")
+    if primary != spouse:
+        _two_counties(federal, state)
     if state["ohio"] and type(state["acquired_after_2011"]) is not bool:
         _refuse("acquired_after_2011")
     transfer = state["transfer"]
@@ -97,6 +159,7 @@ def _evaluate(federal, state):
     _, _, prepared, _, _ = _checked_projection(**federal)
     loaded = _year()
     facts = dict(
+        Treasury=state["treasury_interest"],
         Ohio=state["ohio"],
         After2011=state["acquired_after_2011"] if state["ohio"] else False,
         Rent=state["rent"],
@@ -117,6 +180,16 @@ def _evaluate(federal, state):
         replace(prepared, node_inputs=prepared.node_inputs | inputs),
         additional_outputs=LINES,
     )
+    if (federal["filer_65_or_older"] or federal["spouse_65_or_older"]) and values[
+        "it40_l1"
+    ] < 10000:
+        _refuse("unified_elderly_credit")
+    if (
+        primary != spouse
+        and state["qualifying_children"]
+        and values["raw_a" if primary else "raw_b"] < 0
+    ):
+        _refuse("dependent_allocation")
     if (
         primary != spouse
         and transfer is None
@@ -183,7 +256,7 @@ LINES = (
         fed_eic_earned_income="refunds_Earned",
         fed_eic_27a="refunds_L27a_eic",
         in_eic_A1="refunds_L27a_eic",
-        sch2_l4_us_gov_interest="us_schedule_b_L4_taxable_interest",
+        sch2_l4_us_gov_interest="in_it40_Treasury",
         sch2_l5="wages_L6b_taxable_benefits",
         uc_ws_l1="us_schedule_1_L7_unemployment",
     )
@@ -241,3 +314,76 @@ def test_resident(row):
         if row[k]
     }
     assert {k: values[k] for k in expected} == expected
+
+
+@pytest.mark.parametrize(
+    ("field", "value"),
+    [
+        ("rent", 1),
+        ("property_tax", 1),
+        ("treasury_interest", 3001),
+        ("first_year", 2),
+        ("qualifying_children", 0),
+        ("wage_split_filer_pct", 101),
+        ("part_year", True),
+        ("schedule_6", 1),
+    ],
+)
+def test_resident_scope(field, value):
+    """Reject facts outside the two-county full-year slice."""
+    federal, state = _split()
+    _missing((federal, state | {field: value}), field)
+
+
+def _split(counties="MH"):
+    return _request(
+        next(
+            row
+            for row in ROWS
+            if row["case_id"] == f"IN4-J-100000-80-20-{counties}-CHILD-TREAS"
+        )
+    )
+
+
+@pytest.mark.parametrize(
+    ("field", "value"),
+    [
+        ("taxable_interest", 3001),
+        ("unemployment_compensation", 1),
+        ("social_security_benefits", 1),
+        ("tax_exempt_interest", 1),
+        ("ordinary_dividends", 1),
+    ],
+)
+def test_unallocated_income(field, value):
+    """Never send unallocated income to the spouse by subtraction."""
+    federal, state = _split()
+    _missing((federal | {field: value}, state), field)
+
+
+@pytest.mark.parametrize("counties", ["MH", "HM"])
+def test_insufficient_marion_income(counties):
+    """Require allocation evidence if the higher-rate base runs out."""
+    federal, state = _split(counties)
+    _missing(
+        (federal, state | {"wage_split_filer_pct": 2 if counties == "MH" else 98}),
+        "dependent_allocation",
+    )
+
+
+def test_separate_interest_and_blindness():
+    """Structural checks only. Vary one fact without changing the other."""
+    federal, state = _split()
+    same = state | {"spouse_county": 49}
+    bank = _evaluate(federal | {"taxable_interest": 4000}, same)
+    assert bank["sch2_l4_us_gov_interest"] == state["treasury_interest"]
+    assert bank["fed_taxable_int_2b"] > bank["sch2_l4_us_gov_interest"]
+    ordinary = _evaluate(federal, state)
+    blind = _evaluate(federal | {"spouse_blind": True}, state)
+    assert blind["ct40_exempt_A"] == ordinary["ct40_exempt_A"]
+    assert blind["ct40_exempt_B"] > ordinary["ct40_exempt_B"]
+    _missing((federal | {"num_dependents": 2}, state), "qualifying_children")
+    _missing(
+        (federal | {"w2_income": 1000, "filer_65_or_older": True}, same),
+        "unified_elderly_credit",
+    )

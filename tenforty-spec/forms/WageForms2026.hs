@@ -244,7 +244,7 @@ wageLines = form "wages" 2026 $ do
   addition <- interior "Dep4b" "addition" (boxCount .*. extra)
   _ <- keyOutput "L12e" "deduction" "Standard deduction" (ifPos claimable dep4a dep3 .+. addition)
   _ <- keyOutput "Medicare" "combined" "Form 8959 line 1" (combine c d)
-  outputs ["FilerBlind", "L6b", "Untaxed", "L3a", "EarnedA", "EarnedB", "L1z", "L2a", "L9", "L12e", "Medicare", "OverNIIT"]
+  outputs ["L6b", "FilerBlind", "SpouseBlind", "Untaxed", "L3a", "EarnedA", "EarnedB", "L1z", "L2a", "L9", "L12e", "Medicare", "OverNIIT"]
 
 -- | Development admission only. Form 1040 line 13b is supplied, never
 -- inferred. See tests/fixtures/se-households-2026/evidence.md for the

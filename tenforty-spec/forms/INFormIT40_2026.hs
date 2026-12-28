@@ -6,10 +6,11 @@ import Data.Text (Text)
 import TenForty
 
 indianaInputs :: [Text]
-indianaInputs = map ("in_it40_" <>) ["Ohio", "After2011", "Rent", "Property", "FirstYear", "MarionA", "MarionB", "WageA", "Transfer"]
+indianaInputs = map ("in_it40_" <>) ["Treasury", "Ohio", "After2011", "Rent", "Property", "FirstYear", "MarionA", "MarionB", "WageA", "Transfer"]
 
 it40 :: Either FormError Form
 it40 = form "in_it40" 2026 $ do
+  treasury <- keyInput "Treasury" "interest" "Taxable interest on qualifying U.S. government obligations"
   ohio <- keyInput "Ohio" "interest" "Interest on Ohio obligations exempt from federal tax"
   taxable <- keyInput "After2011" "acquired" "Ohio obligations acquired after December 31, 2011"
   rent <- keyInput "Rent" "rent" "Eligible principal residence rent"
@@ -24,7 +25,6 @@ it40 = form "in_it40" 2026 $ do
       limit s j m = byStatusE (fmap dollars (byStatus s j m s s))
       agi = roundE (fed "us_1040" "L11a")
       unemployment = fed "us_schedule_1" "L7"
-      treasury = fed "us_schedule_b" "L4"
       benefits = fed "wages" "L6b"
       agedA = fed "us_schedule_1a" "Filer65"
       agedB = fed "us_schedule_1a" "Spouse65"
@@ -45,7 +45,7 @@ it40 = form "in_it40" 2026 $ do
   personal <- interior "S31" "personal" (limit 1000 2000 1000)
   dependent <- interior "S32" "dependents" (children .*. rate 1000)
   additional <- interior "S33" "children" ((children .+. first) .*. rate 1500)
-  boxes <- interior "Boxes" "count" (sumOf [agedA, agedB, blind])
+  boxes <- interior "Boxes" "count" (sumOf [agedA, agedB, blind, fed "wages" "SpouseBlind"])
   ageBlind <- interior "S34" "age_blind" (boxes .*. rate 1000)
   cutoff <- interior "Cutoff" "threshold" (limit 40000 40000 20000)
   let senior count65 = ifPos (cutoff .-. agi) (count65 .*. rate 500) zero
