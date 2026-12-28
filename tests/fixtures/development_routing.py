@@ -1,14 +1,15 @@
 """Exercise year dispatch without registering a development year or shipping its forms."""
 
 from collections.abc import Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from enum import Enum
 from itertools import product
 
 import polars as pl
 
-from tenforty import UnsupportedReturnError, core, evaluate_return, routing
-from tenforty.models import TaxReturnInput
+from tenforty import UnsupportedReturnError, core, evaluate_return, routing, state_facts
+from tenforty.mappings import STATE_FORM_NAMES, state_output_lines
+from tenforty.models import OTSState, TaxReturnInput
 from tests.development_runner import DevelopmentRefusalError, LoadedDevelopmentYear
 from tests.fixtures.development_preparation import (
     _BATCH,
@@ -43,12 +44,64 @@ def _axis(value):
     return value if isinstance(value, list) else [value]
 
 
+def _zero_routes(loaded):
+    """Admit only independently covered states with one matching compiler declaration."""
+    if loaded.year != 2026:
+        return {}
+    nodes = {}
+    inventory = loaded.manifest["inventory"]
+    for code in ("AK", "FL", "NV", "SD", "TN", "TX", "WA", "WY"):
+        state = OTSState(code)
+        form = STATE_FORM_NAMES[state]
+        entries = [r for r in inventory if r["form"] == form]
+        if len(entries) != 1:
+            continue
+        declarations = entries[0].get("no_individual_income_tax", [])
+        line = state_output_lines(state, loaded.year).get("state_total_tax")
+        if (
+            line
+            and len(declarations) == 1
+            and declarations[0].get("statement")
+            and declarations[0].get("node") == f"{form}_{line}"
+        ):
+            nodes[code] = declarations[0]["node"]
+    return nodes
+
+
+def with_state(loaded, values, prepared):
+    """Attach the declared output and the same state disclosures as released returns."""
+    state = routing._state_value(values["state"])
+    if state is None:
+        return prepared
+    node = _zero_routes(loaded).get(state.value)
+    if not node:
+        raise UnsupportedReturnError(
+            f"No private state evaluator for {loaded.year}/{state.value}"
+        )
+    row = state_facts.fact_row(loaded.year, state, values["filing_status"], "graph")
+    records = state_facts.recorded_assumptions(
+        row,
+        {},
+        inputs={"long_term_capital_gains": float(values["long_term_capital_gains"])},
+    )
+    return replace(
+        prepared,
+        state_tax_node=node,
+        state_records=tuple(r for r in records if r.state == state.value),
+    )
+
+
 @dataclass(frozen=True)
 class PrivateRoutes:
     """Only entries in ready can route privately. None denotes a federal form."""
 
     loaded: LoadedDevelopmentYear
     ready: Mapping[int, frozenset[str | None]]
+
+    @classmethod
+    def from_manifest(cls, loaded):
+        """Enable the federal route and verified state declarations for this year."""
+        return cls(loaded, {loaded.year: frozenset({None, *_zero_routes(loaded)})})
 
     def select(self, year, state=None, *, backend="auto", allow_unvalidated=False):
         """Require a ready form before any opt-in to unvalidated calculation."""
@@ -79,7 +132,12 @@ class PrivateRoutes:
         )
         # Synthetic state readiness exercises selection only. Never evaluate
         # a state request as a federal-only return.
-        if year == self.loaded.year and routing._state_value(state) is not None:
+        jurisdiction = routing._state_value(state)
+        if (
+            year == self.loaded.year
+            and jurisdiction
+            and jurisdiction.value not in _zero_routes(self.loaded)
+        ):
             raise UnsupportedReturnError(
                 f"No private state evaluator for {year}/{state}"
             )
@@ -88,7 +146,7 @@ class PrivateRoutes:
     def _prepare_row(self, facts, values, supplied):
         # Keep caller amounts for the exact path, including Decimal cents.
         # Routing and failure policy have already consumed their controls.
-        return _prepare(
+        prepared = _prepare(
             self.loaded,
             facts,
             dict(
@@ -100,6 +158,8 @@ class PrivateRoutes:
             ),
             sstb_supplied="qbi_is_sstb" in supplied,
         )
+
+        return with_state(self.loaded, values, prepared)
 
     def scalar(self, facts: Facts, /, *args, **kwargs):
         """Scalar validation precedes routing, as in core._evaluate_return."""

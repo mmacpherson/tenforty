@@ -80,7 +80,7 @@ def _eic(v, estimate):
 RULES = {
     "route": Rule(
         "Scalar contract",
-        "Select 2026 explicitly. Federal auto or graph only. Reject other years, states, state detail, OTS and non-raising error modes. Unvalidated opt-in cannot enable a year.",
+        "Select 2026 explicitly. Use auto or graph for federal alone or a verified zero-tax state. Reject other years, unavailable states, state detail, OTS and non-raising error modes. Unvalidated opt-in cannot enable a year or state.",
         "year state backend state_facts state_adjustment allow_unvalidated on_error",
         departure=True,
     ),

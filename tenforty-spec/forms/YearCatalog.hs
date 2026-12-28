@@ -41,10 +41,32 @@ catalog :: [YearSet]
 catalog =
   [ released 2024,
     released 2025,
-    YearSet 2026 (Development WageHouseholds) (wageForms ++ [("va_760_2026.json", va760)])
+    YearSet 2026 (Development WageHouseholds) (wageForms ++ zeroTaxForms ++ [("va_760_2026.json", va760)])
   ]
   where
     released y = YearSet y Released (filter (isSuffixOf ("_" ++ show y ++ ".json") . fst) allForms)
+
+zeroTaxForms :: [(FilePath, Either FormError Form)]
+zeroTaxForms =
+  [ route "ak" "Alaska",
+    route "fl" "Florida",
+    route "nv" "Nevada",
+    route "sd" "South Dakota",
+    route "tn" "Tennessee",
+    route "tx" "Texas",
+    route "wa" "Washington",
+    route "wy" "Wyoming"
+  ]
+  where
+    route code name =
+      let ident = code <> "_notax"
+          scope = if code == "wa" then " This excludes Washington's capital gains excise tax." else ""
+       in ( T.unpack ident ++ "_2026.json",
+            form (FormId ident) 2026 $ do
+              _ <- keyOutput "L1" (code <> "_tax") (name <> " individual income tax") $ lit 0
+              noIndividualIncomeTax (name <> " imposes no individual income tax for 2026. No state individual income tax return is required." <> scope) "L1"
+              outputs ["L1"]
+          )
 
 selectYear :: String -> Either String YearSet
 selectYear y = case filter ((== y) . show . taxYear) catalog of
