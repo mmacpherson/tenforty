@@ -78,8 +78,8 @@ def test_2026_published_sample_rows_and_worked_lookup() -> None:
         ) == (single, joint, mfs, hoh)
 
 
-def test_2026_is_not_activated_in_public_routing() -> None:
-    """tenforty-aqx.2.2 keeps TY2026 isolated with no year activation or routing."""
+def test_2026_is_outside_state_and_ots_years() -> None:
+    """Only the federal projection uses the new table."""
     assert 2026 not in GRAPH_SCOPE_YEARS
     assert 2026 not in {year.value for year in OTSYear}
 

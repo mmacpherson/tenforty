@@ -1,4 +1,4 @@
-"""Private routing must not grant the released entry points a new year."""
+"""Exercise federal dispatch and additional explicit household scenarios."""
 
 import csv
 from dataclasses import replace
@@ -94,19 +94,26 @@ def test_year_specific_forms(routes, backend, opt_in):
 
 
 @pytest.mark.parametrize("backend", ["auto", "graph", "ots"])
-def test_public_discovery_stays_closed(routes, backend):
-    """Private dispatch never changes the enum, manifests or public selection."""
+def test_public_discovery(routes, backend):
+    """The annual projection and resolved-year inventories are distinct."""
     assert routes.select(2026) == "graph"
     assert 2026 not in {year.value for year in OTSYear}
     assert 2026 not in manifest_years()
-    assert 2026 not in routing.AUTO_GRAPH_YEARS
-    assert not routing.graph_covers(2026, None)
-    with pytest.raises(UnsupportedReturnError):
-        get_backend(backend, 2026)
-    with pytest.raises(ValidationError):
-        evaluate_return(2026, backend=backend)
-    with pytest.raises(UnsupportedReturnError):
-        evaluate_returns([2025, 2026], backend=backend)
+    assert 2026 in routing.AUTO_GRAPH_YEARS
+    assert routing.graph_covers(2026, None)
+    if backend == "ots":
+        with pytest.raises(UnsupportedReturnError):
+            get_backend(backend, 2026)
+        return
+    assert get_backend(backend, 2026).name == "graph"
+    frame = evaluate_returns([2025, 2026], backend=backend, mode="zip", **BASE)
+    assert frame["year"].to_list() == [2025, 2026]
+    for i, year in enumerate((2025, 2026)):
+        result = evaluate_return(year, backend=backend, **BASE)
+        assert frame["total_tax"][i] == result.total_tax
+        assert frame["assumptions"][i].to_list() == [
+            a.to_json() for a in result.assumptions
+        ]
 
 
 @pytest.mark.parametrize("policy", ["raise", "warn", "ignore"])

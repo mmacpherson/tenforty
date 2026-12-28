@@ -105,7 +105,7 @@ def test_selector_resolves_every_year_and_backend(year, backend):
 
 
 @pytest.mark.parametrize("backend", ["auto", "ots", "graph"])
-@pytest.mark.parametrize("year", [2017, 2026])
+@pytest.mark.parametrize("year", [2017, 2027])
 @pytest.mark.without_ots
 def test_selector_rejects_years_no_backend_covers(year, backend):
     """A year outside every backend raises the routing error, not a file error."""
@@ -599,7 +599,8 @@ def test_graph_supported_years_have_shipped_graphs():
 
     assert routing.GRAPH_YEARS == GraphBackend.supported_years
     for year in routing.GRAPH_YEARS:
-        assert (_forms_dir() / f"us_tax_graph_{year}.json").is_file()
+        folder = _forms_dir().with_name("federal") if year == 2026 else _forms_dir()
+        assert (folder / f"us_tax_graph_{year}.json").is_file()
 
 
 ALL_STATES = [state for state in OTSState if state != OTSState.NONE]

@@ -5,12 +5,9 @@ from functools import cache
 
 from pydantic import ValidationError
 
-from tests.development_runner import (
-    DevelopmentRefusalError,
-    _evaluate_prepared,
-    load_development_year,
-)
-from tests.fixtures.development_preparation import (
+from tenforty import core
+from tenforty.federal.policy import RULES, Estimate
+from tenforty.federal.preparation import (
     _AMOUNTS,
     _BUSINESS_LIMIT_INPUTS,
     _GAINS,
@@ -24,20 +21,24 @@ from tests.fixtures.development_preparation import (
     _refuse,
     _result,
 )
-from tests.fixtures.development_rates import (
+from tenforty.federal.rates import (
     _all_rates,
     _gain_axes,
     _outputs,
     _planning_runtime,
     _rate,
 )
-from tests.fixtures.development_routing import _validate
-from tests.fixtures.projection_policy import RULES, Estimate
+from tenforty.federal.runtime import (
+    DevelopmentRefusalError,
+    _evaluate_prepared,
+    packaged_year,
+)
+from tenforty.models import TaxReturnInput
 
 
 @cache
 def _year():
-    return load_development_year(2026)
+    return packaged_year()
 
 
 def _aggregate_inputs(v, estimate):
@@ -89,7 +90,9 @@ def _validate_projection(v):
     if v["eitc_eligible"] is not None and type(v["eitc_eligible"]) is not bool:
         _refuse("eitc_eligible", "requires a boolean or None")
     try:
-        _validate(v)
+        core.refuse_aggregate_with_owner_split(v)
+        row = TaxReturnInput(**{k: v[k] for k in TaxReturnInput.model_fields if k in v})
+        core.require_modeled_special_rate_gains(row)
     except ValidationError as exc:
         error = exc.errors()[0]
         key = next(
@@ -281,3 +284,58 @@ def projected_marginal_rate(*args, wrt="w2_income", output="total_tax", **kwargs
 def projected_marginal_rates(*args, output="total_tax", **kwargs):
     """One shared admitted point. None identifies an unavailable direction."""
     return _all_rates(*_rate_point(args, kwargs, output))
+
+
+def scalar_arguments(row, supplied):
+    """Preserve raw pennies and omission of the service-business answer."""
+    args = {name: row[name] for name in SCALAR.parameters if name in row}
+    if supplied is not None and "qbi_is_sstb" not in supplied:
+        args.pop("qbi_is_sstb", None)
+    args["year"] = 2026
+    return args
+
+
+def preflight(rows, supplied, indices):
+    """Attach original batch positions to preparation errors."""
+    for index, row in zip(indices, rows, strict=True):
+        try:
+            _prepare_projection(**scalar_arguments(row, supplied))
+        except DevelopmentRefusalError as error:
+            raise _at_row(index, error) from error
+
+
+def _at_row(index, error):
+    failure = DevelopmentRefusalError(
+        f"Row {index}: {error}", stage=error.stage, field=error.field
+    )
+    failure.details["row_index"] = index
+    return failure
+
+
+def projected_rows(rows, supplied, indices):
+    """Evaluate in input order and annotate even late worksheet refusals."""
+    for index, row in zip(indices, rows, strict=True):
+        try:
+            yield project_2026(**scalar_arguments(row, supplied))
+        except DevelopmentRefusalError as error:
+            raise _at_row(index, error) from error
+
+
+def federal_batch(inputs, statuses, mode, facts, supplied, indices):
+    """Evaluate materialized federal rows in graph-backend order."""
+    if mode != "zip" or any(len(values) != len(statuses) for values in inputs.values()):
+        raise ValueError("Expected one value per 2026 zip row")
+    if facts is not None and (len(facts) != len(statuses) or any(facts)):
+        _refuse("state_facts", "requires federal-only rows for 2026")
+    if bad := set(inputs) - (
+        set(TaxReturnInput.model_fields) - {"year", "state", "filing_status"}
+    ):
+        _refuse(sorted(bad)[0], "is not a federal 2026 input")
+    rows = [
+        dict({name: values[i] for name, values in inputs.items()}, filing_status=status)
+        for i, status in enumerate(statuses)
+    ]
+    indices = range(len(rows)) if indices is None else indices
+    preflight(rows, supplied, indices)
+    results = list(projected_rows(rows, supplied, indices))
+    return {name: [getattr(r, name) for r in results] for name in core._OUTPUT_COLUMNS}

@@ -2,13 +2,11 @@
 
 import pytest
 
+from tenforty import evaluate_return as project_2026
+from tenforty import marginal_rate as projected_marginal_rate
 from tenforty import marginal_rates
+from tenforty import marginal_rates as projected_marginal_rates
 from tests.development_runner import DevelopmentRefusalError
-from tests.fixtures.development_projection import (
-    project_2026,
-    projected_marginal_rate,
-    projected_marginal_rates,
-)
 
 pytestmark = pytest.mark.requires_graph
 

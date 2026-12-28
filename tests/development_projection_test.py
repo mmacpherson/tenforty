@@ -1,4 +1,4 @@
-"""Exercise the scalar contract without crossing the public year gate."""
+"""Exercise the scalar contract on the federal-only graph."""
 
 import csv
 from collections import Counter
@@ -11,14 +11,11 @@ from pydantic import ValidationError
 from scripts.generate_federal_preview import MARKER as MANIFEST_MARKER
 from scripts.generate_federal_preview import PAGE
 from tenforty import evaluate_return, state_facts
+from tenforty import evaluate_return as project_2026
+from tenforty.federal.projection import _prepare_projection, _year
 from tenforty.models import InterpretedTaxReturn
 from tests.development_runner import DevelopmentRefusalError
 from tests.fixtures.development_preparation import _result
-from tests.fixtures.development_projection import (
-    _prepare_projection,
-    _year,
-    project_2026,
-)
 from tests.fixtures.projection_outputs import STATE_DEFAULTS
 from tests.fixtures.projection_policy import MARKER, RULES, Estimate, render
 from tests.fixtures.projection_replay import _cell, _request, replay
@@ -61,16 +58,13 @@ def test_no_attestations_or_private_parameters():
         with pytest.raises(TypeError, match=key):
             project_2026(2026, **{key: True})
     with pytest.raises(ValidationError):
-        evaluate_return(2026, backend="graph")
+        evaluate_return(2027, backend="graph")
 
 
 @pytest.mark.requires_graph
 @pytest.mark.parametrize(
     ("inputs", "field"),
     [
-        ({}, "year"),
-        ({"year": 2026, "backend": "ots"}, "backend"),
-        ({"year": 2026, "state": "CA", "allow_unvalidated": True}, "state"),
         ({"year": 2026, "w2_income": True}, "w2_income"),
         ({"year": 2026, "ira_distributions": 1000}, "taxable_ira_distributions"),
         ({"year": 2026, "pensions": 1000}, "taxable_pensions"),

@@ -563,6 +563,29 @@ def guide(*, year: int, state: str | None = None) -> TaxGuide:
             message += f" Received year {year!r}."
         raise ValueError(message)
     select_backend("auto", year, state)
+    if year == 2026:
+        from .federal.policy import RULES
+
+        return TaxGuide(
+            year,
+            None,
+            "Federal estimate only. Some 2026 worksheets remain provisional.",
+            tuple(
+                Question(tuple(r.parameters.split()), r.source)
+                for r in RULES.values()
+                if r.parameters
+            ),
+            (),
+            (),
+            tuple(name for r in RULES.values() for name in r.parameters.split()),
+            tuple(r.treatment for r in RULES.values() if not r.open_decision),
+            (
+                *tuple(r.treatment for r in RULES.values() if r.open_decision),
+                "State returns, income solving, refunds and balances due are unavailable for 2026.",
+            ),
+            _example(year, None),
+            (("Form 1040", "https://www.irs.gov/forms-pubs/about-form-1040"),),
+        )
     if year not in _GUIDE_YEARS or state not in _GUIDE_TITLES:
         raise ValueError(
             "Guides cover federal (state=None) and Indiana (state='IN') for 2024 and 2025."

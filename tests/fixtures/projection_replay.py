@@ -11,6 +11,8 @@ from decimal import Decimal
 from pathlib import Path
 
 from tenforty import FederalItemized, evaluate_return
+from tenforty import evaluate_return as project_2026
+from tenforty.federal.projection import _year
 from tests import (
     active_business_2026_test as business,
 )
@@ -57,7 +59,6 @@ from tests import (
 )
 from tests.development_runner import DevelopmentRefusalError
 from tests.fixtures.business_lines_2026 import phase_in_request
-from tests.fixtures.development_projection import _year, project_2026
 from tests.fixtures.ordinary_lines_2026 import ordinary_request
 from tests.fixtures.projection_outputs import check_outputs, form_cell, normalize
 from tests.fixtures.retirement_request_2026 import retirement_request

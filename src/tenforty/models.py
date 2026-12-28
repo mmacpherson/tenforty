@@ -181,6 +181,12 @@ class OTSYear(Enum):
     YEAR_2025 = 2025
 
 
+class FederalYear(Enum):
+    """Graph-only federal years without an OTS return."""
+
+    YEAR_2026 = 2026
+
+
 class OTSFilingStatus(StrEnum):
     SINGLE = "Single"
     MARRIED_JOINT = "Married/Joint"
@@ -524,11 +530,12 @@ def refuse_aggregate_with_owner_split(values: Mapping[str, object]) -> None:
 class TaxReturnInput(BaseModel):
     model_config = ConfigDict(allow_inf_nan=False)
 
+    _ordinary_before_lift: float | None = PrivateAttr(default=None)
     _state_facts: dict[str, object] = PrivateAttr(default_factory=dict)
     """The state facts active for this return (tenforty.state_facts), set by the
     public API after validation; read by the graph backend's fact lowerings."""
 
-    year: OTSYear = OTSYear.YEAR_2025
+    year: OTSYear | FederalYear = OTSYear.YEAR_2025
     state: OTSState = OTSState.NONE
     filing_status: OTSFilingStatus = OTSFilingStatus.SINGLE
     num_dependents: int = Field(
@@ -1742,6 +1749,8 @@ class TaxReturnInput(BaseModel):
         # qualified dividends is specified, ordinary dividends would be zero,
         # and that will give an incorrect result.
         if self.qualified_dividends > self.ordinary_dividends:
+            if self.year.value == 2026:
+                self._ordinary_before_lift = self.ordinary_dividends
             self.ordinary_dividends = self.qualified_dividends
         return self
 

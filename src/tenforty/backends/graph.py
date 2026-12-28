@@ -22,7 +22,6 @@ from ..form_manifest import (
     jurisdiction_form,
     limitation_reasons,
     manifest_for,
-    manifest_years,
     require_writable_node,
     verify_graph_artifact,
 )
@@ -57,7 +56,7 @@ from ..models import (
     require_modeled_special_rate_gains,
     with_fields_set,
 )
-from ..routing import select_backend
+from ..routing import GRAPH_YEARS, select_backend
 
 _STATE_PREFIXES = tuple(f"{name}_" for name in STATE_FORM_NAMES.values())
 _ALL_KNOWN_PREFIXES = ("us_", *_STATE_PREFIXES)
@@ -1696,6 +1695,17 @@ def _step_error(
     )
 
 
+def _federal_arguments(tax_input: TaxReturnInput) -> dict:
+    values = tax_input.model_dump(mode="json", include=set(TaxReturnInput.model_fields))
+    if tax_input._ordinary_before_lift is not None:
+        values["ordinary_dividends"] = tax_input._ordinary_before_lift
+    if "qbi_is_sstb" not in tax_input.model_fields_set:
+        values.pop("qbi_is_sstb", None)
+    values["year"] = tax_input.year.value
+    values["state"] = None
+    return values
+
+
 class GraphBackend:
     """Backend using tax computation graph with autodiff and solver support.
 
@@ -1705,7 +1715,7 @@ class GraphBackend:
     """
 
     name = "graph"
-    supported_years = manifest_years()
+    supported_years = GRAPH_YEARS
 
     def __init__(self) -> None:
         """Initialize the graph backend."""
@@ -1723,6 +1733,12 @@ class GraphBackend:
             self._available = False
         return self._available
 
+    def federal_estimate(self, arguments: dict) -> InterpretedTaxReturn:
+        """Keep original decimal amounts and explicit keyword presence until preparation."""
+        from ..federal.projection import project_2026
+
+        return project_2026(**arguments)
+
     def _create_evaluator(self, tax_input: TaxReturnInput, *, exact: bool = True):
         """Create an evaluator: exact for values, float for slopes and solves."""
         require_supported_inputs([tax_input])
@@ -1735,6 +1751,8 @@ class GraphBackend:
         if not self.is_available():
             raise RuntimeError("Graph backend is not available")
         _require_validated(tax_input.year, tax_input.state, allow_unvalidated)
+        if tax_input.year.value == 2026:
+            return self.federal_estimate(_federal_arguments(tax_input))
 
         if tax_input.state and tax_input.state != OTSState.NONE:
             if tax_input.state not in STATE_FORM_NAMES:
@@ -1847,6 +1865,10 @@ class GraphBackend:
             statuses = expanded_statuses
             mode = "zip"
 
+        if year == 2026:
+            from ..federal.projection import federal_batch
+
+            return federal_batch(inputs, statuses, mode, facts, supplied, row_indices)
         # Normalize each materialized row through TaxReturnInput so the batch
         # path applies the same validators (the qualified>ordinary dividend
         # lift) and computed fields (schedule_se_ss_wages, Schedule SE line 8a)
@@ -2222,6 +2244,12 @@ class GraphBackend:
         if not self.is_available():
             return None
         _require_validated(tax_input.year, tax_input.state, allow_unvalidated)
+        if tax_input.year.value == 2026:
+            from ..federal.projection import projected_marginal_rate
+
+            return projected_marginal_rate(
+                **_federal_arguments(tax_input), output=output, wrt=wrt
+            )
 
         evaluator, _ = self._create_evaluator(tax_input, exact=False)
         _require_schedule_r_planning_fact(tax_input, evaluator)
@@ -2255,6 +2283,12 @@ class GraphBackend:
         if not self.is_available():
             return None
         _require_validated(tax_input.year, tax_input.state, allow_unvalidated)
+        if tax_input.year.value == 2026:
+            from ..federal.projection import projected_marginal_rates
+
+            return projected_marginal_rates(
+                **_federal_arguments(tax_input), output=output
+            )
 
         evaluator, _ = self._create_evaluator(tax_input, exact=False)
         _require_schedule_r_planning_fact(tax_input, evaluator)
@@ -2348,6 +2382,9 @@ class GraphBackend:
                 details={"input": "on_step"},
             )
         _require_validated(tax_input.year, tax_input.state, allow_unvalidated)
+        if tax_input.year.value == 2026:
+            raise UnsupportedReturnError("Income solving is unavailable for 2026")
+
         if not math.isfinite(target):
             raise GraphInputError(
                 f"target_tax must be a finite number, not {target!r}.",

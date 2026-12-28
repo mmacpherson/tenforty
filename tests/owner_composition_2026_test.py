@@ -8,6 +8,7 @@ from pathlib import Path
 
 import pytest
 
+from tenforty import evaluate_return as project_2026
 from tests import qbi_property_2026_test as property_cases
 from tests.development_runner import (
     DevelopmentRefusalError,
@@ -26,7 +27,6 @@ from tests.fixtures.development_preparation import (
     evaluate_returns_2026,
     result_2026,
 )
-from tests.fixtures.development_projection import project_2026
 from tests.fixtures.development_rates import marginal_rates_2026
 from tests.fixtures.ordinary_lines_2026 import STATUS
 

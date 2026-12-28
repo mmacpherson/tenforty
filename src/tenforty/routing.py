@@ -31,8 +31,8 @@ BackendChoice = Literal["auto", "ots", "graph"]
 Engine = Literal["ots", "graph"]
 
 BACKEND_CHOICES: tuple[BackendChoice, ...] = ("auto", "ots", "graph")
-GRAPH_YEARS: tuple[int, ...] = manifest_years()
-AUTO_GRAPH_YEARS: frozenset[int] = frozenset({2024, 2025})
+GRAPH_YEARS: tuple[int, ...] = (*manifest_years(), 2026)
+AUTO_GRAPH_YEARS: frozenset[int] = frozenset({2024, 2025, 2026})
 OTS_YEARS: tuple[int, ...] = tuple(
     sorted({year for (year, form_id) in NATURAL_FORM_CONFIG if form_id == "US_1040"})
 )
@@ -71,6 +71,8 @@ def _years_text(years: tuple[int, ...]) -> str:
 
 def graph_covers(year: int, state: OTSState | None) -> bool:
     """Whether the graph backend ships a return for this year and state."""
+    if year == 2026:
+        return state is None or state == OTSState.NONE
     return year in GRAPH_YEARS and (state is None or state in STATE_FORM_NAMES)
 
 
@@ -229,6 +231,8 @@ def select_backend(
     tax_year = _year_value(year)
     tax_state = _state_value(state)
 
+    if tax_year == 2026 and type(getattr(year, "value", year)) is not int:
+        raise UnsupportedReturnError(f"Use the integer year 2026, received {year!r}")
     if backend == "ots":
         return _ots_choice(tax_year, tax_state)
     if backend == "graph":

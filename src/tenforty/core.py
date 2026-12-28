@@ -2359,6 +2359,14 @@ def _evaluate_return(
     state_facts: StateFactsArgument,
 ) -> InterpretedTaxReturn:
     """Evaluate one return on the engine ``route`` selects for its year and state."""
+    if getattr(year, "value", year) == 2026:
+        engine = route(year, state)
+        _require_available(engine, [(year, state)])
+        from .backends.graph import GraphBackend
+        from .federal.projection import scalar_arguments
+
+        warn_legacy_itemized([itemized_deductions], stacklevel=4)
+        return GraphBackend().federal_estimate(scalar_arguments(locals(), supplied))
     policy = validate_on_error(on_error)
     models = _facts.normalize(state_facts)
     warn_legacy_itemized([itemized_deductions], stacklevel=4)
@@ -2967,7 +2975,25 @@ def _evaluate_returns(
         engine = engines[group]
         row_facts = [_row_fact_rows(params, engine) for params in rows]
         evaluated = None
-        if engine == "graph":
+        if group[0] == 2026:
+            from .federal.projection import projected_rows
+
+            if policy != OTSErrorPolicy.RAISE:
+                raise UnsupportedReturnError(
+                    "The federal 2026 estimate requires on_error='raise'",
+                    identifier="on_error",
+                )
+            evaluated = [
+                params
+                | result.model_dump(exclude={"assumptions"})
+                | {"assumptions": [record.to_json() for record in result.assumptions]}
+                for params, result in zip(
+                    rows,
+                    projected_rows(rows, supplied, row_indices[group]),
+                    strict=True,
+                )
+            ]
+        elif engine == "graph":
             active_facts = [
                 _facts.active_facts(models.get(row.state or ""), row)
                 for row in row_facts
@@ -3059,11 +3085,16 @@ def _preflight(
         (
             (index, tax_input)
             for group, tax_inputs in validated.items()
-            if engines[group] == "graph"
+            if engines[group] == "graph" and group[0] != 2026
             for index, tax_input in zip(row_indices[group], tax_inputs, strict=True)
         ),
         key=lambda row: row[0],
     )
+    for group, rows in group_params.items():
+        if group[0] == 2026:
+            from .federal.projection import preflight
+
+            preflight(rows, supplied, row_indices[group])
     if graph_rows:
         from .backends.graph import require_supported_inputs
 
@@ -3398,6 +3429,37 @@ def _require_form_8995_at(tax_input: TaxReturnInput) -> None:
     GraphBackend().evaluate(tax_input, allow_unvalidated=True)
 
 
+def _route_federal_rate(function):
+    """Bind before defaults so an omitted business type stays distinguishable."""
+    signature = inspect.signature(function)
+
+    @functools.wraps(function)
+    def dispatch(*args, **kwargs):
+        year = args[0] if args else kwargs.get("year")
+        if getattr(year, "value", year) != 2026:
+            return function(*args, **kwargs)
+        bound = signature.bind(*args, **kwargs)
+        values = dict(bound.arguments)
+        state = values.get("state")
+        _choice_route("graph", values.get("allow_unvalidated", False))(year, state)
+        _require_available("graph", [(year, state)])
+        warn_legacy_itemized([values.get("itemized_deductions", 0)])
+        from .federal.projection import (
+            projected_marginal_rate,
+            projected_marginal_rates,
+        )
+
+        call = (
+            projected_marginal_rate
+            if "wrt" in signature.parameters
+            else projected_marginal_rates
+        )
+        return call(**values)
+
+    return dispatch
+
+
+@_route_federal_rate
 def marginal_rate(
     year: int = 2025,
     state: str | None = None,
@@ -3537,6 +3599,7 @@ def marginal_rate(
     return result
 
 
+@_route_federal_rate
 def marginal_rates(
     year: int = 2025,
     state: str | None = None,
@@ -3806,6 +3869,9 @@ def solve_for_income(
     manifest declaration (``allow_unvalidated``), use the float solver, whose
     ``code`` on failure is ``iteration_limit`` or ``no_progress``.
     """
+    if getattr(year, "value", year) == 2026:
+        raise UnsupportedReturnError("Income solving is unavailable for 2026")
+
     if for_input in _DISCRETE_INPUTS:
         raise GraphInputError(
             f"{for_input} is discrete and cannot be solved continuously",

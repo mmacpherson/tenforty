@@ -7,6 +7,7 @@ from pathlib import Path
 
 import pytest
 
+from tenforty import evaluate_return as project_2026
 from tests.development_runner import DevelopmentRefusalError, load_development_year
 from tests.fixtures.development_preparation import (
     BusinessPolicy,
@@ -14,7 +15,6 @@ from tests.fixtures.development_preparation import (
     WageOwners,
     result_2026,
 )
-from tests.fixtures.development_projection import project_2026
 from tests.fixtures.ordinary_lines_2026 import ordinary_request
 
 pytestmark = pytest.mark.requires_graph
