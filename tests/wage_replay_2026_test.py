@@ -119,8 +119,9 @@ def test_wage_replay_2026():
     graph = DevelopmentGraph.from_json(GRAPH.read_text(encoding="utf-8"))
     assert graph.output_names() == [LINES["L24a"]]
     names = graph.input_names()
+    assert sum(name.startswith("in_it40_") for name in names) == 10
     assert sum(name.startswith("nj_1040_") for name in names) == 13
-    assert len(names) == 103
+    assert len(names) == 113
     for key, inputs, case, lines in _accepted():
         runtime = graph.runtime(FilingStatus.single())
         _set_inputs(runtime, names, inputs)

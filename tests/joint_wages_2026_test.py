@@ -60,8 +60,9 @@ def test_joint_wages_2026():
         == {f"J{i:02}" for i in range(1, 28)}
     )
     names = graph.input_names()
+    assert sum(name.startswith("in_it40_") for name in names) == 10
     assert sum(name.startswith("nj_1040_") for name in names) == 13
-    assert len(names) == 103
+    assert len(names) == 113
     for request in requests:
         key = request["id"]
         if key in REFUSALS:
