@@ -12,6 +12,43 @@ from tenforty.federal.runtime import (
 )
 
 
+def _blocked_increases(values):
+    """Positive moves that violate the return's fixed facts on either path."""
+
+    def cents(name):
+        return _cents(name, values[name])
+
+    separate = values["filing_status"] == "Married/Sep"
+    if separate or cents("qualified_tips") + cents("qualified_overtime") >= cents(
+        "w2_income"
+    ):
+        yield "qualified_tips"
+        yield "qualified_overtime"
+    if (
+        values["short_term_capital_gains"] < 0
+        or values["long_term_capital_gains"] <= 0
+        or (
+            cents("collectibles_gain") + cents("unrecaptured_section_1250_gain")
+            >= cents("long_term_capital_gains")
+        )
+    ):
+        yield "collectibles_gain"
+        yield "unrecaptured_section_1250_gain"
+    if values["filer_claimable_as_dependent"]:
+        yield "schedule_1_income"
+        yield "social_security_benefits"
+        yield "incentive_stock_option_gains"
+    if separate and values["lived_with_spouse"] is None:
+        yield "social_security_benefits"
+    for gross in ("pensions", "ira_distributions"):
+        taxable = "taxable_" + gross
+        if values[taxable] is None:
+            yield gross
+            yield taxable
+        elif cents(taxable) == cents(gross):
+            yield taxable
+
+
 def _gain_axes(axes, values):
     axes.update({k: [v] for k, v in _GAINS.items()})
     # Total dividends are max(ordinary, qualified). At equality, either

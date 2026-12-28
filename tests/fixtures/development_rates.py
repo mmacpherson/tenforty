@@ -3,6 +3,7 @@
 from dataclasses import dataclass
 
 from tenforty.federal.rates import _all_rates as _all_rates
+from tenforty.federal.rates import _blocked_increases
 from tenforty.federal.rates import _gain_axes as _gain_axes
 from tenforty.federal.rates import _outputs as _outputs
 from tenforty.federal.rates import _planning_runtime as _planning_runtime
@@ -27,12 +28,10 @@ from tests.fixtures.development_routing import PrivateRoutes
 
 
 def _excluded(groups, values):
-    if values["filing_status"] == "Married/Sep":
-        yield "qualified_tips"
-        yield "qualified_overtime"
-    if values["short_term_capital_gains"] < 0:
-        yield "collectibles_gain"
-        yield "unrecaptured_section_1250_gain"
+    yield from _blocked_increases(values)
+    # A first SSA-1099 requires new confirmations on the explicit path.
+    if not values["social_security_benefits"]:
+        yield "social_security_benefits"
     eic = groups.investment_eic
     if eic is None:
         return
@@ -59,7 +58,11 @@ def _excluded(groups, values):
 
 
 def _axes(loaded, facts, values):
-    """One dollar to the primary earner, holding the spouse's pay fixed."""
+    """Increase primary boxes 1 and 5 together, keeping the spouse fixed.
+
+    Gross and taxable distributions move independently. Legacy itemized
+    dollars move both the regular and AMT amounts.
+    """
     groups = (
         facts if isinstance(facts, CombinedFacts) else CombinedFacts.from_legacy(facts)
     )
@@ -144,6 +147,16 @@ def _point(loaded, facts, args, kwargs, output, wrt):
     outputs = _outputs(loaded, prepared, output)
     axes = _axes(loaded, facts, bound.arguments)
     exact = _planning_runtime(loaded, prepared, bound.arguments)
+    # Zero QBI needs no business type for value, but a positive profit
+    # would require one at or above the 8995-A threshold.
+    if (
+        prepared.check_business_type
+        and exact.eval("us_form_8995_L2_total") == 0
+        and exact.eval("us_form_8995_L11_before") >= exact.eval("us_form_8995_A21")
+    ):
+        for name in tuple(axes):
+            if name.endswith("self_employment_income"):
+                del axes[name]
     if wrt is not None and wrt not in axes:
         raise DevelopmentRefusalError("Unavailable rate axis", stage="rate", field=wrt)
     return prepared, exact, outputs, axes

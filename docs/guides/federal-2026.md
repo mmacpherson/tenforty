@@ -115,7 +115,7 @@ An aggregate gain does not identify a special election.
 | `spouse_social_security_wages` | Subset | Same limits for the spouse separately. A loss cannot offset the other spouse's Schedule SE income. |
 | `qbi_w2_wages` | Subset | Verified wages paid by one business for Form 8995-A, separate from household wages. No allocation across two businesses. |
 | `qbi_ubia` | Subset | Verified unadjusted basis immediately after acquisition of qualified property for that business. |
-| `qbi_is_sstb` | Subset | Explicitly identify a specified service trade or business above the applicable threshold. Service treatment requires one business. |
+| `qbi_is_sstb` | Subset | For positive QBI above the applicable income threshold, identify whether the business provides specified services. Service treatment requires one business. |
 
 With a joint split and wages, supply both covered amounts, including zero.
 With no wages the scalar estimate treats omitted covered amounts as zero.
@@ -262,12 +262,19 @@ calculation currently stops in each case.
 
 Private planning rates estimate the local change in a selected output
 per additional dollar of one supported input. For wages the dollar goes
-to the primary earner, with spouse pay fixed. The calculation moves
-linked wage boxes together where required. It follows the exact arithmetic
+to the primary earner, with spouse pay fixed. Boxes 1 and 5 rise together, preserving
+any difference between wages and Medicare wages. Where covered wages
+follow pay, they rise with box 1 up to the Social Security wage base.
+Separately supplied covered wages stay fixed. It follows the exact arithmetic
 used for the return and converts the resulting rate to a float once.
 An unavailable direction is refused individually or shown as missing
 in a group of rates.
 
+- Increasing gross IRA or pension distributions holds the taxable part
+  fixed. Increasing the taxable part holds gross fixed and is unavailable
+  at the gross amount. A first distribution needs a taxable amount.
+- An extra dollar of legacy itemized deductions increases regular and
+  AMT deductions together. A structured split keeps its own amounts.
 - At a continuous tie, compare the changes for an increase in the input.
   A minimum follows the smaller slope and a maximum the larger. Brackets
   and continuous phase-outs use the segment approached.
@@ -317,7 +324,7 @@ Rule names identify admission and omission checks. Only applicable conventions a
 | `federal.form_1040.line_27a.missing_eligibility_or_count` | EIC eligibility and child count `eitc_eligible=None`, `num_eitc_children=None` | Leave federal_earned_income_credit (line 27a) undetermined without both facts, except explicit ineligibility gives zero. Use the independent EIC count even when it exceeds total dependents. Only the EIC table column stops at three. True asserts the demographic rules including childless Rule 11. Separate returns exclude the separated-spouse exception. | Convention |
 | `federal.schedule_e.line_26.passive_rental` | Rental participation, losses, investment expenses and signed other income `rental_income=0.0`, `schedule_1_income=0.0` | Use allowed net passive rent with no investment expenses. Other income is outside investment income. Refuse potential excess business losses without the Form 461 classification. | Departure |
 | `federal.form_1040.line_27a.unclassified_earnings` | Schedule 1 line 9 and EIC earned income | The other income total does not identify earnings. Leave line 27a undetermined when EIC would otherwise be calculated. Keep the nonrefundable credit and total tax. | Departure |
-| `federal.form_8995.line_2.domestic_business` | Business qualification, loss carryovers and SSTB `qbi_is_sstb=False`, `qbi_w2_wages=0.0`, `qbi_ubia=0.0` | Use domestic regular-method Schedule C with allowed losses, no carryovers and supplied expensed wages and qualified basis. Require explicit SSTB status above the threshold even though the signature defaults to false. Refuse two businesses requiring 8995-A. | Departure |
+| `federal.form_8995.line_2.domestic_business` | Business qualification, loss carryovers and SSTB `qbi_is_sstb=False`, `qbi_w2_wages=0.0`, `qbi_ubia=0.0` | Use domestic regular-method Schedule C with allowed losses, no carryovers and supplied expensed wages and qualified basis. Require explicit SSTB status for positive QBI above the income threshold. Refuse two businesses requiring 8995-A. | Departure |
 | `federal.schedule_d.line_16.equal_amt_basis` | Gain character, carryovers and AMT basis `ordinary_dividends=0.0`, `qualified_dividends=0.0`, `short_term_capital_gains=0.0`, `long_term_capital_gains=0.0`, `collectibles_gain=0.0`, `unrecaptured_section_1250_gain=0.0` | Use final eligible components and equal AMT basis without Form 4952 adjustments. Total dividends include the qualified portion. | Convention |
 | `federal.schedule_a.line_5e.no_exclusions` | SALT exclusions, legacy AMT split `federal_itemized=None`, `itemized_deductions=0.0`, `state_and_local_taxes=0.0` | No excluded income added to SALT MAGI. Allow the legacy non-tax total equally for AMT unless a structured split is supplied instead. | Convention |
 | `federal.schedule_r.line_13b.qualified_distributions` | Taxable distribution portions, early tax, disability, Schedule R line 13b `ira_distributions=0.0`, `taxable_ira_distributions=None`, `pensions=0.0`, `taxable_pensions=None`, `unemployment_compensation=0.0`, `social_security_benefits=0.0` | Require taxable portions for positive distributions. Estimate qualified plans with rollover or basis recovery, no additional distribution taxes, no disability wages or credit and zero Schedule R line 13b. | Convention |

@@ -525,7 +525,11 @@ def _evaluate_prepared(
                 condition=guard_node,
             )
 
-    if prepared.check_business_type and runtime.eval("us_form_8995_A22") > 0:
+    if (
+        prepared.check_business_type
+        and runtime.eval("us_form_8995_A22") > 0
+        and runtime.eval("us_form_8995_L4_positive") > 0
+    ):
         raise DevelopmentRefusalError(
             "Supply qbi_is_sstb above the Form 8995 threshold.",
             stage="evaluate",
@@ -603,7 +607,7 @@ def packaged_year():
     manifest = folder / "us_tax_graph_2026.manifest.json"
     if (
         hashlib.sha256(manifest.read_bytes()).hexdigest()
-        != "c6c9043fe388c71d8994a97255e0335960769ceb435c7dd0936410f74b85a0ea"
+        != "78d2c55ec1811782a2b8933e0023cca82f13caf793e327f1464de133bf36512c"
     ):
         raise DevelopmentRefusalError(
             "Unexpected 2026 coverage manifest", stage="load", field="manifest"
