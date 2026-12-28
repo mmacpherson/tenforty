@@ -80,7 +80,29 @@ def test_development_2026_wage_contract():
         node.get("name") for node in graph["nodes"].values()
     }
     inputs = coverage["input_nodes"]
-    assert len(inputs) == len(graph["inputs"]) == 90
+    va = {name for name in inputs if name.startswith("va_760_")}
+    assert va == {
+        "va_760_" + key
+        for key in [
+            "Treasury",
+            "OtherMuni",
+            "FlatA",
+            "FlatB",
+            "PartnerWages",
+            "PartnerInterest",
+            "PartnerPension",
+            "PartnerUI",
+            "PartnerBenefits",
+            "PartnerAddition",
+            "PartnerTreasury",
+            "SeparateVagi",
+            "StatePaid",
+            "Property",
+            "Mortgage",
+        ]
+    }
+    assert va <= set(coverage["excluded_inputs_zero"])
+    assert len(inputs) == len(graph["inputs"]) == 90 + len(va)
     assert set(inputs.values()) == {
         graph["nodes"][str(i)]["name"] for i in graph["inputs"]
     }

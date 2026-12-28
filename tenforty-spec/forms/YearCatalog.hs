@@ -19,6 +19,7 @@ import USForm6251_2026 (firstBandLimit)
 import USScheduleA_2026 (itemizedInputs)
 import USScheduleD_2026 (gainInputs)
 import USScheduleSE_2026 (earningsFloor, wageBase)
+import VAForm760_2026 (va760)
 import WageForms2026
 import WagePolicy2026
 
@@ -40,7 +41,7 @@ catalog :: [YearSet]
 catalog =
   [ released 2024,
     released 2025,
-    YearSet 2026 (Development WageHouseholds) wageForms
+    YearSet 2026 (Development WageHouseholds) (wageForms ++ [("va_760_2026.json", va760)])
   ]
   where
     released y = YearSet y Released (filter (isSuffixOf ("_" ++ show y ++ ".json") . fst) allForms)
