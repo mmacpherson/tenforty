@@ -1462,7 +1462,11 @@ def _evaluate_prepared(
                 field=guard_node,
             )
 
-    if prepared.check_business_type and runtime.eval("us_form_8995_A22") > 0:
+    if (
+        prepared.check_business_type
+        and runtime.eval("us_form_8995_A22") > 0
+        and runtime.eval("us_form_8995_L4_positive") > 0
+    ):
         raise DevelopmentRefusalError(
             "Supply qbi_is_sstb above the Form 8995 threshold.",
             stage="evaluate",

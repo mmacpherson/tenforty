@@ -739,7 +739,7 @@ def _business_inputs(
     return assignments
 
 
-def _separate_eic_barred(policy: InvestmentEIC, separate: bool) -> bool:
+def _separate_eic_barred(policy: InvestmentEIC, separate: bool, children: int) -> bool:
     for field_name in (
         "shared_last_six_months",
         "separation_agreement",
@@ -750,12 +750,14 @@ def _separate_eic_barred(policy: InvestmentEIC, separate: bool) -> bool:
             _refuse(field_name, "requires a separate return and a boolean")
     if not separate:
         return False
+    if policy.shared_last_six_months is False and policy.apart_at_year_end is False:
+        _refuse(
+            "apart_at_year_end",
+            "inconsistent with separate homes for the last six months",
+        )
+    if not children:
+        return True
     if policy.shared_last_six_months is False:
-        if policy.apart_at_year_end is False:
-            _refuse(
-                "apart_at_year_end",
-                "inconsistent with separate homes for the last six months",
-            )
         return False
     if policy.apart_at_year_end and policy.separation_agreement:
         return False
@@ -922,9 +924,7 @@ def _investment_credits(policy, boxes, values, *, withholding):
             )
     elif not 100 <= wages <= 9_500_000:
         _refuse("w2_income", "requires ordinary wages from $1 through $95,000")
-    barred = _separate_eic_barred(policy, status == "Married/Sep")
-    if status == "Married/Sep" and not children:
-        barred = True
+    barred = _separate_eic_barred(policy, status == "Married/Sep", children)
     inputs = {}
     if family:
         inputs.update(

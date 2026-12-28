@@ -27,6 +27,7 @@ from tests.fixtures.development_preparation import (
 )
 from tests.fixtures.development_rates import (
     _all_rates,
+    _blocked_increases,
     _gain_axes,
     _outputs,
     _planning_runtime,
@@ -184,14 +185,6 @@ def _projection_axes(v, estimate, output):
     wages = ["wages_First", "wages_FirstMed", "refunds_L18a"]
     axes = {k: [node] for k, node in (_AMOUNTS | _RETIREMENT).items()}
     axes["w2_income"] = None if estimate.missing_covered else wages
-    if sum(_cents(k, v[k]) for k in ("qualified_tips", "qualified_overtime")) >= _cents(
-        "w2_income", v["w2_income"]
-    ):
-        axes["qualified_tips"] = axes["qualified_overtime"] = None
-    if v["filer_claimable_as_dependent"]:
-        axes["schedule_1_income"] = axes["social_security_benefits"] = axes[
-            "incentive_stock_option_gains"
-        ] = None
     axes["state_and_local_taxes"] = ["us_schedule_a_L5d"]
     if v["federal_itemized"] is None:
         axes["itemized_deductions"] = [
@@ -199,33 +192,10 @@ def _projection_axes(v, estimate, output):
             "us_schedule_a_Alternative",
         ]
     _gain_axes(axes, v)
-    if (
-        v["short_term_capital_gains"] < 0
-        or v["long_term_capital_gains"] <= 0
-        or (
-            sum(
-                _cents(k, v[k])
-                for k in ("collectibles_gain", "unrecaptured_section_1250_gain")
-            )
-            >= _cents("long_term_capital_gains", v["long_term_capital_gains"])
-        )
-    ):
-        axes["collectibles_gain"] = axes["unrecaptured_section_1250_gain"] = None
     if v["schedule_1_income"] < 0:
         axes["schedule_1_income"] = ["us_schedule_1_NetOther"]
     if output == "federal_earned_income_credit" and estimate.eic:
         axes["schedule_1_income"] = None
-    if v["filing_status"] == "Married/Sep":
-        axes["qualified_tips"] = axes["qualified_overtime"] = None
-        if v["lived_with_spouse"] is None:
-            axes["social_security_benefits"] = None
-    for gross in ("pensions", "ira_distributions"):
-        taxable = "taxable_" + gross
-        if v[taxable] is None:
-            axes[gross] = axes[taxable] = None
-        elif _cents(gross, v[gross]) == _cents(taxable, v[taxable]):
-            axes[taxable] = None
-
     split = v["filer_self_employment_income"] is not None and not estimate.unsplit_joint
     if split:
         for owner, line, se in (
@@ -252,6 +222,8 @@ def _projection_axes(v, estimate, output):
     )
     for name, node in _BUSINESS_LIMIT_INPUTS.items():
         axes[name] = [node] if estimate.business and not two else None
+    for name in _blocked_increases(v):
+        axes[name] = None
     names = _year().coverage["input_nodes"]
     return {
         k: None if nodes is None else [names[n] for n in nodes]
