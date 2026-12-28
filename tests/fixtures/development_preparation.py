@@ -812,6 +812,11 @@ def _family_withholding(values, wages):
             assert loss is not None
             lower += min(0, loss)
     if (lower - 250_000) * 15 < count * 170_000 * 100:
+        # Above the separate threshold we can still use verified
+        # ordinary withholding through the Social Security wage base
+        # on the other statuses (all below their Medicare thresholds).
+        if values["filing_status"] != "Married/Sep" and wages <= 18_450_000:
+            return True
         _refuse(
             "w2_income",
             "Part II-B may need the Additional Medicare withholding worksheet",
@@ -819,32 +824,33 @@ def _family_withholding(values, wages):
     return False
 
 
+def _credit_count(name, value):
+    # Preserve integer counts through the raw numeric input transport.
+    if type(value) is not int or not 0 <= value <= 2**53:
+        _refuse(name, "requires a nonnegative exactly representable count")
+
+
 def _investment_credits(policy, boxes, values, *, withholding):
     status = values["filing_status"]
     children = values["num_eitc_children"]
     family = isinstance(policy, FamilyCredits)
     chain = policy.chain if family else None
-    maximum = 4 if family else 3
-    if type(children) is not int or not 0 <= children <= maximum:
-        _refuse(
-            "num_eitc_children", f"supply zero through {maximum} qualifying children"
-        )
-    if (
-        not children
-        and status not in ("Single", "Married/Joint")
-        and not (family and status == "Married/Sep")
-    ):
-        _refuse(
-            "num_eitc_children",
-            "unsupported filing status for a childless household on this path",
-        )
     dependents = values["num_dependents"]
     eligible = values["num_ctc_dependents"]
-    if type(dependents) is not int or not children <= dependents <= maximum:
-        _refuse("num_dependents", "must include all EIC children")
-    if type(eligible) is not int or not 0 <= eligible <= children:
-        _refuse("num_ctc_dependents", "requires a confirmed subset of the EIC children")
+    for name in ("num_dependents", "num_ctc_dependents", "num_eitc_children"):
+        _credit_count(name, values[name])
+    if chain is not None:
+        if not children <= dependents <= 4:
+            _refuse("num_dependents", "care requires the linked dependent household")
+        if eligible > children:
+            _refuse("num_ctc_dependents", "care requires shared child eligibility")
+    if eligible > dependents:
+        _refuse("num_ctc_dependents", "cannot exceed total dependents")
     if not family:
+        if children > 3 or (not children and status not in ("Single", "Married/Joint")):
+            _refuse(
+                "num_eitc_children", "outside the shared-child investment household"
+            )
         for name in ("num_dependents", "num_ctc_dependents"):
             if values[name] != children:
                 _refuse(name, "requires the same children for both credits")
@@ -899,7 +905,9 @@ def _investment_credits(policy, boxes, values, *, withholding):
     inputs = {}
     if family:
         inputs.update(
-            us_form_8812_L6=dependents - eligible, refunds_OtherQC=children - eligible
+            us_form_8812_L6=dependents - eligible,
+            refunds_SeparateEIC=1,
+            refunds_EICChildren=children,
         )
     age_ok = False
     for owner, who, suffix in (("primary", "filer", "A"), ("spouse", "spouse", "B")):
@@ -954,6 +962,19 @@ def _credit_inputs(coverage, eic, boxes, values, wages, *, business):
             family_policy = coverage["family_credits"]
             required.remove("OnlySameEligibleChildrenForCTCAndEIC")
             required.remove("EachW2Boxes1And3And5Equal")
+            if eic.chain is None:
+                required.remove("ChildrenInUSHomeAllYear")
+                if (
+                    isinstance(eic.confirmations, Mapping)
+                    and "EICDisallowedOnly" in eic.confirmations
+                ):
+                    if "NoDisallowanceOrForm8862" in eic.confirmations:
+                        _refuse(
+                            "confirmations.EICDisallowedOnly",
+                            "conflicts with NoDisallowanceOrForm8862",
+                        )
+                    required.remove("NoDisallowanceOrForm8862")
+                    required.add("EICDisallowedOnly")
             withholding = _family_withholding(values, wages)
             if not withholding:
                 required.remove("NoAdditionalMedicareOrRailroadWithholding")
@@ -983,6 +1004,7 @@ def _credit_inputs(coverage, eic, boxes, values, wages, *, business):
             eic.confirmations, tuple(required), bucket="confirmations"
         )
         extra, barred = _investment_credits(eic, boxes, values, withholding=withholding)
+        barred = barred or "EICDisallowedOnly" in required
         if chain is not None:
             keys.update(chain_policy["inputs"])
             extra.update(_credit_chain(chain, boxes, values, eic))
@@ -1228,7 +1250,8 @@ def _ordinary(
             extra = estimate.credit_inputs(values, wages)
             keys = set(loaded.coverage["retirement"]["child_inputs"]) | {
                 "us_form_8812_L6",
-                "refunds_OtherQC",
+                "refunds_EICChildren",
+                "refunds_SeparateEIC",
             }
         if (
             set(extra) != keys

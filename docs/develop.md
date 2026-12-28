@@ -350,9 +350,15 @@ separate from total tax.
 For [separate dependent counts and business earnings](../tests/fixtures/family-credits-2026/evidence.md),
 use `FamilyCredits` in `investment_eic`. Replace the same-child and
 equal-box confirmations with the family confirmations and the payroll
-confirmation. All CTC children must count for EIC. Other dependents may
-include older children and parents. Supply at most four dependents and
-use the [family combinations](../tests/fixtures/family-credits-2026/gaps/evidence.md)
+confirmation. For [independent counts](../tests/fixtures/family-credits-2026/counts/evidence.md),
+confirm custody and releases with `CustodyAllocationsVerified`. Use
+`VerifiedEICChildCount` for EIC residence in place of `ChildrenInUSHomeAllYear`.
+A current EIC-only bar requires `EICDisallowedOnly` in place of
+`NoDisallowanceOrForm8862`. The care and saver chain retains the linked
+household confirmations. Schedule 8812 line 6 takes the remaining dependents
+after line 4. The EIC count is separate, including an explicit zero.
+Older wage variants use line 4 when they certify shared eligibility.
+Use the [family combinations](../tests/fixtures/family-credits-2026/gaps/evidence.md)
 for age and blindness, Schedule 1-A amounts and special gains.
 Confirm non-earned, noninvestment Schedule 1 other income with
 `OtherLine9NonEarned`. An unclassified amount, employee pay or farm
@@ -364,9 +370,10 @@ Use equal boxes 1 and 5 and covered wages capped at the wage base.
 With three or more CTC children and household wages up to $125,000,
 confirm `NoAdditionalMedicareOrRailroadWithholding` and use ordinary
 employee withholding rounded half up annually per owner and box.
-Above that wage range omit the withholding confirmation. Preparation
-requires wages less business losses alone to make Schedule 8812 line 20
-at least the full $1,700 per child, so Part II-B cannot affect line 28.
+Above that wage range omit the confirmation if wages less business losses
+alone make Schedule 8812 line 20 at least the full $1,700 per child.
+Otherwise keep the confirmation. This additional withholding path is
+available through $184,500 of household wages except on separate returns.
 The ordinary wage and separate-return limits still apply.
 
 For the [combined credit limit worksheets](../tests/fixtures/credit-order-2026/evidence.md),

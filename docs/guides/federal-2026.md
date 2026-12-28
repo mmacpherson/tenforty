@@ -131,10 +131,10 @@ for AMT. The other three Schedule 1-A deductions remain in the calculation.
 
 | Input | Status | What the calculation accepts |
 | --- | --- | --- |
-| `num_dependents` | Subset | The combined family calculation allows up to four dependents including older children or a parent. The retirement-only child calculation allows at most two, all eligible for the child credit. |
-| `num_ctc_dependents` | Subset | Enter the qualifying children under 17 for Schedule 8812. In the combined family calculation each must also be an EIC child. Other dependents can qualify for the other dependent credit. |
-| `num_eitc_children` | Subset | Explicit qualifying count within the dependents, up to four on the family calculation. Four uses the three-child column. Childless cases cover Single, Married/Joint and separate filers with EIC barred. |
-| `eitc_eligible` | Subset | Confirm false for ordinary income without EIC. Leave unset when the family calculation determines eligibility from household facts. A true flag alone cannot establish eligibility. |
+| `num_dependents` | Subset | Count claimed dependents including older children and parents. The EIC count can be larger or smaller. The retirement-only child calculation allows at most two, all eligible for the child credit. |
+| `num_ctc_dependents` | Subset | Enter the qualifying children under 17 for Schedule 8812. The remaining dependents count on line 6. A noncustodial parent with a valid Form 8332 release can claim the child credit without counting that child for EIC. |
+| `num_eitc_children` | Subset | Count EIC qualifying children independently under Schedule EIC. A custodial parent can still count a child after releasing the dependent claim. Only the table column stops at three. |
+| `eitc_eligible` | Subset | On the scalar estimate, false gives zero. Missing eligibility or true without a count leaves line 27a undetermined while lines 19 and 24a remain available. Explicit households use verified facts instead. |
 
 Supply birth dates and the children's eligibility facts. For three or more
 child-credit children, Schedule 8812 Part II-B may require actual W-2
@@ -279,9 +279,8 @@ Private estimates only. The source column identifies the omitted-facts rows of t
 | `preview.payroll` | Boxes 4 and 6 and ACTC eligibility | Leave line 28 undetermined. Do not estimate payroll withholding or a refund. | Convention |
 | `preview.deduction` | MFS spouse itemizes, spouse age or blindness eligibility `standard_or_itemized='Auto'`, `filer_65_or_older=False`, `spouse_65_or_older=False`, `filer_blind=False`, `spouse_blind=False` | Auto compares deduction amounts and takes Standard on ties. Separate filers must choose Itemized if required. Otherwise assume Standard available. Age and blind flags assert qualifying boxes. | Convention |
 | `preview.living` | Living arrangement on M `lived_with_spouse=None` | Require lived_with_spouse for positive benefits or a contingent age credit on separate returns. | Convention |
-| `preview.children` | CTC subset, ages and IDs `num_dependents=0`, `num_ctc_dependents=None` | Count all dependents as qualifying children when the subset is omitted. Zero explicitly selects only other dependents. | Convention |
-| `preview.eic` | EIC eligibility and child count `eitc_eligible=None`, `num_eitc_children=None` | Leave federal_earned_income_credit (line 27a) undetermined without both facts, except explicit ineligibility gives zero. True asserts the demographic rules including childless Rule 11. Separate returns exclude the separated-spouse exception. | Convention |
-| `preview.counts` | EIC eligibility and child count | Refuse more than four dependents. Leave EIC undetermined if the count cannot be represented as qualifying children plus additional dependents within the four-person evidence. | Departure |
+| `preview.children` | CTC subset, ages and IDs `num_dependents=0`, `num_ctc_dependents=None` | Count all dependents as qualifying children when the subset is omitted. The remainder qualifies for ODC. Neither count determines EIC. | Convention |
+| `preview.eic` | EIC eligibility and child count `eitc_eligible=None`, `num_eitc_children=None` | Leave federal_earned_income_credit (line 27a) undetermined without both facts, except explicit ineligibility gives zero. Use the independent EIC count even when it exceeds total dependents. Only the EIC table column stops at three. True asserts the demographic rules including childless Rule 11. Separate returns exclude the separated-spouse exception. | Convention |
 | `preview.rent` | Rental participation, losses, investment expenses and signed other income `rental_income=0.0`, `schedule_1_income=0.0` | Use allowed net passive rent with no investment expenses. Other income is outside investment income. Refuse unclassified other income with family credits. Refuse potential excess business losses without the Form 461 classification. | Departure |
 | `preview.business` | Business qualification, loss carryovers and SSTB `qbi_is_sstb=False`, `qbi_w2_wages=0.0`, `qbi_ubia=0.0` | Use domestic regular-method Schedule C with allowed losses, no carryovers and supplied expensed wages and qualified basis. Require explicit SSTB status above the threshold even though the signature defaults to false. Refuse two businesses requiring 8995-A. | Departure |
 | `preview.gains` | Gain character, carryovers and AMT basis `ordinary_dividends=0.0`, `qualified_dividends=0.0`, `short_term_capital_gains=0.0`, `long_term_capital_gains=0.0`, `collectibles_gain=0.0`, `unrecaptured_section_1250_gain=0.0` | Use final eligible components and equal AMT basis without Form 4952 adjustments. Total dividends include the qualified portion. | Convention |
@@ -355,9 +354,11 @@ An unknown answer cannot establish a required fact.
 | `CodeWForCurrentYearOnly` | Form 8889 line 9 uses only 2026 employer contributions reported under W-2 box 12 code W. |
 | `CountedPriorDistributionsOnly` | Form 8880 line 4 includes all and only countable distributions after 2023 through the filing deadline including extensions, shared across columns when the joint-year rule applies. |
 | `CoveredWagesEqualCappedBox1` | Schedule SE line 8a equals this owner's W-2 box 1 capped at the $184,500 Social Security wage base. |
+| `CustodyAllocationsVerified` | Schedule 8812 lines 4 and 6 reflect any valid Form 8332 release. Schedule EIC follows residence and competing claims independently of the release. |
 | `DeferralsAlreadyExcludedFromBox1` | W-2 box 1 already excludes eligible pretax deferrals. The supplied payroll boxes include their applicable payroll tax amounts. |
 | `DeferralsExcludedFromBox1Only` | Form 8880 line 2 deferrals reduce W-2 box 1 but remain in Medicare wages and in Social Security wages up to the wage base. |
 | `DomesticNonfarm` | The reported Schedule C activity is a domestic nonfarm business for Schedule SE line 2 and the section 199A deduction. |
+| `EICDisallowedOnly` | A current EIC disallowance under Pub 596 chapter 5 bars line 27a. Schedule 8812 credits remain available and no Form 8862 is required. |
 | `EachW2Boxes1And3And5Equal` | On each W-2, boxes 1, 3 and 5 are equal. Boxes 4 and 6 must equal 6.2% and 1.45% of that earner's wages respectively, each rounded half up once to cents for the year. |
 | `EligibleDependentsOnly` | Every dependent claimed on the return meets the applicable dependent tests. |
 | `EligibleForBasicDeductionOnly` | The filer qualifies for the basic standard deduction with no additional amount for either spouse's age or blindness. |

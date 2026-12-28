@@ -144,9 +144,8 @@ def test_counts_and_eligibility():
     for count in (0, 2):
         fields = dict(eitc_eligible=True, num_eitc_children=count)
         unlinked = project_2026(**args, **fields)
-        assert unlinked.federal_earned_income_credit is None
+        assert unlinked.federal_earned_income_credit is not None
         assert unlinked.total_tax == omitted.total_tax
-        assert "preview.counts" in {a.id for a in unlinked.assumptions}
         assert (
             evaluate_return(
                 **(args | fields | dict(year=2025, backend="graph"))
@@ -255,7 +254,8 @@ REACH = {
     "qbi_is_sstb": (6, 2, 0, 0, 0, 0),
     "qualified_overtime": (0, 0, 2, 0, 0, 0),
     "qualified_tips": (0, 0, 2, 0, 0, 0),
-    "reached": (1137, 1214, 393, 399, 422, 0),
+    "reached": (1168, 1231, 393, 401, 422, 0),
+    "unknown EIC eligibility": (2, 0, 0, 0, 0, 0),
     "rental_income": (5, 5, 0, 0, 0, 0),
     "repayment": (7, 15, 7, 5, 5, 0),
     "saver": (13, 13, 0, 0, 0, 0),

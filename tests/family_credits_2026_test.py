@@ -127,6 +127,7 @@ def _request(loaded, r):
     credit_flags = dict.fromkeys(cover["investment_eic"]["confirmations"], True)
     del (
         credit_flags["OnlySameEligibleChildrenForCTCAndEIC"],
+        credit_flags["ChildrenInUSHomeAllYear"],
         credit_flags["EachW2Boxes1And3And5Equal"],
     )
     if args["num_ctc_dependents"] < 3:

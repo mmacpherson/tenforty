@@ -89,6 +89,7 @@ def _request(loaded, row):
     credit = dict.fromkeys(cov["investment_eic"]["confirmations"], True)
     del (
         credit["OnlySameEligibleChildrenForCTCAndEIC"],
+        credit["ChildrenInUSHomeAllYear"],
         credit["EachW2Boxes1And3And5Equal"],
     )
     if args["num_ctc_dependents"] < 3 or args["w2_income"] > 125000:

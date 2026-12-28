@@ -51,8 +51,6 @@ def _owners(v, estimate):
 
 
 def _children(v, estimate):
-    if v["num_dependents"] > 4:
-        _reject("num_dependents", "counts")
     if v["num_ctc_dependents"] is None:
         v["num_ctc_dependents"] = v["num_dependents"]
         if v["num_dependents"]:
@@ -66,15 +64,6 @@ def _eic(v, estimate):
         estimate.eic = False
     elif eligible and v["num_eitc_children"] is not None:
         estimate.eic = v["filing_status"] != "Married/Sep"
-
-
-def _counts(v, estimate):
-    if (
-        estimate.eic
-        and not v["num_ctc_dependents"] <= v["num_eitc_children"] <= v["num_dependents"]
-    ):
-        estimate.used.add("counts")
-        estimate.eic = None
 
 
 def _other(v, estimate):
@@ -157,21 +146,15 @@ RULES = {
     ),
     "children": Rule(
         "CTC subset, ages and IDs",
-        "Count all dependents as qualifying children when the subset is omitted. Zero explicitly selects only other dependents.",
+        "Count all dependents as qualifying children when the subset is omitted. The remainder qualifies for ODC. Neither count determines EIC.",
         "num_dependents num_ctc_dependents",
         apply=_children,
     ),
     "eic": Rule(
         "EIC eligibility and child count",
-        "Leave federal_earned_income_credit (line 27a) undetermined without both facts, except explicit ineligibility gives zero. True asserts the demographic rules including childless Rule 11. Separate returns exclude the separated-spouse exception.",
+        "Leave federal_earned_income_credit (line 27a) undetermined without both facts, except explicit ineligibility gives zero. Use the independent EIC count even when it exceeds total dependents. Only the EIC table column stops at three. True asserts the demographic rules including childless Rule 11. Separate returns exclude the separated-spouse exception.",
         "eitc_eligible num_eitc_children",
         apply=_eic,
-    ),
-    "counts": Rule(
-        "EIC eligibility and child count",
-        "Refuse more than four dependents. Leave EIC undetermined if the count cannot be represented as qualifying children plus additional dependents within the four-person evidence.",
-        departure=True,
-        apply=_counts,
     ),
     "rent": Rule(
         "Rental participation, losses, investment expenses and signed other income",
@@ -265,7 +248,8 @@ class Estimate:
             us_form_8812_L6=values["num_dependents"] - ct,
             us_form_8812_AutoLimit=1,
             refunds_L18a=wages / 100,
-            refunds_OtherQC=values["num_eitc_children"] - ct if self.eic else 0,
+            refunds_SeparateEIC=1,
+            refunds_EICChildren=values["num_eitc_children"] or 0,
             refunds_Barred=int(self.eic is False),
         )
 
