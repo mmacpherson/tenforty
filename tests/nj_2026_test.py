@@ -72,6 +72,8 @@ def _request(row):
     else:
         federal["self_employment_income"] = amount("business_net")
     state = dict(
+        same_home=row["share_rule"] == "MFS same main home: line 40a = 1/2 of total",
+        box16=amount("w_primary") + amount("w_spouse"),
         Age62=age >= 62,
         Partner62=joint and spouse >= 62,
         PartnerPension=0,
@@ -191,8 +193,88 @@ OWNER_FIELDS = (
 )
 
 
+FEDERAL_FIELDS = set(
+    """year filing_status w2_income taxable_interest tax_exempt_interest
+qualified_dividends ordinary_dividends short_term_capital_gains long_term_capital_gains
+rental_income social_security_benefits unemployment_compensation pensions taxable_pensions
+num_dependents num_ctc_dependents num_eitc_children eitc_eligible filer_blind filer_65_or_older
+spouse_65_or_older lived_with_spouse filer_self_employment_income spouse_self_employment_income
+filer_social_security_wages spouse_social_security_wages self_employment_income""".split()
+)
+NJ_FIELDS = set(
+    """Age62 Partner62 PartnerPension PartnerOther Students Treasury OtherMuni Medical Property Rent AgeOnly OtherUnearned SpecialEligible owners same_home box16""".split()
+)
+
+
+def _refuse(field):
+    raise DevelopmentRefusalError(
+        f"Unsupported or missing NJ resident fact: {field}",
+        stage="prepare",
+        field=field,
+    )
+
+
+def _scope(federal, state):
+    for facts, fields in ((federal, FEDERAL_FIELDS), (state, NJ_FIELDS)):
+        for field in sorted(facts.keys() - fields):
+            _refuse(field)
+    for field in ("SpecialEligible", "OtherUnearned", "PartnerPension", "PartnerOther"):
+        if state.get(field):
+            _refuse(field)
+    if state.get("Rent") and state.get("Property"):
+        _refuse("Property")
+    for field in ("Medical", "Rent", "Property", "Students"):
+        if state.get(field, 0) < 0:
+            _refuse(field)
+    if state.get("box16") != federal["w2_income"]:
+        _refuse("box16")
+    for field, amount in (
+        ("Treasury", "taxable_interest"),
+        ("OtherMuni", "tax_exempt_interest"),
+    ):
+        if not 0 <= state.get(field, 0) <= federal.get(amount, 0):
+            _refuse(field)
+    if federal.get("pensions") != federal.get("taxable_pensions"):
+        _refuse("taxable_pensions")
+    if federal.get("num_dependents", 0) != federal.get(
+        "num_ctc_dependents", 0
+    ) + state.get("Students", 0):
+        _refuse("num_dependents")
+    if federal.get("num_eitc_children", 0) != federal.get("num_dependents", 0):
+        _refuse("num_eitc_children")
+    if federal.get("num_dependents", 0) and state.get("AgeOnly"):
+        _refuse("AgeOnly")
+    for key in ("Age62", "Partner62"):
+        if type(state.get(key)) is not bool:
+            _refuse(key)
+    if federal.get("filer_65_or_older") and not state["Age62"]:
+        _refuse("Age62")
+    if federal.get("spouse_65_or_older") and not state["Partner62"]:
+        _refuse("Partner62")
+    if federal["filing_status"] != STATUS["J"] and state["Partner62"]:
+        _refuse("Partner62")
+    if (
+        federal["filing_status"] == STATUS["M"]
+        and (state.get("Property") or state.get("Rent"))
+        and state.get("same_home") is not True
+    ):
+        _refuse("same_home")
+    if federal["filing_status"] == STATUS["J"] and state["Age62"] != state["Partner62"]:
+        for key in (
+            "ordinary_dividends",
+            "qualified_dividends",
+            "long_term_capital_gains",
+            "short_term_capital_gains",
+            "rental_income",
+        ):
+            if federal.get(key):
+                _refuse(key)
+
+
 def _state_inputs(federal, state):
     inputs = state.copy()
+    inputs.pop("box16")
+    inputs.pop("same_home", None)
     shares = inputs.pop("owners", {})
     if (
         federal["filing_status"] == STATUS["J"]
@@ -226,6 +308,14 @@ def _state_inputs(federal, state):
                     stage="prepare",
                     field=kind,
                 )
+        for key in OWNER_FIELDS:
+            if shares[key] < 0:
+                _refuse(key)
+        for side, owner in (("p", "filer"), ("s", "spouse")):
+            if shares["business_" + side] != federal.get(
+                owner + "_self_employment_income", 0
+            ):
+                _refuse("business_" + side)
         inputs["PartnerPension"] = shares["pension_s"]
         inputs["PartnerOther"] = (
             shares["wages_s"]
@@ -238,6 +328,9 @@ def _state_inputs(federal, state):
 
 def _evaluate(federal, state, *, lines=None):
     """Keep the federal admission checks and bind only the NJ extension."""
+    if lines is None and type(federal.get("eitc_eligible")) is not bool:
+        _refuse("eitc_eligible")
+    _scope(federal, state)
     state = _state_inputs(federal, state)
     _, _, prepared, _, _ = _checked_projection(**federal)
     loaded = _year()
@@ -334,7 +427,7 @@ def test_resident(row):
             "evaluate",
             "us_form_6251_SeparateAdjustment",
         )
-        assert not any(state.values())
+        assert not any(value for key, value in state.items() if key != "box16")
         values = _separate_wages(federal)
     else:
         values = _evaluate(federal, state)
@@ -373,6 +466,7 @@ def _worksheet_request(row):
         lived_with_spouse=True if status == "M" else None,
     )
     state = dict(
+        box16=w,
         Age62=int(row["primary_age"]) >= 62,
         Partner62=status == "J" and int(row["spouse_age"]) >= 62,
         PartnerPension=0,
@@ -511,6 +605,7 @@ def _bulletin_request(row):
         spouse_social_security_wages=amount("wages_s"),
     )
     state = dict(
+        box16=both("wages"),
         Age62=int(row["age_p"]) >= 62,
         Partner62=int(row["age_s"] or 0) >= 62,
         SpecialEligible=row["special_exclusion_eligible"] == "Y",
@@ -642,3 +737,50 @@ def test_published_retirement_example(figure):
     row = CORRECTIONS["e-" + figure["example_id"]]
     key = figure["maps_to_cases_column"] or "l20a"
     assert _bulletin_values(row)[key] == float(Decimal(figure["published_value"]))
+
+
+@pytest.mark.parametrize(
+    "field",
+    [
+        "spouse_blind",
+        "taxable_ira_distributions",
+        "ira_distributions",
+        "schedule_1_income",
+        "capital_loss_carryover",
+        "num_dependents",
+        "ordinary_dividends",
+        "long_term_capital_gains",
+        "short_term_capital_gains",
+        "rental_income",
+    ],
+)
+def test_joint_scope(field):
+    """Refuse unmapped transfers and mixed-age amounts without an owner."""
+    federal, state = _worksheet_request(
+        next(r for r in WORKSHEET if r["config"] == "J62-60-Ijoint")
+    )
+    with pytest.raises(DevelopmentRefusalError) as error:
+        _evaluate(federal | {field: federal.get(field, 0) + 1}, state)
+    assert error.value.field == field
+
+
+@pytest.mark.parametrize(
+    "field,value",
+    [
+        ("same_home", False),
+        ("same_home", None),
+        ("box16", None),
+        ("box16", 1),
+        ("SpecialEligible", True),
+        ("part_year", True),
+        ("Treasury", 1_000_000),
+    ],
+)
+def test_separate_scope(field, value):
+    """A half-share requires the same main home and NJ wages must reconcile."""
+    federal, state = _request(
+        next(r for r in ROWS if r["status"] == "M" and int(r["rent_total"]) > 0)
+    )
+    with pytest.raises(DevelopmentRefusalError) as error:
+        _evaluate(federal, state | {field: value})
+    assert error.value.field == field
