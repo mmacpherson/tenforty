@@ -25,6 +25,7 @@ from tests.development_runner import (
     _parse_amount,
     admit_and_prepare,
 )
+from tests.fixtures.projection_policy import Estimate
 
 
 @dataclass(frozen=True)
@@ -366,11 +367,18 @@ ORDINARY = frozenset(
 )
 
 
-def _confirm_facts(policy, facts, values, *, signed_line9=False, with_credits=False):
+def _confirm_facts(
+    policy, facts, values, *, signed_line9=False, with_credits=False, estimate=None
+):
     status = values["filing_status"]
     required = tuple(policy["confirmations"])
     if isinstance(facts, ActiveBusinessFacts) and status != "Married/Joint":
         required += ("CoveredWagesEqualCappedBox1",)
+    if (
+        isinstance(facts.confirmations, Mapping)
+        and "RentalNotBusiness461" in facts.confirmations
+    ):
+        required += ("RentalNotBusiness461",)
     if signed_line9:
         required += ("SignedLine9Verified",)
     if status == "Married/Sep":
@@ -380,6 +388,10 @@ def _confirm_facts(policy, facts, values, *, signed_line9=False, with_credits=Fa
             required += ("SpouseNotItemizing",)
         if values["spouse_65_or_older"] or values["spouse_blind"]:
             required += ("SpouseNoGrossIncomeNotFilingNotClaimable",)
+    if estimate is not None:
+        estimate.account(required)
+        estimate.account(policy.get("gain_confirmations", ()))
+        return
     _check_all_true_flags(facts.confirmations, required, bucket="confirmations")
     if with_credits:
         return
@@ -454,7 +466,7 @@ _RETIREMENT = {
 }
 
 
-def _retirement_inputs(coverage, flags, values, *, family):
+def _retirement_inputs(coverage, flags, values, *, family, estimate=None):
     required = list(coverage["confirmations"])
     benefits = _cents("social_security_benefits", values["social_security_benefits"])
     if benefits:
@@ -482,7 +494,10 @@ def _retirement_inputs(coverage, flags, values, *, family):
             if values["eitc_eligible"] is not False:
                 _refuse("eitc_eligible", "requires explicit ineligibility")
             required.extend(coverage["child_confirmations"])
-    _check_all_true_flags(flags, tuple(required), bucket="retirement")
+    if estimate is None:
+        _check_all_true_flags(flags, tuple(required), bucket="retirement")
+    else:
+        estimate.account(required)
     unemployment = "unemployment_compensation"
     cents = {
         unemployment: _cents(unemployment, values[unemployment]),
@@ -1014,6 +1029,30 @@ def _claimable_policy(loaded, policy, values, cents, retirement_income):
     )
 
 
+def _screen_business_loss(status, cents, assignments, confirmations):
+    """Guard Form 461 line 16 without inferring trade status from passive treatment."""
+    # Line 2 uses both Schedule C amounts before the deductible half of SE
+    # tax. These assignments have passed the exact cent round-trip check.
+    net = sum(
+        _exact_cents_or_none(Decimal(str(assignments.get("us_schedule_1_" + key, 0))))
+        for key in ("FirstBusiness", "SecondBusiness")
+    )
+    # No wages or capital losses. Only verified business profits can reduce
+    # the possible loss. Signed line 9 has no separate line 8 classification.
+    capacity = (51_200_000 if status == "Married/Joint" else 25_600_000) + net
+    capacity += min(0, cents["schedule_1_income"])
+    if capacity < 0:
+        _refuse("schedule_1_income", "needs the business portion for Form 461 line 8")
+    if capacity + cents["rental_income"] < 0 and not (
+        isinstance(confirmations, Mapping)
+        and confirmations.get("RentalNotBusiness461") is True
+    ):
+        _refuse(
+            "rental_income",
+            "may require Schedule 1 line 8p. Confirm RentalNotBusiness461 only if the rental is outside section 461(l)",
+        )
+
+
 def _ordinary(
     loaded: LoadedDevelopmentYear,
     facts: OrdinaryFacts,
@@ -1021,6 +1060,8 @@ def _ordinary(
     business: BusinessPolicy | None = None,
     eic: InvestmentEIC | None = None,
     retirement: Flags | None = None,
+    *,
+    estimate: Estimate | None = None,
 ) -> PreparedDevelopmentInputs:
     policy = loaded.coverage["ordinary_income"]
     status = values["filing_status"]
@@ -1081,6 +1122,9 @@ def _ordinary(
             if preferential and name == "incentive_stock_option_gains"
             else 125_000_000
         )
+        if name == "rental_income" and cents[name] < 0:
+            # Let Form 461 name the classification before testing the range.
+            continue
         if abs(cents[name]) > limit:
             _refuse(name, "exceeds the ordinary amount range")
     if preferential:
@@ -1113,6 +1157,8 @@ def _ordinary(
         use_limits = isinstance(business.confirmations, Mapping) and any(
             k in business.confirmations for k in extension["property_confirmations"]
         )
+        if estimate is not None:
+            use_limits = any(values[k] for k in _BUSINESS_LIMIT_INPUTS)
         for name, node in _BUSINESS_LIMIT_INPUTS.items():
             amount, extra[node] = _parse_amount(
                 values[name],
@@ -1127,9 +1173,12 @@ def _ordinary(
         if use_limits:
             required.remove("NoBusinessWagesOrUBIA")
             required.extend(extension["property_confirmations"])
-        _check_all_true_flags(
-            business.confirmations, tuple(required), bucket="confirmations"
-        )
+        if estimate is None:
+            _check_all_true_flags(
+                business.confirmations, tuple(required), bucket="confirmations"
+            )
+        else:
+            estimate.account(required)
         if set(extra) != set(extension["inputs"]) or extra.keys() & assignments.keys():
             _refuse("facts.business", "invalid business input bindings")
         assignments.update(extra)
@@ -1141,19 +1190,34 @@ def _ordinary(
             zero_inputs=[key for key in policy["zero_inputs"] if key not in extra],
             allow_nonzero=policy["allow_nonzero"] + extension["allow_nonzero"],
         )
+    _screen_business_loss(status, cents, assignments, facts.confirmations)
+    if cents["rental_income"] < -125_000_000:
+        # C3 brackets the existing envelope by one cent for verified R2.
+        if (
+            cents["rental_income"] < -125_000_001
+            or not isinstance(facts.confirmations, Mapping)
+            or facts.confirmations.get("RentalNotBusiness461") is not True
+        ):
+            _refuse("rental_income", "exceeds the verified loss range")
     retirement_income = 0
     retirement_children = False
     if retirement is not None:
         extension = loaded.coverage["retirement"]
         # Resolve the separate-filer benefits base before testing EIC residence.
         extra, retirement_income = _retirement_inputs(
-            extension, retirement, values, family=eic is not None
+            extension,
+            retirement,
+            values,
+            family=eic is not None or estimate is not None,
+            estimate=estimate,
         )
         expected = set(extension["inputs"])
         replaced = set()
         if extra["wages_L6a"]:
             replaced.add("NoDisabilityOrNontaxableBenefits")
-        retirement_children = eic is None and values["num_dependents"] > 0
+        retirement_children = (
+            estimate is None and eic is None and values["num_dependents"] > 0
+        )
         if (
             set(extra) != expected
             or extra.keys() & assignments.keys()
@@ -1166,10 +1230,17 @@ def _ordinary(
             confirmations=[k for k in policy["confirmations"] if k not in replaced],
             zero_inputs=[k for k in policy["zero_inputs"] if k not in extra],
         )
-    if eic is not None or retirement_children:
-        keys, extra = _credit_inputs(
-            loaded.coverage, eic, boxes, values, wages, business=business
-        )
+    if eic is not None or retirement_children or estimate is not None:
+        if estimate is None:
+            keys, extra = _credit_inputs(
+                loaded.coverage, eic, boxes, values, wages, business=business
+            )
+        else:
+            extra = estimate.credit_inputs(values, wages)
+            keys = set(loaded.coverage["retirement"]["child_inputs"]) | {
+                "us_form_8812_L6",
+                "refunds_OtherQC",
+            }
         if (
             set(extra) != keys
             or extra.keys() & assignments.keys()
@@ -1198,6 +1269,7 @@ def _ordinary(
         values,
         signed_line9=signed,
         with_credits=eic is not None or retirement_children,
+        estimate=estimate,
     )
     if itemizing:
         schedule_a = _schedule_a(facts, values)
