@@ -298,3 +298,16 @@ def test_off_grid_and_unequal_boxes(loaded):
     _, runtime, req = _setup(loaded, facts, args, WAGES, AGI, 1, 128)
     with pytest.raises(GraphInputError):
         runtime._solve_2026(json.dumps(req | {"probe": 0.005}))
+
+
+def test_sstb_round_trip_preserves_decimal_target(loaded):
+    """Wiring only. A second float parse used to change the target by one ulp."""
+    row = next(
+        r for r in businesses.HIGH if r["id"] == "H4a-S-S-F1500-phasein_end-bracket_hi"
+    )
+    facts, args = phase_in_request(loaded, row)
+    point = args | {PROFIT: 164885.27}
+    target = result_2026(loaded, facts, **point).total_tax
+    answer = solve_2026(loaded, facts, target_tax=target, for_input=PROFIT, **args)
+    assert answer.hit and answer.point.value == point[PROFIT]
+    assert float(Fraction(repr(target)) + answer.point.residual) == target

@@ -5,6 +5,7 @@ import math
 from dataclasses import dataclass, replace
 from fractions import Fraction
 
+from tenforty._exact_federal_qa import _ratio as _wire_ratio
 from tenforty.solve_tolerance import SOLVE_TOLERANCE
 from tests.development_runner import (
     DevelopmentRefusalError,
@@ -123,7 +124,9 @@ def _setup(loaded, facts, args, axis, output, target, max_trials):
         output="us_1040_L11a_agi"
         if output == "federal_adjusted_gross_income"
         else coverage["output"]["node"],
-        target=target,
+        # Same contract as GraphBackend._exact_solve. A JSON number would
+        # introduce another binary64 conversion before exact subtraction.
+        target=_wire_ratio(Fraction(repr(target))),
         lower=lower / 100,
         guards=[k for k in coverage["require_zero"] if k not in prepared.allow_nonzero],
         max_trials=max_trials,
@@ -161,7 +164,7 @@ def solve_2026(
     )
     reply = json.loads(runtime._solve_2026(json.dumps(request, allow_nan=False)))
     points = []
-    target = Fraction(str(request["target"]))
+    target = _ratio(request["target"])
     for raw in reply["points"]:
         x = _ratio(raw["coordinate"])
         residual = _ratio(raw["residual"])

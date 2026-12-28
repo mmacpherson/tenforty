@@ -18,7 +18,7 @@ struct Request {
     axis: String,
     output: String,
     guards: Vec<String>,
-    target: f64,
+    target: RatioText,
     lower: f64,
     max_trials: u32,
     probe: Option<f64>,
@@ -207,9 +207,7 @@ fn search(
             seed,
             lower: Some(req.lower),
             upper: Some(upper),
-            target: Amount::F64 {
-                bits: format!("{:016x}", req.target.to_bits()),
-            },
+            target: Amount::Ratio(req.target),
             tolerance: Amount::Ratio(RatioText {
                 n: "1".into(),
                 d: "1000000".into(),
