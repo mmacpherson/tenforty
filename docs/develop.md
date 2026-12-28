@@ -258,9 +258,17 @@ For one or two verified qualifying children, replace the ordinary
 `NoCreditsBeyondAgeOrOtherTaxes` flag with the retirement group's
 `child_confirmations`. Set both dependent and CTC counts to the number
 of qualifying children and confirm EIC ineligibility with `eitc_eligible=False`.
-Other dependents and the three-child payroll calculation require a
-different group. Do not combine retirement facts with the household
-or investment EIC groups.
+For [family credits with distributions and benefits](../tests/fixtures/family-credits-2026/distributions/evidence.md),
+use `FamilyCredits` instead of `child_confirmations`, supply all three
+counts and leave `eitc_eligible` unset. Keep the distribution and benefit
+confirmations. Household, standalone `InvestmentEIC` and the care and
+saver chain remain outside this combination.
+
+Separate filers answer the EIC residence questions independently.
+Sharing a home only in January means `lived_with_spouse=True` and
+`shared_last_six_months=False`. When relying on separate homes at
+year end, confirm `separation_agreement` only if a written agreement
+or decree establishes legal separation under state law.
 
 For [EIC with investment income](../tests/fixtures/eic-actc-2026/investment/evidence.md),
 add `investment_eic=InvestmentEIC(...)` to the preferential-income path.
