@@ -59,7 +59,8 @@ refundable = form "refunds" 2026 $ do
   second <- interior "A5" "agi" (wageEIC agi eicCount)
   -- Below the step 5 threshold AGI can be smaller than wages after a loss.
   let lookupCredit = ifGte agi (ifPos eicCount threshold childless) (smallerOf first second) first
-  credit <- keyOutput "L27a" "eic" "Form 1040 earned income credit" (ifPos barred (dollars 0) (ifGte (dollars 12200) investment lookupCredit (dollars 0)))
+  beforeBar <- interior "BeforeBar" "before_bar" (ifGte (dollars 12200) investment lookupCredit (dollars 0))
+  credit <- keyOutput "L27a" "eic" "Form 1040 earned income credit" (ifPos barred (dollars 0) beforeBar)
   unused <- interior "L16a" "unused" (remaining `subtractNotBelowZero` used)
   cap <- interior "L16b" "cap" (children .*. rate 1700)
   available <- interior "L17" "available" (smallerOf unused cap)
@@ -72,4 +73,4 @@ refundable = form "refunds" 2026 $ do
   offset <- interior "L24" "offset" (credit .+. dollars 0)
   additional <- partII cap available earned held other offset
   _ <- keyOutput "L28" "actc" "Provisional Form 1040 additional child tax credit" (additional .+. dollars 0)
-  outputs ["L27a", "L28"]
+  outputs ["BeforeBar", "L27a", "L28"]
