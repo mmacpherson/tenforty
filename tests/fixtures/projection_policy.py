@@ -12,7 +12,7 @@ def render(signature):
     rows = [
         MARKER,
         "",
-        "Rule names identify admission and omission checks. Only applicable conventions and requested but undetermined fields produce records. The source column identifies the omitted-facts rows of the 26 December 2026 path-combination brief, supplemented by the scalar contract and dependent screen. Defaults follow each argument. Records describe estimate conventions and do not certify caller facts. Departure marks a difference from 2025. Open marks a pending decision.",
+        "Rule names identify admission and omission checks. Only applicable conventions and requested but undetermined fields produce records. The source column identifies the omitted-facts rows of the 26 December 2026 path-combination brief, supplemented by the scalar contract and dependent screen. Defaults follow each argument. Records describe estimate conventions and do not certify caller facts. Departure marks a difference from 2025. Decided marks the omission policies adopted on 2026-12-28.",
         "",
         "| Record or rule | Source and omitted arguments | Treatment | Decision |",
         "|---|---|---|---|",
@@ -25,7 +25,7 @@ def render(signature):
         flags = [
             label
             for label, active in (
-                ("Open", rule.open_decision),
+                ("Decided 2026-12-28", rule.decided),
                 ("Departure", rule.departure),
             )
             if active

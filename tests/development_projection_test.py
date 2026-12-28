@@ -28,12 +28,14 @@ def test_public_signature_and_omission_table():
     assert Counter(
         k for rule in RULES.values() for k in rule.parameters.split()
     ) == Counter(public.parameters.keys())
-    assert {k for k, r in RULES.items() if r.open_decision} == {
+    assert {k for k, r in RULES.items() if r.decided} == {
         "charity",
         "components",
         "participation",
         "elections",
         "claim",
+        "business",
+        "rent",
     }
     text = PAGE.read_text(encoding="utf-8")
     assert text.count(MARKER) == 1
@@ -75,10 +77,6 @@ def test_no_attestations_or_private_parameters():
                 "social_security_benefits": 1,
             },
             "lived_with_spouse",
-        ),
-        (
-            {"year": 2026, "w2_income": 60_000, "self_employment_income": 1500},
-            "material_participation",
         ),
         (
             {"year": 2026, "w2_income": 250_000, "self_employment_income": 10000},
@@ -172,30 +170,79 @@ def _other_income_rows():
 @pytest.mark.requires_graph
 @pytest.mark.parametrize("group,row", list(_other_income_rows()))
 def test_other_income_credit_lines(group, row):
-    """P2.4 and payroll supply independent figures even when participation blocks a result."""
+    """P2.4 and payroll give determined income tax even with unknown EIC earnings."""
     args, missing = _request(group, row)
     assert missing is None
     _, estimate, prepared = _prepare_projection(**args)
     assert estimate.eic is None
     assert "other_earnings" in estimate.used
-    # These fixtures explicitly stipulate an active business. Only the
-    # worksheet comparison may use that fact on the joint rows.
     worksheet = _result(_year(), prepared)
     assert worksheet.federal_child_tax_credit == _cell(row, "19")
     assert worksheet.total_tax == _cell(row, "24a")
     assert worksheet.federal_earned_income_credit is None
+    result = project_2026(**args)
+    assert result.federal_child_tax_credit == _cell(row, "19")
+    assert result.total_tax == _cell(row, "24a")
+    assert result.federal_earned_income_credit is None
+    assert "federal.form_1040.line_27a.unclassified_earnings" in {
+        a.id for a in result.assumptions
+    }
     if args["filing_status"] == "Married/Joint":
-        with pytest.raises(UnsupportedReturnError) as refusal:
-            project_2026(**args)
-        assert refusal.value.identifier == "material_participation"
-    else:
-        result = project_2026(**args)
-        assert result.federal_child_tax_credit == _cell(row, "19")
-        assert result.total_tax == _cell(row, "24a")
-        assert result.federal_earned_income_credit is None
-        assert "federal.form_1040.line_27a.unclassified_earnings" in {
+        assert "federal.form_8995.line_16.material_participation" in {
             a.id for a in result.assumptions
         }
+
+
+@pytest.mark.requires_graph
+def test_material_participation_estimate():
+    """The active case has an independent minimum. Its passive twin is outside scope."""
+    from tests.active_business_2026_test import MINIMUM
+
+    active, passive = MINIMUM[-2:]
+    assert active["case_id"] == "3n-S-W60000-F1500-MP"
+    args, missing = _request("active-business/minimum", active)
+    assert not missing
+    result = project_2026(**args)
+    assert result.federal_qbi_deduction == _cell(active, "13b")
+    assert result.total_tax == _cell(active, "24a")
+    record = next(
+        a
+        for a in result.assumptions
+        if a.id == "federal.form_8995.line_16.material_participation"
+    )
+    assert record.value == "estimate" and "materially participating" in record.text
+    assert (
+        _request("active-business/minimum", passive)[1] == "explicit nonparticipation"
+    )
+
+
+@pytest.mark.requires_graph
+def test_scenario_records_follow_relevant_facts():
+    """Disclose the actual deduction choice and modeled benefit or investment treatment."""
+
+    def records(**kw):
+        return {a.id for a in project_2026(2026, w2_income=80000, **kw).assumptions}
+
+    wage = records()
+    assert "federal.form_1040.line_12f.no_charity" in wage
+    assert not wage.intersection(
+        {
+            "federal.form_8995.line_16.material_participation",
+            "federal.form_1040.line_6b.current_year_benefits",
+            "federal.schedule_a.line_18.component_limits",
+        }
+    )
+    itemized = records(itemized_deductions=25000)
+    assert (
+        "federal.schedule_a.line_18.component_limits" in itemized
+        and "federal.form_1040.line_12f.no_charity" not in itemized
+    )
+    assert "federal.form_1040.line_6b.current_year_benefits" in records(
+        social_security_benefits=10000
+    )
+    assert "federal.schedule_d.line_16.equal_amt_basis" in records(
+        long_term_capital_gains=3000
+    )
 
 
 @pytest.mark.requires_graph
@@ -310,7 +357,7 @@ STATUSES = [
 # Structural regression counts only. All monetary checks read independent cells.
 REACH = {
     "HSA": (16, 11, 0, 0, 0, 0),
-    "material_participation": (68, 102, 25, 18, 18, 0),
+    "explicit nonparticipation": (1, 0, 0, 0, 0, 0),
     "Schedule R 13b": (2, 0, 0, 0, 0, 0),
     "alternative reading": (2, 26, 1, 0, 0, 0),
     "box5": (5, 35, 11, 0, 8, 0),
@@ -325,15 +372,15 @@ REACH = {
     "line controls": (16, 15, 7, 13, 4, 0),
     "lived_with_spouse": (0, 0, 31, 0, 0, 0),
     "mandatory itemizing": (0, 0, 9, 0, 0, 0),
-    "no total": (15, 15, 5, 2, 1, 0),
+    "no total": (16, 19, 5, 2, 1, 0),
     "qbi_is_sstb": (6, 2, 0, 0, 0, 0),
     "qualified_overtime": (0, 0, 2, 0, 0, 0),
     "qualified_tips": (0, 0, 2, 0, 0, 0),
-    "reached": (1181, 1292, 396, 401, 422, 0),
+    "reached": (1247, 1385, 421, 419, 440, 0),
     "rental_income": (4, 4, 0, 0, 0, 0),
     "repayment": (7, 15, 7, 5, 5, 0),
     "saver": (13, 13, 0, 0, 0, 0),
-    "unclassified earnings": (5, 0, 0, 0, 0, 0),
+    "unclassified earnings": (5, 5, 0, 0, 0, 0),
     "separated exception": (0, 0, 21, 0, 0, 0),
     "spouse_claimable_as_dependent": (0, 13, 0, 0, 0, 0),
     "unknown EIC eligibility": (2, 0, 0, 0, 0, 0),
@@ -350,20 +397,20 @@ def test_public_input_reach():
     compared = Counter()
     actual = Counter((status, reason) for _, _, status, reason, _ in replay(compared))
     assert compared == {
-        "total_tax": 3692,
-        "federal_total_tax": 3692,
-        "federal_taxable_income": 3692,
-        "federal_effective_tax_rate": 3692,
-        "federal_adjusted_gross_income": 3692,
-        "federal_tax_bracket": 3692,
-        "federal_income_tax": 3651,
-        "federal_amt": 3651,
-        "federal_additional_medicare_tax": 3269,
-        "federal_child_tax_credit": 2814,
-        "federal_qbi_deduction": 2492,
-        "federal_se_tax": 2261,
-        "federal_niit": 2158,
-        "federal_earned_income_credit": 1237,
+        "total_tax": 3912,
+        "federal_total_tax": 3912,
+        "federal_taxable_income": 3912,
+        "federal_effective_tax_rate": 3912,
+        "federal_adjusted_gross_income": 3912,
+        "federal_tax_bracket": 3912,
+        "federal_income_tax": 3871,
+        "federal_amt": 3871,
+        "federal_additional_medicare_tax": 3485,
+        "federal_child_tax_credit": 3034,
+        "federal_qbi_deduction": 2712,
+        "federal_se_tax": 2481,
+        "federal_niit": 2357,
+        "federal_earned_income_credit": 1280,
     }
     assert set(InterpretedTaxReturn.model_fields) == set(compared) | set(
         STATE_DEFAULTS
@@ -450,7 +497,6 @@ def test_all_guards_have_public_refusals():
 
     guards = set(_year().coverage["require_zero"])
     conditions = guards | {
-        "MaterialParticipation",
         "RentalNotBusiness461",
         "filer_social_security_wages",
         "spouse_social_security_wages",
@@ -483,11 +529,6 @@ def test_all_guards_have_public_refusals():
             dict(w2_income=700000, state_and_local_taxes=1),
             "standard_or_itemized",
             "section 68",
-        ),
-        (
-            dict(w2_income=60000, self_employment_income=1500),
-            "material_participation",
-            "$400",
         ),
         (
             dict(
@@ -541,10 +582,14 @@ def test_baselines_are_silent():
         dict(eitc_eligible=True, num_eitc_children=0),
     ):
         result = evaluate_return(2026, **wages, **extra)
-        assert result.assumptions == baseline
+        assert baseline[0] in result.assumptions
+        assert {a.id for a in result.assumptions} == {
+            baseline[0].id,
+            "federal.form_1040.line_12f.no_charity",
+        }
         assert tf.evaluate_returns(2026, **wages, **extra)["assumptions"][
             0
-        ].to_list() == [a.to_json() for a in baseline]
+        ].to_list() == [a.to_json() for a in result.assumptions]
     for args, name in [
         (dict(state_and_local_taxes=25000), "federal.schedule_a.line_5e.no_exclusions"),
         (dict(rental_income=5000), "federal.schedule_e.line_26.passive_rental"),
@@ -555,4 +600,33 @@ def test_baselines_are_silent():
         (dict(qualified_overtime=500), "federal.schedule_1a.line_44.eligible_amounts"),
     ]:
         result = evaluate_return(2026, **wages, **args)
-        assert {a.id for a in result.assumptions} == {baseline[0].id, name}
+        assert {a.id for a in result.assumptions} == {baseline[0].id, name} | (
+            set()
+            if "state_and_local_taxes" in args
+            else {"federal.form_1040.line_12f.no_charity"}
+        )
+
+
+@pytest.mark.requires_graph
+@pytest.mark.parametrize(
+    ("group", "case"),
+    [
+        ("joint-one-business", "G6-2"),
+        ("joint-one-business", "G6-P4lo"),
+        ("joint-two-business", "G5-P4lo"),
+        ("joint-two-business", "G5-P5hi"),
+        ("se-w2-households", "C5"),
+    ],
+)
+def test_minimum_controls_stop_before_total(group, case):
+    """The original SE derivations stop at AGI on these five minimum controls."""
+    source = Path(__file__).parent / "fixtures" / (group + "-2026") / "cases.csv"
+    with source.open() as stream:
+        row = next(r for r in csv.DictReader(stream) if r["id"] == case)
+    args, missing = _request(group, row)
+    assert not missing and _cell(row, "24a") is None
+    result = project_2026(**args)
+    assert result.federal_adjusted_gross_income == _cell(row, "11a")
+    assert "federal.form_8995.line_16.material_participation" in {
+        a.id for a in result.assumptions
+    }

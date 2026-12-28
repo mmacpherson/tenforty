@@ -163,16 +163,19 @@ def test_unavailable_direction(inputs, axis):
     assert (error.value.details["stage"], error.value.identifier) == ("rate", axis)
 
 
-@pytest.mark.parametrize(
-    ("wages", "profit", "field"),
-    [(50000, 1500, "material_participation"), (250000, 30000, "qbi_is_sstb")],
-)
-def test_rate_admission_matches_value(wages, profit, field):
+def test_rate_admission_matches_value():
     """The value and rate paths require the same business facts."""
     for f in (project_2026, projected_marginal_rate, projected_marginal_rates):
         with pytest.raises(UnsupportedReturnError) as error:
-            f(2026, w2_income=wages, self_employment_income=profit)
-        assert error.value.identifier == field
+            f(2026, w2_income=250000, self_employment_income=30000)
+        assert error.value.identifier == "qbi_is_sstb"
+    inputs = dict(w2_income=50000, self_employment_income=1500)
+    assert "federal.form_8995.line_16.material_participation" in {
+        a.id for a in project_2026(2026, **inputs).assumptions
+    }
+    axis = "self_employment_income"
+    rate = projected_marginal_rate(2026, **inputs, wrt=axis)
+    assert projected_marginal_rates(2026, **inputs)[axis] == rate
 
 
 def test_long_loss_only_blocks_the_special_components():

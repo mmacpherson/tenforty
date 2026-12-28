@@ -1,6 +1,7 @@
 """Run the release boundary tests against installed wheels and editable builds."""
 
 import importlib.util
+import json
 import zipfile
 from pathlib import Path
 
@@ -236,12 +237,13 @@ def test_federal_batch_position():
     assert error.value.identifier == "qbi_is_sstb"
     assert error.value.details["row_index"] == 1
     assert tf.evaluate_returns(**args, qbi_is_sstb=False).height == 2
-    with pytest.raises(tf.UnsupportedReturnError) as unresolved:
-        tf.evaluate_returns(
-            **(args | dict(w2_income=300000, self_employment_income=5000)),
-            qbi_is_sstb=False,
-        )
-    assert unresolved.value.identifier == "material_participation"
+    active = tf.evaluate_returns(
+        **(args | dict(w2_income=300000, self_employment_income=5000)),
+        qbi_is_sstb=False,
+    )
+    assert "federal.form_8995.line_16.material_participation" in {
+        json.loads(record)["id"] for record in active["assumptions"][1].to_list()
+    }
 
 
 @pytest.mark.requires_graph

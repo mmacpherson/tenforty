@@ -73,10 +73,6 @@ REFUSALS = {
         "filing_status",
         "For a married person filing separately, Form 6251 line 4 exceeds $640,200. The adjustment above that amount awaits final instructions.",
     ),
-    "MaterialParticipation": (
-        "material_participation",
-        "The $400 minimum business deduction may depend on whether you materially participated in each business. This estimate cannot establish that fact.",
-    ),
     "filer_social_security_wages": (
         "filer_social_security_wages",
         "Supply the filer's Social Security wages and tips from W-2 boxes 3 and 7 to calculate Schedule SE separately.",

@@ -17,7 +17,7 @@ class Rule:
     treatment: str
     parameters: str = ""
     scope: str = ""
-    open_decision: bool = False
+    decided: bool = False
     departure: bool = False
     apply: Callable | None = None
 
@@ -97,29 +97,28 @@ RULES = {
     ),
     "charity": Rule(
         "Non-itemizer charity, new line 12f",
-        "Estimate without a line 12f deduction when taking Standard.",
+        "The standard deduction estimate excludes charitable contributions on line 12f. A known claim requires a separate calculation.",
         scope="NoLine12fCharity",
-        open_decision=True,
+        decided=True,
     ),
     "components": Rule(
         "Non-tax components before section 68",
-        "Use amounts net of component limits and before section 68. Refuse unresolved section 68 elections at the Schedule A screen.",
+        "The estimate uses the supplied regular and AMT amounts after component limits and before section 68. Returns needing the overall reduction remain outside scope.",
         scope="BeforeSection68 NonTaxAmountsNetOfComponentLimits",
-        open_decision=True,
+        decided=True,
         departure=True,
     ),
     "participation": Rule(
         "Active business and material participation",
-        "The minimum deduction requires a material participation determination when it can affect the result.",
+        "The estimate models each Schedule C owner as materially participating for the active QBI minimum and the Form 8960 line 4b exclusion.",
         scope="MaterialParticipation",
-        open_decision=True,
-        departure=True,
+        decided=True,
     ),
     "elections": Rule(
         "Nonstandard benefit or investment election",
-        "Model current-year net benefits and ordinary gain elections only. Unsupported elections require refusal if identified. Aggregates cannot reveal them.",
+        "The estimate uses current-year benefits and ordinary investment treatment. It excludes a lump-sum benefit election and a Form 4952 election.",
         scope="NetSSA1099NoRepaymentOrLumpSumElection NoWorksheetExclusionsOrSpecialAdjustments",
-        open_decision=True,
+        decided=True,
     ),
     "medicare": Rule(
         "Box 5",
@@ -139,7 +138,7 @@ RULES = {
     ),
     "deduction": Rule(
         "MFS spouse itemizes, spouse age or blindness eligibility",
-        "Auto compares deduction amounts and takes Standard on ties. Separate filers must choose Itemized if required. Otherwise assume Standard available. Age and blind flags assert qualifying boxes.",
+        "Auto compares deduction amounts and takes Standard on ties. Separate filers must choose Itemized if required. Otherwise assume Standard available. The estimate treats the age and blindness flags as qualifying boxes.",
         "standard_or_itemized filer_65_or_older spouse_65_or_older filer_blind spouse_blind",
         "SpouseNotItemizing SpouseNoGrossIncomeNotFilingNotClaimable",
     ),
@@ -165,6 +164,7 @@ RULES = {
         "Use allowed net passive rent with no investment expenses. Other income is outside investment income. Refuse potential excess business losses without the Form 461 classification.",
         "rental_income schedule_1_income",
         "PassiveRentAndNoInvestmentExpenses OtherIncomeIsNoninvestment SignedLine9Verified",
+        decided=True,
         departure=True,
     ),
     "other_earnings": Rule(
@@ -177,6 +177,7 @@ RULES = {
         "Use domestic regular-method Schedule C with allowed losses, no carryovers and supplied expensed wages and qualified basis. Require explicit SSTB status for positive QBI above the income threshold. Refuse two businesses requiring 8995-A.",
         "qbi_is_sstb qbi_w2_wages qbi_ubia",
         "DomesticNonfarm RegularSEMethod LossesFullyAllowed NoOtherQBIOrCarryovers NoBusinessWagesOrUBIA VerifiedBusinessWagesAlreadyExpensed VerifiedQualifiedPropertyBasis NoQBIOrCarryovers AcceptDraft8995 AcceptDraft8995A",
+        decided=True,
         departure=True,
     ),
     "gains": Rule(
@@ -208,7 +209,7 @@ RULES = {
         "Claimable flags default to false. Refuse joint claims by either spouse, surviving spouse claims and claimable unearned income over $2,700. Claimable with benefits, other income or ISO also awaits evidence.",
         "filer_claimable_as_dependent spouse_claimable_as_dependent",
         "NotClaimable ClaimableStatusVerified",
-        open_decision=True,
+        decided=True,
         departure=True,
     ),
 }
@@ -237,17 +238,6 @@ class Estimate:
                 rule.apply(values, estimate)
         estimate.require_type = estimate.business and "qbi_is_sstb" not in supplied
         return estimate
-
-    def check_minimum(self, values, lines):
-        """Require participation if either treatment could affect the minimum."""
-        # A loss belonging to a nonparticipant can change the active sum.
-        filer = values["filer_self_employment_income"] or 0
-        spouse = values["spouse_self_employment_income"] or 0
-        opposite_signs = filer < 0 < spouse or spouse < 0 < filer
-        # Include equality conservatively. The output float can hide a
-        # rational phase-in value just below the minimum.
-        if lines["limited"] <= 400 and (lines["minimum"] or opposite_signs):
-            _reject("MaterialParticipation", "participation")
 
     def credit_inputs(self, values, wages):
         """Use 8812 and line 27a only. No claim is made on line 28."""
@@ -334,6 +324,17 @@ class Estimate:
                 )
             )
 
+        if "charity" in self.used:
+            report("charity")
+        if any(
+            values[k]
+            for k in (
+                "self_employment_income",
+                "filer_self_employment_income",
+                "spouse_self_employment_income",
+            )
+        ):
+            report("participation")
         if result.federal_effective_tax_rate is None:
             report("effective", unknown=True)
         if "other_earnings" in self.used:
@@ -406,6 +407,11 @@ class Estimate:
 
 
 DISCLOSURES = {
+    "participation": (
+        "federal.form_8995.line_16.material_participation",
+        RULES["participation"].treatment,
+    ),
+    "charity": ("federal.form_1040.line_12f.no_charity", RULES["charity"].treatment),
     "effective": (
         "federal.form_1040.line_15.effective_rate",
         "Federal taxable income is zero, so the effective rate has no denominator.",

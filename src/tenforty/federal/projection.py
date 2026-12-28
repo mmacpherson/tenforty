@@ -144,19 +144,23 @@ def _checked_projection(*args, **kwargs):
     """Share all admission checks, including decisions made by the exact graph."""
     v, estimate, prepared = _prepare_projection(*args, **kwargs)
     loaded = _year()
-    net_qbi = 0
+    outputs = {}
     if estimate.business:
-        lines = _evaluate_prepared(
-            loaded,
-            prepared,
-            additional_outputs={
-                "net": "us_form_8995_L2_total",
-                "minimum": "us_form_8995_L16_minimum",
-                "limited": "us_form_8995_L15_limited",
-            },
-        )
-        estimate.check_minimum(v, lines)
-        net_qbi = lines["net"]
+        outputs["net"] = "us_form_8995_L2_total"
+    if v["standard_or_itemized"] == "Auto" and (
+        v["state_and_local_taxes"] or v["itemized_deductions"] or v["federal_itemized"]
+    ):
+        outputs["itemizes"] = "us_schedule_a_Selected"
+    lines = (
+        _evaluate_prepared(loaded, prepared, additional_outputs=outputs)
+        if outputs
+        else {}
+    )
+    net_qbi = lines.get("net", 0)
+    if v["standard_or_itemized"] == "Itemized" or lines.get("itemizes"):
+        estimate.used.discard("charity")
+    else:
+        estimate.used.add("charity")
     result = _result(loaded, prepared)
     return v, estimate, prepared, net_qbi, result
 
