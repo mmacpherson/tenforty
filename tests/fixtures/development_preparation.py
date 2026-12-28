@@ -102,6 +102,12 @@ class BusinessPolicy:
 
     confirmations: Flags
     spouse_business: bool
+    filer_business: bool = True
+
+    @property
+    def two_businesses(self) -> bool:
+        """Whether the return contains a business for each spouse."""
+        return self.filer_business and self.spouse_business
 
 
 @dataclass(frozen=True)
@@ -651,7 +657,14 @@ def _business(
     return _bind_facts(loaded, status, policy, assignments)
 
 
-def _business_inputs(boxes, status, values, *, extension: BusinessPolicy | None = None):
+def _business_inputs(
+    boxes,
+    status,
+    values,
+    *,
+    extension: BusinessPolicy | None = None,
+    aggregate_wages: bool = False,
+):
     joint = status == "Married/Joint"
     household = "self_employment_income"
     if joint:
@@ -671,20 +684,26 @@ def _business_inputs(boxes, status, values, *, extension: BusinessPolicy | None 
         _refuse("box5", "outside the Medicare wage range for active businesses")
     assignments = {"us_form_8995_Active": 1.0}
     if extension:
-        second = extension.spouse_business
-        if type(second) is not bool or (second and not joint):
+        if type(extension.filer_business) is not bool or not (
+            extension.filer_business or extension.spouse_business
+        ):
+            _refuse("filer_business", "requires at least one declared business")
+        if type(extension.spouse_business) is not bool or (
+            extension.spouse_business and not joint
+        ):
             _refuse(
                 "spouse_business",
-                "requires a boolean and a joint return for two businesses",
+                "requires a boolean and a joint return for a spouse business",
             )
         service = values["qbi_is_sstb"]
-        if type(service) is not bool or (service and second):
+        if type(service) is not bool or (service and extension.two_businesses):
             _refuse(
                 "qbi_is_sstb",
                 "requires a boolean and a single business for SSTB treatment",
             )
         assignments.update(
-            us_form_8995_One=int(not second), us_form_8995_SSTB=int(service)
+            us_form_8995_One=int(not extension.two_businesses),
+            us_form_8995_SSTB=int(service),
         )
     for owner, box_owner, wage_key, profit_key, se in (
         ("filer", "primary", "First", "FirstBusiness", "us_schedule_se"),
@@ -695,7 +714,9 @@ def _business_inputs(boxes, status, values, *, extension: BusinessPolicy | None 
         medicare = medicare_cents.get(box_owner, 0)
         field = f"{owner}_social_security_wages"
         covered = _cents(field, values[field]) if joint else min(wage, 18_450_000)
-        if covered > min(medicare, 18_450_000):
+        # A scalar estimate has only a household box 5 proxy. Schedule SE
+        # line 8a sums this person's boxes 3 and 7 across all employers.
+        if not aggregate_wages and covered > min(medicare, 18_450_000):
             if not joint:
                 _refuse("primary_box5", "below the confirmed covered wages")
             _refuse(field, "exceeds box 5 or the Social Security wage base")
@@ -704,8 +725,14 @@ def _business_inputs(boxes, status, values, *, extension: BusinessPolicy | None 
             field=business,
             require_whole_cents=True,
         )
-        if extension and owner == "spouse" and not extension.spouse_business and amount:
-            _refuse(business, "requires a declared second business")
+        if extension and amount:
+            declared = (
+                extension.filer_business
+                if owner == "filer"
+                else extension.spouse_business
+            )
+            if not declared:
+                _refuse(business, "requires a declared business for this owner")
         if not -100_000 <= amount <= (1_250_000 if extension else 400_000):
             _refuse(business, "outside the supported profit and loss range")
         if not extension:
@@ -1172,7 +1199,13 @@ def _ordinary(
         required = list(extension["confirmations"])
         if status != "Married/Joint":
             required.append("CoveredWagesEqualCappedBox1")
-        extra = _business_inputs(boxes, status, values, extension=business)
+        extra = _business_inputs(
+            boxes,
+            status,
+            values,
+            extension=business,
+            aggregate_wages=estimate is not None and status == "Married/Joint",
+        )
         use_limits = isinstance(business.confirmations, Mapping) and any(
             k in business.confirmations for k in extension["property_confirmations"]
         )
@@ -1185,7 +1218,7 @@ def _ordinary(
                 require_nonnegative=True,
                 require_whole_cents=True,
             )
-            if amount and business.spouse_business:
+            if amount and business.two_businesses:
                 _refuse(name, "cannot allocate a household amount to two businesses")
             if amount and not use_limits:
                 _refuse(name, "requires verified business wages and property basis")

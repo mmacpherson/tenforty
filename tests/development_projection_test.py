@@ -229,9 +229,9 @@ STATUSES = [
 # Structural regression counts only. All monetary checks read independent cells.
 REACH = {
     "HSA": (16, 11, 0, 0, 0, 0),
-    "MaterialParticipation": (67, 88, 23, 18, 18, 0),
+    "MaterialParticipation": (67, 96, 23, 18, 18, 0),
     "Schedule R 13b": (2, 0, 0, 0, 0, 0),
-    "alternative reading": (2, 2, 1, 0, 0, 0),
+    "alternative reading": (2, 26, 1, 0, 0, 0),
     "box5": (5, 35, 11, 0, 8, 0),
     "care and saver": (0, 8, 0, 0, 0, 0),
     "care expenses": (46, 49, 0, 7, 0, 0),
@@ -241,7 +241,6 @@ REACH = {
     "farm": (1, 1, 0, 0, 0, 0),
     "filer_claimable_as_dependent": (2, 9, 0, 0, 1, 0),
     "filer_self_employment_income": (0, 2, 0, 0, 0, 0),
-    "filer_social_security_wages": (0, 4, 0, 0, 0, 0),
     "incentive_stock_option_gains": (2, 0, 9, 0, 0, 0),
     "income": (0, 0, 3, 0, 0, 0),
     "isolated AMT": (23, 0, 0, 0, 0, 0),
@@ -254,7 +253,7 @@ REACH = {
     "qbi_is_sstb": (6, 2, 0, 0, 0, 0),
     "qualified_overtime": (0, 0, 2, 0, 0, 0),
     "qualified_tips": (0, 0, 2, 0, 0, 0),
-    "reached": (1168, 1231, 393, 401, 422, 0),
+    "reached": (1172, 1285, 393, 401, 422, 0),
     "unknown EIC eligibility": (2, 0, 0, 0, 0, 0),
     "rental_income": (5, 5, 0, 0, 0, 0),
     "repayment": (7, 15, 7, 5, 5, 0),

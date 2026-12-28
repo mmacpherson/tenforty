@@ -105,7 +105,8 @@ def _axes(loaded, facts, values):
     extension = isinstance(policy, BusinessPolicy)
     if extension or (policy is not None and groups.ordinary is None):
         if joint:
-            axes["filer_self_employment_income"] = ["us_schedule_1_FirstBusiness"]
+            if not extension or policy.filer_business:
+                axes["filer_self_employment_income"] = ["us_schedule_1_FirstBusiness"]
             if not extension or policy.spouse_business:
                 axes["spouse_self_employment_income"] = ["us_schedule_1_SecondBusiness"]
             if groups.investment_eic:
@@ -124,7 +125,7 @@ def _axes(loaded, facts, values):
                 wages.append("us_schedule_se_L8a")
         if (
             extension
-            and not policy.spouse_business
+            and not policy.two_businesses
             and all(
                 policy.confirmations.get(c)
                 for c in loaded.coverage["business_extension"]["property_confirmations"]

@@ -123,10 +123,9 @@ RULES = {
     ),
     "owners": Rule(
         "Joint earnings and covered wages",
-        "One Schedule SE on unsplit profit. Count capped wages for a nonjoint owner and no covered wages for an unsplit joint business. Split profits require both covered amounts with wages. Refuse an incompatible split.",
+        "One Schedule SE on unsplit profit. Count capped wages for a nonjoint owner and no covered wages for an unsplit joint business. With a split and wages, require each owner's box 3 plus box 7 total across employers. With zero wages omitted amounts are zero. Each Schedule SE applies its own wage base. A sole nonzero profit or loss identifies its owner.",
         "self_employment_income filer_self_employment_income spouse_self_employment_income filer_social_security_wages spouse_social_security_wages",
         "CoveredWagesEqualCappedBox1",
-        departure=True,
         apply=_owners,
     ),
     "payroll": Rule(
@@ -231,10 +230,9 @@ class Estimate:
     def check_minimum(self, values, lines):
         """Require participation if either treatment could affect the minimum."""
         # A loss belonging to a nonparticipant can change the active sum.
-        opposite_signs = values["spouse_self_employment_income"] and (
-            (values["filer_self_employment_income"] < 0)
-            != (values["spouse_self_employment_income"] < 0)
-        )
+        filer = values["filer_self_employment_income"] or 0
+        spouse = values["spouse_self_employment_income"] or 0
+        opposite_signs = filer < 0 < spouse or spouse < 0 < filer
         # Include equality conservatively. The output float can hide a
         # rational phase-in value just below the minimum.
         if lines["limited"] <= 400 and (lines["minimum"] or opposite_signs):

@@ -1,7 +1,6 @@
 """Estimate public federal fields from scalar arguments, without household evidence."""
 
 from dataclasses import replace
-from decimal import Decimal
 from functools import cache
 
 from pydantic import ValidationError
@@ -12,7 +11,6 @@ from tests.fixtures.development_preparation import (
     _RETIREMENT,
     SCALAR,
     BusinessPolicy,
-    _cents,
     _credit_count,
     _ordinary,
     _OrdinaryWithScheduleA,
@@ -31,31 +29,23 @@ def _year():
 def _aggregate_inputs(v, estimate):
     wages = v["w2_income"]
     joint = v["filing_status"] == "Married/Joint"
-    spouse = 0
     business = None
     if estimate.business:
-        if joint:
-            # Only sums of boxes 1 and 5 enter this path. Partition the
-            # aggregate to accommodate line 8a, never for owner credits.
-            # Canonicalize a sole spouse business into the first slot together
-            # with its own covered wages. No payroll-by-owner outputs are read.
-            if (
-                not v["filer_self_employment_income"]
-                and v["spouse_self_employment_income"]
-            ):
-                for suffix in ("self_employment_income", "social_security_wages"):
-                    a, b = "filer_" + suffix, "spouse_" + suffix
-                    v[a], v[b] = v[b], v[a]
-            spouse = v["spouse_social_security_wages"]
-        business = BusinessPolicy({}, bool(v["spouse_self_employment_income"]))
-    primary = Decimal(
-        f"{_cents('w2_income', wages) - _cents('spouse_social_security_wages', spouse)}e-2"
-    )
+        spouse_business = bool(v["spouse_self_employment_income"])
+        business = BusinessPolicy(
+            {},
+            spouse_business=spouse_business,
+            filer_business=not spouse_business
+            or bool(v["filer_self_employment_income"]),
+        )
+    # The wage and Medicare totals use the first summand only. Each
+    # Schedule SE reads its own covered wages directly from the split.
+    spouse = 0 if joint else None
     facts = _OrdinaryWithScheduleA(
         {},
-        primary,
-        spouse if joint else None,
-        spouse if joint else None,
+        wages,
+        spouse,
+        spouse,
         preferential=any(v[k] for k in _GAINS),
     )
     return facts, business

@@ -523,8 +523,14 @@ calculation. Confirm material participation in each business with
 For the [higher-income cases](../tests/fixtures/active-business-2026/high/evidence.md),
 pass `BusinessPolicy` in `CombinedFacts.business` alongside ordinary facts.
 Replace `NoQBIOrCarryovers` with the business extension confirmations.
-Declare a spouse business explicitly even at break-even. A single filer-owned
-business can use provisional Form 8995-A.
+Declare each business even at break-even. For a sole spouse business,
+set `spouse_business=True` and `filer_business=False`. The default
+`filer_business=True` retains the primary business. Either sole owner
+can use provisional Form 8995-A. See the [owner composition examples](../tests/fixtures/active-business-2026/composition/evidence.md)
+for how the owner's Schedule SE transfers to joint credits. The scalar
+projection keeps household wages and each owner's covered wages separate.
+It needs no W-2 allocation for lines 19, 24a and 27a. It leaves line 28
+undetermined.
 Above the Form 8995 threshold, supply `qbi_is_sstb=True` for a specified
 service business or `False` for another business. At or below the threshold
 the calculation is the same either way. The provisional

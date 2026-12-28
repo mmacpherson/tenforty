@@ -52,6 +52,7 @@ from tests import (
 from tests import (
     ordinary_limits_2026_test as limits,
 )
+from tests import owner_composition_2026_test as composition
 from tests import (
     qbi_property_2026_test as prop,
 )
@@ -208,6 +209,11 @@ def _range(row):
 
 
 def _request(group, row):
+    if group == "active-business/composition":
+        _, args = composition._request(_year(), row)
+        if row["in_overtime_reading"].startswith("A:"):
+            return args, "alternative reading"
+        return composition._scalar(row, args), None
     if group == "family-credits/counts":
         _, args = counts._request(_year(), row)
         return counts._scalar(row, args), None
