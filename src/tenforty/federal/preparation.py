@@ -225,8 +225,10 @@ NEUTRAL = {
 }
 
 
-def _refuse(name: str, reason: str) -> NoReturn:
-    raise DevelopmentRefusalError(f"{name} {reason}", stage="prepare", field=name)
+def _refuse(name: str, reason: str, *, condition: str | None = None) -> NoReturn:
+    raise DevelopmentRefusalError(
+        f"{name} {reason}", stage="prepare", field=name, condition=condition
+    )
 
 
 def _check_neutral(name: str, value: Any) -> None:
@@ -389,7 +391,9 @@ def _retirement_inputs(coverage, flags, values, *, family, estimate=None):
             and values["lived_with_spouse"] is None
         ):
             _refuse(
-                "lived_with_spouse", "required for positive Social Security benefits"
+                "lived_with_spouse",
+                "required for positive Social Security benefits",
+                condition="lived_with_spouse",
             )
     if not family:
         children = values["num_dependents"]
@@ -887,7 +891,11 @@ def _claimable_policy(loaded, policy, values, cents, retirement_income):
         + max(0, gains)
     )
     if unearned > 270_000:
-        _refuse(_CLAIMABLE, "unearned income above $2,700 requires a Form 8615 review")
+        _refuse(
+            _CLAIMABLE,
+            "unearned income above $2,700 requires a Form 8615 review",
+            condition="child_tax",
+        )
     return dict(
         policy,
         confirmations=[
@@ -920,7 +928,11 @@ def _screen_business_loss(status, cents, assignments, confirmations):
         _refuse(field, "aggregate Schedule C loss requires Form 461 line 16")
     capacity += min(0, cents["schedule_1_income"])
     if capacity < 0:
-        _refuse("schedule_1_income", "needs the business portion for Form 461 line 8")
+        _refuse(
+            "schedule_1_income",
+            "needs the business portion for Form 461 line 8",
+            condition="other_loss",
+        )
     if capacity + cents["rental_income"] < 0 and not (
         isinstance(confirmations, Mapping)
         and confirmations.get("RentalNotBusiness461") is True
@@ -950,9 +962,17 @@ def _ordinary(
         _refuse(_CLAIMABLE, "must be boolean")
     if claimable:
         if status == "Married/Joint":
-            _refuse(_CLAIMABLE, "joint refund-only filing cannot be established")
+            _refuse(
+                _CLAIMABLE,
+                "joint refund-only filing cannot be established",
+                condition="joint_claim",
+            )
         if status == "Widow(er)":
-            _refuse(_CLAIMABLE, "no surviving spouse amount on worksheet line 3")
+            _refuse(
+                _CLAIMABLE,
+                "no surviving spouse amount on worksheet line 3",
+                condition="survivor_claim",
+            )
         if eic is not None or values["num_dependents"]:
             _refuse(_CLAIMABLE, "requires no dependents or family credit claims")
     boxes = _boxes(facts, status, values["w2_income"])
@@ -1156,7 +1176,7 @@ def _ordinary(
     if status == "Married/Sep":
         for k in ("qualified_tips", "qualified_overtime"):
             if cents[k]:
-                _refuse(k, "requires joint filing if married")
+                _refuse(k, "requires joint filing if married", condition=k)
     if cents["qualified_tips"] + cents["qualified_overtime"] > wages:
         _refuse("w2_income", "must include all qualified tips and overtime")
     # A signed total identifies no particular line 8 source or EIC election.
@@ -1199,7 +1219,11 @@ def _ordinary(
         separate and values["filer_65_or_older"] and agi < 1_250_000 and lived is None
     )
     if not business and missing and (claimable or iso or forced):
-        _refuse("lived_with_spouse", "needed for Schedule R eligibility")
+        _refuse(
+            "lived_with_spouse",
+            "needed for Schedule R eligibility",
+            condition="lived_with_spouse",
+        )
     assignments["us_schedule_r_Apart"] = float(lived is False)
     prepared = _bind_facts(loaded, status, policy, assignments)
     if eic is not None or retirement_children:

@@ -496,19 +496,15 @@ def test_all_guards_have_public_refusals():
     from tenforty.federal.refusals import REFUSALS, public_errors
 
     guards = set(_year().coverage["require_zero"])
-    conditions = guards | {
-        "RentalNotBusiness461",
-        "filer_social_security_wages",
-        "spouse_social_security_wages",
-    }
-    assert set(REFUSALS) == conditions
-    for name in conditions:
+    assert guards <= REFUSALS.keys()
+    for name, rule in REFUSALS.items():
         with pytest.raises(UnsupportedReturnError) as caught, public_errors(7):
             raise DevelopmentRefusalError(
                 "internal reason", stage="evaluate", field=name, condition=name
             )
         error = caught.value
         assert type(error) is UnsupportedReturnError
+        assert (error.code, error.identifier) == (rule.code, rule.identifier)
         assert error.identifier in str(error)
         assert "internal reason" not in str(error)
         assert error.details["row_index"] == 7

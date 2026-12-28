@@ -36,6 +36,23 @@ the separate adjustment exceeds $640,200. The adjustment at higher
 incomes awaits final instructions.
 A refusal does not establish tax ineligibility.
 
+The federal estimate raises `UnsupportedReturnError`. Read `code` to
+distinguish the three kinds of refusal. A batch also gives the original
+zero-based position in `details["row_index"]`.
+
+| Code | Meaning |
+| --- | --- |
+| `federal_missing_fact` | Missing fact the caller can supply. Pass the argument named by `identifier`, including an explicit zero or false answer where applicable. |
+| `federal_pending_guidance` | Waiting on final official guidance. No argument resolves the refusal. |
+| `federal_out_of_scope` | Outside this estimate's scope. No additional fact resolves the refusal for the same return. Invalid inputs must be corrected. |
+
+For example, an omitted service-business answer above the threshold
+can be supplied as `qbi_is_sstb`. A rental loss that may require a
+Form 461 adjustment is outside scope. Requesting an EIC rate needs an
+eligibility answer and, if eligible, a qualifying child count. Unclassified
+earnings can still make that rate unavailable. Each refusal stops the
+request. A vector can separately mark unsupported directions with `None`.
+
 The combined calculation has **no upper limit** on wages, Medicare wages,
 taxable or tax-exempt interest, ordinary dividends, long-term gains,
 rental income, ISO adjustments or business profit. Eligibility and

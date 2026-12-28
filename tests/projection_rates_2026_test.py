@@ -127,7 +127,7 @@ def test_eic_rate_requires_a_determined_credit():
     for f in (projected_marginal_rate, projected_marginal_rates):
         with pytest.raises(UnsupportedReturnError) as error:
             f(**inputs)
-        assert error.value.identifier == inputs["output"]
+        assert error.value.identifier == "eitc_eligible"
     for eligible in (False, True):
         args = inputs | dict(eitc_eligible=eligible, num_eitc_children=1)
         scalar = projected_marginal_rate(**args)
@@ -160,7 +160,11 @@ def test_unavailable_direction(inputs, axis):
     assert projected_marginal_rates(2026, **inputs)[axis] is None
     with pytest.raises(UnsupportedReturnError) as error:
         projected_marginal_rate(2026, **inputs, wrt=axis)
-    assert (error.value.details["stage"], error.value.identifier) == ("rate", axis)
+    expected = {
+        "w2_income": "filer_social_security_wages",
+        "social_security_benefits": "lived_with_spouse",
+    }.get(axis, axis)
+    assert (error.value.details["stage"], error.value.identifier) == ("rate", expected)
 
 
 def test_rate_admission_matches_value():

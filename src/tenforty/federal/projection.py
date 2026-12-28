@@ -82,7 +82,13 @@ def _validate_projection(v):
         type(v["spouse_claimable_as_dependent"]) is not bool
         or v["spouse_claimable_as_dependent"]
     ):
-        _refuse("spouse_claimable_as_dependent", RULES["claim"].treatment)
+        _refuse(
+            "spouse_claimable_as_dependent",
+            "requires a boolean",
+            condition="spouse_claim"
+            if v["spouse_claimable_as_dependent"] is True
+            else None,
+        )
     for k in ("num_dependents", "num_ctc_dependents", "num_eitc_children"):
         if v[k] is None and k != "num_dependents":
             continue
@@ -97,6 +103,21 @@ def _validate_projection(v):
         core.require_modeled_special_rate_gains(row)
     except ValidationError as exc:
         error = exc.errors()[0]
+        if not error["loc"]:
+            if v["filing_status"] == "Married/Joint":
+                for owner, other in (("filer", "spouse"), ("spouse", "filer")):
+                    key = owner + "_self_employment_income"
+                    if (
+                        v[key] is None
+                        and v[other + "_self_employment_income"] is not None
+                    ):
+                        _refuse(key, "missing business share", condition=key)
+            for gross in ("ira_distributions", "pensions"):
+                taxable = "taxable_" + gross
+                if v[gross] and v[taxable] is None:
+                    _refuse(taxable, "missing taxable amount", condition=taxable)
+                if not v[gross] and v[taxable]:
+                    _refuse(gross, "missing gross amount", condition=gross)
         key = next(
             (k for k in sorted(v, key=len, reverse=True) if k in error["msg"]), "inputs"
         )
@@ -229,12 +250,24 @@ def _projection_axes(v, estimate, output):
     }
 
 
-def _rate_point(args, kwargs, output):
+def _rate_point(args, kwargs, output, wrt=None):
     v, estimate, prepared, _, _ = _checked_projection(*args, **kwargs)
     loaded = _year()
     if not isinstance(output, str):
         raise DevelopmentRefusalError(
             "Expected a named output", stage="rate", field="output"
+        )
+    if output == "federal_earned_income_credit" and estimate.eic is None:
+        for key in ("eitc_eligible", "num_eitc_children"):
+            if v[key] is None:
+                raise DevelopmentRefusalError(
+                    "Missing EIC fact", stage="rate", field=key, condition=key
+                )
+        raise DevelopmentRefusalError(
+            "Unknown earnings",
+            stage="rate",
+            field="schedule_1_income",
+            condition="unclassified_earnings",
         )
     if output == "federal_earned_income_credit" and prepared.eic_ineligible:
         nodes = []
@@ -242,6 +275,20 @@ def _rate_point(args, kwargs, output):
         nodes = _outputs(loaded, prepared, output)
     exact = _planning_runtime(loaded, prepared, v)
     axes = _projection_axes(v, estimate, output)
+    if isinstance(wrt, str) and wrt in axes and axes[wrt] is None:
+        missing = None
+        if wrt == "w2_income":
+            missing = estimate.missing_covered
+        elif (
+            wrt == "social_security_benefits" and not v["filer_claimable_as_dependent"]
+        ):
+            missing = "lived_with_spouse"
+        elif wrt in ("pensions", "ira_distributions"):
+            missing = "taxable_" + wrt
+        if missing:
+            raise DevelopmentRefusalError(
+                "Missing rate input", stage="rate", field=missing, condition=missing
+            )
     if not nodes:
         axes = {k: [] if seeds is not None else None for k, seeds in axes.items()}
     return exact, nodes, axes
@@ -250,7 +297,7 @@ def _rate_point(args, kwargs, output):
 @public_errors()
 def projected_marginal_rate(*args, wrt="w2_income", output="total_tax", **kwargs):
     """One exact planning tangent from the scalar projection."""
-    exact, nodes, axes = _rate_point(args, kwargs, output)
+    exact, nodes, axes = _rate_point(args, kwargs, output, wrt)
     if not isinstance(wrt, str) or axes.get(wrt) is None:
         raise DevelopmentRefusalError(
             "Unavailable projection direction",

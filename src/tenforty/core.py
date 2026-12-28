@@ -2268,6 +2268,12 @@ def evaluate_return(
 ) -> InterpretedTaxReturn:
     """Calculate an estimated tax return based on the provided parameters.
 
+    Federal 2026 estimate refusals use ``UnsupportedReturnError.code``.
+    ``federal_missing_fact`` means a missing fact the caller can supply using
+    the argument named by ``identifier``. ``federal_pending_guidance`` means
+    waiting on final official guidance. ``federal_out_of_scope`` means
+    outside this estimate's scope.
+
     See ``tenforty.guide(year=2025)`` for a federal checklist and example.
     Add ``state="IN"`` to the guide for Indiana facts.
 
@@ -2504,6 +2510,12 @@ def evaluate_returns(
     allow_unvalidated: bool = False,
 ) -> pl.DataFrame:
     """Evaluate tax returns for a grid (cross) or aligned samples (zip) of inputs.
+
+    Federal 2026 estimate refusals use ``UnsupportedReturnError.code``.
+    ``federal_missing_fact`` means a missing fact the caller can supply using
+    the argument named by ``identifier``. ``federal_pending_guidance`` means
+    waiting on final official guidance. ``federal_out_of_scope`` means
+    outside this estimate's scope.
 
     Pass ``mode="cross"`` (default) for Cartesian product or ``mode="zip"``
     for element-wise evaluation with scalar broadcasting. ``backend`` is chosen
@@ -3071,6 +3083,11 @@ def _preflight(
     with the same support rule graph applies when it evaluates, so a refusal in
     a later group cannot follow, or be masked by, an earlier group's work.
     """
+    for group, rows in group_params.items():
+        if group[0] == 2026:
+            from .federal.projection import preflight
+
+            preflight(rows, supplied, row_indices[group])
     validated = {
         group: [_batch_row(params, supplied) for params in rows]
         for group, rows in group_params.items()
@@ -3090,11 +3107,6 @@ def _preflight(
         ),
         key=lambda row: row[0],
     )
-    for group, rows in group_params.items():
-        if group[0] == 2026:
-            from .federal.projection import preflight
-
-            preflight(rows, supplied, row_indices[group])
     if graph_rows:
         from .backends.graph import require_supported_inputs
 
@@ -3518,6 +3530,12 @@ def marginal_rate(
 ) -> float:
     """Compute marginal tax rate via autodiff (graph backend only).
 
+    Federal 2026 estimate refusals use ``UnsupportedReturnError.code``.
+    ``federal_missing_fact`` means a missing fact the caller can supply using
+    the argument named by ``identifier``. ``federal_pending_guidance`` means
+    waiting on final official guidance. ``federal_out_of_scope`` means
+    outside this estimate's scope.
+
     The exact graph follows an increase in `wrt` and rounds the planning
     slope of `output` to a float once. At a smooth point this gives the
     derivative. At a jump the rate excludes the size of the jump. A state
@@ -3659,6 +3677,12 @@ def marginal_rates(
     output: str = "total_tax",
 ) -> dict[str, float | None]:
     """Compute marginal rates for every continuous public input.
+
+    Federal 2026 estimate refusals use ``UnsupportedReturnError.code``.
+    ``federal_missing_fact`` means a missing fact the caller can supply using
+    the argument named by ``identifier``. ``federal_pending_guidance`` means
+    waiting on final official guidance. ``federal_out_of_scope`` means
+    outside this estimate's scope.
 
     Each input uses the same exact planning rule as :func:`marginal_rate`.
     Unavailable directions have value None. A state

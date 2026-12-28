@@ -50,7 +50,8 @@ def _owners(v, estimate):
             if v[key] is None:
                 if split and v["w2_income"]:
                     _reject(key, "owners")
-                estimate.missing_covered = split
+                if split and not estimate.missing_covered:
+                    estimate.missing_covered = key
                 v[key] = 0
 
 
@@ -223,7 +224,7 @@ class Estimate:
     business: bool = False
     require_type: bool = False
     unsplit_joint: bool = False
-    missing_covered: bool = False
+    missing_covered: str | None = None
 
     eic: bool | None = None
 

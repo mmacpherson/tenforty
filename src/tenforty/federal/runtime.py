@@ -534,6 +534,7 @@ def _evaluate_prepared(
             "Supply qbi_is_sstb above the Form 8995 threshold.",
             stage="evaluate",
             field="qbi_is_sstb",
+            condition="qbi_is_sstb",
         )
     # Line 17 is half the excess over $5,000 for separate filers.
     # At $3,750 the initial amount is exhausted even if they lived apart.
@@ -552,12 +553,14 @@ def _evaluate_prepared(
             "Supply lived_with_spouse for Schedule R eligibility after the SE deduction.",
             stage="evaluate",
             field="lived_with_spouse",
+            condition="lived_with_spouse",
         )
     if prepared.check_auto_for_schedule_r and runtime.eval("us_schedule_a_Selected"):
         raise DevelopmentRefusalError(
             "Auto selected Schedule A. Supply lived_with_spouse for Schedule R eligibility.",
             stage="evaluate",
             field="lived_with_spouse",
+            condition="lived_with_spouse",
         )
 
     output_spec = loaded.coverage.get("output")

@@ -112,6 +112,7 @@ def _planning_runtime(loaded, prepared, values):
             "Schedule R can affect a rate even with zero tax",
             stage="rate",
             field="lived_with_spouse",
+            condition="lived_with_spouse",
         )
     return exact
 
