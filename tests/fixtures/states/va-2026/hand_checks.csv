@@ -1,0 +1,194 @@
+check_id,kind,key,field,expected,evidence,source_ref,worked
+H001,constant,VA_FILE_THRESHOLD_FS1,,11950,quoted rule,2026-760-instructions.pdf p4 and p12,"read: Single and your VAGI is $11,950 or more"
+H002,constant,VA_FILE_THRESHOLD_FS2,,23900,quoted rule,2026-760-instructions.pdf p4 and p12,"read: Married filing jointly and combined VAGI is $23,900 or more"
+H003,constant,VA_FILE_THRESHOLD_FS3,,11950,quoted rule,2026-760-instructions.pdf p4,"read: Married filing separately and your VAGI is $11,950"
+H004,constant,VA_STD_FS1_FS2,,8750|17500,quoted rule,2026-760-instructions.pdf p12 Line 11,"read: $8,750 single, $17,500 married filing jointly"
+H005,constant,VA_STD_FS3,,8750,quoted rule,2026-760-instructions.pdf p12 Line 11,"read: Filing Status 3 Enter $8,750"
+H006,constant,VA_EXEMPT_A,,930,quoted rule,2026-760-instructions.pdf p10; 760-2026.pdf p1 Section A,read: X $930
+H007,constant,VA_EXEMPT_B,,800,quoted rule,2026-760-instructions.pdf p10; 760-2026.pdf p1 Section B,read: X $800
+H008,constant,VA_AGE_MAX,,12000,quoted rule,2026-760-instructions.pdf p10,"read: age deduction of up to $12,000 each"
+H009,constant,VA_AGE_LIMIT_S,,50000,quoted rule,2026-760-instructions.pdf p11-12,"read: reduced $1 for every $1 AFAGI exceeds $50,000"
+H010,constant,VA_AGE_LIMIT_M,,75000,quoted rule,2026-760-instructions.pdf p12,"read: joint AFAGI exceeds $75,000"
+H011,constant,VA_STA_SHORTCUT,,17000|34000|259,quoted rule,2026-760-instructions.pdf p13 STA worksheet line 5,"read: larger than $17,000 and Line 4 larger than $34,000, enter $259"
+H012,constant,VA_STA_CAP,,259,quoted rule,2026-760-instructions.pdf p13,read: cannot exceed $259
+H013,constant,VA_STA_MIN_TI,,3000,quoted rule,2026-760-instructions.pdf p14 Line 17,"read: combined taxable income ... more than $3,000"
+H014,constant,VA_RATE_1,,3000|2,quoted rule,2026-760-instructions.pdf p36 Tax Rate Schedule,"read: Not over $3,000, 2%"
+H015,constant,VA_RATE_2,,3000|5000|60|3|3000,quoted rule,2026-760-instructions.pdf p36,"read: over 3,000 not over 5,000: $60 + 3% of excess over 3,000"
+H016,constant,VA_RATE_3,,5000|17000|120|5|5000,quoted rule,2026-760-instructions.pdf p36,"read: over 5,000 not over 17,000: $120 + 5% over 5,000"
+H017,constant,VA_RATE_4,,720|5.75|17000,quoted rule,2026-760-instructions.pdf p36,"read: over 17,000: $720 + 5.75% over 17,000"
+H018,constant,VA_POVERTY_ADD,,5680,quoted rule,2026-760-instructions.pdf p26 Poverty Guideline Table,"read: add $5,680 per additional person (table rows 1-8: 15,960 21,640 27,320 33,000 38,680 44,360 50,040 55,720)"
+H019,constant,VA_LIC_300,,300,quoted rule,2026-760-instructions.pdf p26 Line 13,read: Multiply Line 12 by $300
+H020,constant,VA_EITC_20,,20,quoted rule,2026-760-instructions.pdf p26 Line 16b; schedule-adj-2026.pdf line 16b,read: Multiply Line 14 by 20%
+H021,constant,VA_SCHA_PEASE,,408900|374800|340750|204450,quoted rule,schedule-2026.pdf p2 limited itemized worksheet line 6,"read: 408,900 MFJ/QSS; 374,800 HOH; 340,750 single; 204,450 MFS"
+H022,constant,VA_SALT_CAP,,40400|20200,quoted rule,2026-sch-a-instructions.pdf p1,"read: SALT Cap is $40,400 ($20,200 MFS)"
+H023,constant,FED_EIC_INVEST,,12200,quoted rule,rp-25-32.pdf sec 4.06(2),"read: investment income exceeds $12,200"
+H024,constant,FED_STD_J,,32200,quoted rule,rp-25-32.pdf sec 4.14(1),"read: MFJ and surviving spouses $32,200"
+H025,constant,FED_STD_H,,24150,quoted rule,rp-25-32.pdf sec 4.14(1),"read: heads of households $24,150"
+H026,constant,FED_STD_S,,16100,quoted rule,rp-25-32.pdf sec 4.14(1),"read: unmarried $16,100"
+H027,constant,FED_STD_M,,16100,quoted rule,rp-25-32.pdf sec 4.14(1),"read: MFS $16,100"
+H028,constant,FED_QR_GROSS,,5300,quoted rule,rp-25-32.pdf sec 4.23,"read: qualifying relative gross income limit $5,300"
+H029,constant,FED_SS_BASE_J,,32000,quoted rule,p915.pdf Worksheet 1 line 9,"read: MFJ $32,000"
+H030,constant,FED_SS_BASE_S,,25000,quoted rule,p915.pdf Worksheet 1 line 9,"read: single/HOH/QSS $25,000"
+H031,constant,FED_SS_L11,,12000|9000,quoted rule,p915.pdf Worksheet 1 line 11,"read: $12,000 MFJ, $9,000 single"
+H032,constant,FED_SCHA_SALT,,40400|20200|505000,quoted rule (DRAFT),f1040sa--dft.pdf line 5e,"read: smaller of 5d or $40,400 ($20,200 MFS); MAGI over $505,000 see instructions"
+H033,constant,FED_STD_ADD,,1650|2050,quoted rule,rp-25-32.pdf sec 4.14(3),"read: $1,650; $2,050 if unmarried and not surviving spouse"
+H040,va_table,1390,row,1375|1425|28,published table row,income-tax-table-2026.pdf p1,read row 1375-1425 tax 28.00
+H041,va_table,2320,row,2275|2325|46,published table row,income-tax-table-2026.pdf p1,read row 2275-2325 tax 46.00
+H042,va_table,2270,row,2225|2275|45,published table row,income-tax-table-2026.pdf p1,read row 2225-2275 tax 45.00
+H043,va_table,2999,row,2975|3025|60,published table row,income-tax-table-2026.pdf p1,read row 2975-3025 tax 60.00 (straddles the 3000 bracket)
+H044,va_table,3515,row,3483|3517|75,published table row,income-tax-table-2026.pdf p1,read row 3483-3517 tax 75.00
+H045,va_table,4540,row,4517|4550|106,published table row,income-tax-table-2026.pdf p1,read row 4517-4550 tax 106.00
+H046,va_table,5070,row,5040|5080|123,published table row,income-tax-table-2026.pdf p1,read row 5040-5080 tax 123.00
+H047,va_table,6280,row,6280|6320|185,published table row,income-tax-table-2026.pdf p1,read row 6280-6320 tax 185.00
+H048,va_table,7030,row,7000|7040|221,published table row,income-tax-table-2026.pdf p2,read row 7000-7040 tax 221.00
+H049,va_table,7820,row,7800|7840|261,published table row,income-tax-table-2026.pdf p2,read row 7800-7840 tax 261.00
+H050,va_table,8320,row,8320|8360|287,published table row,income-tax-table-2026.pdf p2,read row 8320-8360 tax 287.00
+H051,va_table,11030,row,11000|11040|421,published table row,income-tax-table-2026.pdf p2,read row 11000-11040 tax 421.00
+H052,va_table,15640,row,15640|15680|653,published table row,income-tax-table-2026.pdf p2,read row 15640-15680 tax 653.00
+H053,va_table,16999,row,16960|17000|719,published table row,income-tax-table-2026.pdf p2,read row 16960-17000 tax 719.00 (below 17000)
+H054,va_table,17000,row,17000|17035|721,published table row,income-tax-table-2026.pdf p2,read row 17000-17035 tax 721.00 (at/above 17000)
+H055,va_table,20320,row,20304|20339|911,published table row,income-tax-table-2026.pdf p3,read row 20304-20339 tax 911.00
+H056,va_table,24390,row,24374|24409|1145,published table row,income-tax-table-2026.pdf p3,"read row 24374-24409 tax 1,145.00"
+H057,va_table,25320,row,25313|25348|1199,published table row,income-tax-table-2026.pdf p3,"read row 25313-25348 tax 1,199.00"
+H058,va_table,64320,row,64304|64339|3441,published table row,income-tax-table-2026.pdf p6,"read row 64304-64339 tax 3,441.00"
+H059,va_table,77520,row,77487|77522|4199,published table row,income-tax-table-2026.pdf p7,"read row 77487-77522 tax 4,199.00"
+H060,va_table,80320,row,80304|80339|4361,published table row,income-tax-table-2026.pdf p8,"read row 80304-80339 tax 4,361.00"
+H061,va_table,83640,row,83609|83643|4551,published table row,income-tax-table-2026.pdf p8,"read row 83609-83643 tax 4,551.00"
+H062,va_table,95570,row,95539|95574|5237,published table row,income-tax-table-2026.pdf p9,"read row 95539-95574 tax 5,237.00"
+H063,va_table,95640,row,95609|95643|5241,published table row,income-tax-table-2026.pdf p9,"read row 95609-95643 tax 5,241.00"
+H064,va_table,98355,row,98321|98356|5397,published table row,income-tax-table-2026.pdf p9,"last row of table 98321-98356 tax 5,397.00"
+H065,va_table,98356,row,,published table row,income-tax-table-2026.pdf p9,98356 is not listed (table ends below 98356): schedule must be used
+H070,eic_cell,12000,S0,12000|12050|575,published table row,p596.pdf EIC Table p29,"read row 12,000-12,050 single 0 children 575"
+H071,eic_cell,12000,S1,12000|12050|4089,published table row,p596.pdf p29,"read row 12,000-12,050 single 1 child 4,089"
+H072,eic_cell,12000,J0,12000|12050|664,published table row,p596.pdf p29,"read row 12,000-12,050 MFJ 0 children 664"
+H073,eic_cell,8000,S0,8000|8050|614,published table row,p596.pdf p28,"read row 8,000-8,050 single 0 children 614"
+H074,eic_cell,8000,S1,8000|8050|2729,published table row,p596.pdf p28,"read row 8,000-8,050 single 1 child 2,729"
+H075,eic_cell,8000,J3,8000|8050|3611,published table row,p596.pdf p28,"read row 8,000-8,050 MFJ 3 children 3,611"
+H076,eic_cell,18000,S0,18000|18050|116,published table row,p596.pdf p30,"read row 18,000-18,050 single 0 children 116"
+H077,eic_cell,18000,J3,18000|18050|8111,published table row,p596.pdf p30,"read row 18,000-18,050 MFJ 3 children 8,111"
+H078,eic_cell,30000,S1,30000|30050|3447,published table row,p596.pdf p32,"read row 30,000-30,050 single 1 child 3,447"
+H079,eic_cell,30000,J1,30000|30050|4427,published table row,p596.pdf p32,"read row 30,000-30,050 MFJ 1 child 4,427"
+H080,eic_cell,32000,S1,32000|32050|3127,published table row,p596.pdf p32,"read row 32,000-32,050 single 1 child 3,127"
+H081,eic_cell,35000,S1,35000|35050|2648,published table row,p596.pdf p33,"read row 35,000-35,050 single 1 child 2,648"
+H082,eic_cell,52000,J1,52000|52050|1093,published table row,p596.pdf p36,"read row 52,000-52,050 MFJ 1 child 1,093"
+H083,eic_cell,52000,J3,52000|52050|3837,published table row,p596.pdf p36,"read row 52,000-52,050 MFJ 3 children 3,837"
+H084,eic_cell,52000,S1,52000|52050|0,published table row,p596.pdf p36,"read row 52,000-52,050 single 1 child 0"
+H085,eic_cell,15959,S0,15950|16000|273,published table row,p596.pdf p29,"read row 15,950-16,000 single 0 children 273"
+H086,eic_cell,38679,J3,38650|38700|6648,published table row,p596.pdf p34,"read row 38,650-38,700 MFJ 3 children 6,648"
+H087,eic_cell,21640,S1,21600|21650|4427,published table row,p596.pdf p31,"read row 21,600-21,650 single 1 child 4,427"
+H088,eic_cell,33030,J2,33000|33050|6923,published worked example,p596.pdf Example 2 (Grey) p23 and table p32,"row 33,000-33,050 MFJ 2 children 6,923"
+H089,eic_cell,33555,J2,33550|33600|6807,published worked example,p596.pdf Example 2 (Grey) p23 and table p32,"row 33,550-33,600 MFJ 2 children 6,807"
+H090,published_example,PUB596_GREY,eic,6807,published worked example,p596.pdf Example 2 Cameron and Jordan Grey p23,"EI 33,030 -> 6,923; AGI 33,555 -> 6,807; smaller = 6,807"
+H091,published_example,PUB596_GREY,l2,6923,published worked example,p596.pdf p23,line 2 = 6923
+H092,published_example,VA_RATE_SCHEDULE_TI90000,tax,4918,published worked example,2026-760-instructions.pdf p36 rate schedule example,720 + .0575 x 73000 = 4917.50 -> 4918
+H093,published_example,VA_STA_SMITH,tax_without,2445,published worked example,2026-760-instructions.pdf p14 STA example,"tax on 47,000 = 720 + .0575 x 30,000 = 2,445"
+H094,published_example,VA_STA_SMITH,sta,220,published worked example,2026-760-instructions.pdf p14 STA example,"schedule: tax(12,000)=470, tax(35,000)=1,755; 2,445-2,225 = 220"
+H095,published_example,VA_STA_SMITH,tax_with,2225,published worked example,2026-760-instructions.pdf p14,"2,445 - 220 = 2,225"
+H096,published_example,PUB915_EX1,taxable,2990,published worked example,p915.pdf Example 1 filled-in Worksheet 1 p8,"benefits 5,980; line 3 28,990; taxable 2,990"
+H097,published_example,PUB915_EX2,taxable,0,published worked example,p915.pdf Example 2 (Hopkins) p8-9,"line 8 31,550 not more than 32,000 -> none taxable"
+H100,schedule,90000,,4918,independent derivation,2026-760-instructions.pdf p36,720 + 4197.50 = 4917.50 -> 4918
+H101,schedule,16999,,720,independent derivation,instr p36,120 + .05 x 11999 = 719.95 -> 720
+H102,schedule,17000,,720,independent derivation,instr p36,120 + .05 x 12000 = 720.00
+H103,schedule,17001,,720,independent derivation,instr p36,720 + .0575 = 720.0575 -> 720
+H104,schedule,99999,,5492,independent derivation,instr p36,720 + .0575 x 82999 = 5492.4425 -> 5492
+H105,schedule,100000,,5493,independent derivation,instr p36,720 + .0575 x 83000 = 5492.50 -> 5493 (half up)
+H106,schedule,100001,,5493,independent derivation,instr p36,720 + .0575 x 83001 = 5492.5575 -> 5493
+H107,schedule,98355,,5398,independent derivation,instr p36,720 + .0575 x 81355 = 5397.9125 -> 5398
+H108,schedule,98356,,5398,independent derivation,instr p36,720 + .0575 x 81356 = 5397.97 -> 5398
+H109,schedule,2999,,60,independent derivation,instr p36,.02 x 2999 = 59.98 -> 60
+H110,schedule,3001,,60,independent derivation,instr p36,60 + .03 = 60.03 -> 60
+H111,schedule,4999,,120,independent derivation,instr p36,60 + .03 x 1999 = 119.97 -> 120
+H112,schedule,5001,,120,independent derivation,instr p36,120 + .05 = 120.05 -> 120
+H113,fed_ss,18000|70000|0,S,15300,independent derivation,p915.pdf Worksheet 1,"L6 79,000; L10 54,000; L12 45,000; L15 4,500; L16 38,250; L17 42,750; L18 15,300 -> 15,300"
+H114,fed_ss,18000|70000|0,J,15300,independent derivation,p915.pdf Worksheet 1,"L8 79,000; L10 47,000; L12 35,000; L15 6,000; L16 29,750; L17 35,750; L18 15,300 -> 15,300"
+H115,fed_ss,18000|20000|0,S,2000,independent derivation,p915.pdf Worksheet 1,"L8 29,000; L10 4,000; L12 0; L13 4,000; L14 2,000; L15 2,000 -> 2,000"
+H116,fed_ss,18000|40000|0,J,10250,independent derivation,p915.pdf Worksheet 1,"L8 49,000; L10 17,000; L12 5,000; L14 6,000; L15 6,000; L16 4,250; L17 10,250 -> 10,250"
+H200,case,C1-S-W12000,L15,2320,independent derivation,Form 760 L9-L15,"12,000 - 8,750 - 930 = 2,320"
+H201,case,C1-S-W12000,L16,46,independent derivation,tax table 2275-2325,46
+H202,case,C1-S-W12000,fed_eic,575,independent derivation,p596 table S0 12000-12050,575
+H203,case,C1-S-W12000,adj_l16b,115,independent derivation,Sch ADJ L16b,575 x .20 = 115.00
+H204,case,C1-S-W12000,credit_choice,refundable_VA_EITC,independent derivation,Sch ADJ L17,"LIC min(300, 46) = 46 < 115"
+H205,case,C1-S-W12000,L28,69,independent derivation,Form 760 L28,115 - 46 = 69
+H206,case,C1-H-W12000,L15,1390,independent derivation,Form 760,"12,000 - 8,750 - 1,860"
+H207,case,C1-H-W12000,L16,28,independent derivation,tax table 1375-1425,28
+H208,case,C1-H-W12000,adj_l16b,818,independent derivation,Sch ADJ L16b,4089 x .2 = 817.80 -> 818
+H209,case,C1-Q-W12000,va_filing_status,1,independent derivation,va-filing-status.html,QSS -> Filing Status 1
+H210,case,C1-J-W12000,L16,0,independent derivation,instr p4: VAGI 12000 < 23900,tax 0
+H211,case,C1-J-W12000,adj_l16b,133,independent derivation,p596 J0 12000 = 664; x .2 = 132.80 -> 133,133
+H212,case,C1-J-W35000,L16,653,independent derivation,"TI 35,000 - 17,500 - 1,860 = 15,640; table 15640-15680",653
+H213,case,C1-J-W35000,L17,131,independent derivation,STA ws,"l3 20,070/13,070; l5 13,070; l6 2,570; l7 7,820; l8=l9=261; l10 522; 653-522 = 131"
+H214,case,C1-J-W35000,L17_schedule_method,130,independent derivation,STA ws schedule,"tax(15,640)=652; tax(7,820)=261; 652 - 522 = 130"
+H215,case,C1-J-W115000,L17,259,independent derivation,STA line 5 shortcut,"spouse 46,000 - 930 > 17,000; TI 95,640 > 34,000"
+H216,case,C1-J-W115000,L18,4982,independent derivation,table 95609-95643 = 5241,5241 - 259 = 4982
+H217,case,C1-S-W115000,L16,5798,independent derivation,schedule,"TI 105,320: 720 + .0575 x 88,320 = 5,798.40 -> 5,798"
+H218,case,C1-FT-S-W11949,L16,0,independent derivation,instr p4,"VAGI 11,949 < 11,950: tax 0"
+H219,case,C1-FT-S-W11949,filing_required,N,independent derivation,instr p4,below threshold
+H220,case,C1-FT-S-W11950,L16,45,independent derivation,"TI 11,950 - 9,680 = 2,270; table 2225-2275",45
+H221,case,C1-FT-S-W11950,filing_required,Y,independent derivation,instr p4,at threshold must file
+H222,case,C1-FT-J-W23899,L16,0,independent derivation,instr p4,"VAGI 23,899 < 23,900"
+H223,case,C1-FT-J-W23900,L16,106,independent derivation,"TI 23,900 - 19,360 = 4,540; table 4517-4550",106
+H224,case,C1-FT-J-W23900,L17,16,independent derivation,STA ws,"wages 14,340/9,560; l3 13,410/8,630; l5 8,630; l6 0; l7 2,270; l8 45; l9 45; l10 90; 106 - 90 = 16"
+H225,case,C1-RB-S-TI16999,L16,719,independent derivation,table 16960-17000,719
+H226,case,C1-RB-S-TI16999,L16_schedule_method,720,independent derivation,schedule,719.95 -> 720
+H227,case,C1-RB-S-TI17000,L16,721,independent derivation,table 17000-17035,721
+H228,case,C1-RB-S-TI17000,L16_schedule_method,720,independent derivation,schedule,720.00
+H229,case,C1-OV-S-TI100000,L16,5493,independent derivation,schedule (not in table),5492.50 -> 5493
+H230,case,C1-OV-S-TI98355,L16,5397,independent derivation,last table row,5397
+H231,case,C1-OV-S-TI98355,L16_schedule_method,5398,independent derivation,schedule,5397.9125 -> 5398
+H232,case,C1-OV-S-TI98356,L16,5398,independent derivation,schedule (table ends),5397.97 -> 5398
+H233,case,C1-RB-J-TI3000,L16,0,independent derivation,instr p4,"W 22,360 below FS2 threshold 23,900: unreachable"
+H240,case,C2-S-A40-ss,fed_taxable_ss,15300,independent derivation,p915 Worksheet 1,85% cap binds
+H241,case,C2-S-A40-ss,L9,70000,independent derivation,Form 760 L5,"FAGI 85,300 - taxable SS 15,300"
+H242,case,C2-S-A40-mdmuni,L9,74000,independent derivation,Sch ADJ L1 addition,"70,000 + 4,000"
+H243,case,C2-S-A40-mdmuni,L16,3441,independent derivation,"TI 64,320; table 64304-64339",3441
+H244,case,C2-S-A40-treas,L9,70000,independent derivation,Sch ADJ L4 subtraction,"74,000 - 4,000"
+H245,case,C2-S-A40-vamuni,fed_agi,70000,independent derivation,VA muni interest federally exempt; no code 20 subtraction,"70,000"
+H246,case,C2-S-A40-ui,L7,6000,independent derivation,Sch ADJ code 37,6000
+H247,case,C2-S-A65-base,L12,1730,independent derivation,exemptions,930 + 800
+H248,case,C2-S-A65-base,L4,0,independent derivation,age ws,"AFAGI 88,000; 38,000 over 50,000 > 12,000"
+H249,case,C2-S-A65-base,L16,4199,independent derivation,"TI 88,000 - 8,750 - 1,730 = 77,520; table 77487-77522",4199
+H250,case,C2-AGE-S-A65-start-W32000,L4,12000,independent derivation,age ws,"AFAGI 50,000 not over 50,000"
+H251,case,C2-AGE-S-A65-start-W32001,L4,11999,independent derivation,age ws,"12,000 - 1"
+H252,case,C2-AGE-S-A65-exhaust-W43999,L4,1,independent derivation,age ws,"12,000 - 11,999"
+H253,case,C2-AGE-S-A65-exhaust-W44000,L4,0,independent derivation,age ws,"12,000 - 12,000"
+H254,case,C2-AGE-J-A65-start-W39000,L4,24000,independent derivation,age ws married,"AFAGI 75,000; 2 x 12,000"
+H255,case,C2-AGE-J-A65-start-W39001,agews_l14,23999,independent derivation,age ws line 14,"24,000 - 1"
+H256,case,C2-AGE-J-A65-exhaust-W63000,L4,0,independent derivation,age ws,"AFAGI 99,000; 24,000 - 24,000"
+H257,case,C2-AGE-S-A88-flat-W70000,L4,12000,independent derivation,born before Jan 2 1939: flat,12000
+H258,case,C2-AGE-J-A88-66-W70000,L4,12000,independent derivation,age ws line 1 = 1,"primary flat 12,000; spouse AFAGI 106,000 - 75,000 = 31,000 > 12,000 -> 0"
+H260,case,C3-base-95-5,L17,169,independent derivation,STA ws table,"l5 5,070; l8 tax(5,070)=123; l9 tax(95,570)=5,237; l11 tax(100,640)=5,529; 5,529 - 5,360"
+H261,case,C3-base-95-5,L17_schedule_method,167,independent derivation,STA ws schedule,"123.50->124; 5,237.775->5,238; 5,529 - 5,362"
+H262,case,C3-base-100-0,L17,0,independent derivation,STA ws line 3,spouse 0 - 930 <= 0
+H263,case,C3-base-75-25,L17,259,independent derivation,STA shortcut,"spouse 30,000 - 930 > 17,000"
+H264,case,C3-STA-CAP-base-S17930,L17,257,independent derivation,STA ws table,"l5 17,000 not > 17,000; l8 tax(17,000)=721; l9 tax(83,640)=4,551; 5,529 - 5,272"
+H265,case,C3-STA-CAP-base-S17929,L17,259,independent derivation,STA ws table,"l8 tax(16,999)=719; l9 tax(83,641)=4,551; 5,529 - 5,270 = 259"
+H266,case,C3-STA-CAP-base-S17931,L17,259,independent derivation,STA shortcut,"l5 17,001 > 17,000"
+H267,case,C3-all3-95-5,L12,4520,independent derivation,exemptions,"4 x 930 + 800"
+H268,case,C3-SEP-base-PRIMARY,L16,4361,independent derivation,"TI 90,000 - 8,750 - 930 = 80,320; table 80304-80339",4361
+H269,case,C3-SEP-base-SPOUSE,L16,911,independent derivation,"TI 20,320; table 20304-20339",911
+H270,case,C3-SEP-all3-SPOUSE,L9,30000,independent derivation,Sch ADJ L4,"33,000 - 3,000"
+H280,case,C4-S-itm-M20000,L10,24000,independent derivation,VA Sch A L17-L18,"30,000 - 6,000"
+H281,case,C4-S-itm-M20000,L16,6934,independent derivation,schedule,"TI 125,070: 720 + .0575 x 108,070 = 6,934.025"
+H282,case,C4-S-VATIE-M4750,L10,8750,independent derivation,VA Sch A,"4,000 + 4,750 = 8,750 = standard"
+H283,case,C4-J-VATIE-M13500,L10,17500,independent derivation,VA Sch A,"4,000 + 13,500"
+H284,case,C4-S-FEDTIE-M6099,va_deduction_choice,standard,independent derivation,"fed itemized 16,099 < 16,100",standard
+H285,case,C4-S-FEDTIE-M6100,L10,10100,independent derivation,VA Sch A,"16,100 - 6,000"
+H286,case,C4-S-PEASE-W340750,scha_17,30000,independent derivation,limited itemized ws not triggered at threshold,30000
+H287,case,C4-S-PEASE-W390750,scha_17,28500,independent derivation,"ws: L7 50,000; L8 1,500; L4 24,000; L9 1,500",30000 - 1500
+H288,case,C4-S-PEASE-W390750,scha_18,5700,independent derivation,"ws L11 1,500/30,000 = 0.050; L14 300",6000 - 300
+H289,case,C4-M-itm-M20000-SPOUSE,L15,74070,independent derivation,"spouse itemizes 0: 75,000 - 0 - 930",74070
+H290,case,C5-S-W8000,adj_l16b,123,independent derivation,"EIC S0 8000 = 614 x .2 = 122.80",123
+H291,case,C5-S-W8000,return_status,NOT_REQUIRED; file only to claim refund of L23 credit,independent derivation,"VAGI 8,000 < 11,950",not required
+H292,case,C5-POV-S-W15960,adj_l13,300,independent derivation,"family VAGI 15,960 <= 15,960",300
+H293,case,C5-POV-S-W15960,credit_choice,nonrefundable_LIC,independent derivation,"tax 185 (table 6280-6320); min(300,185)=185 > EITC 54.60->55",LIC
+H294,case,C5-POV-S-W15961,adj_l13,0,independent derivation,"15,961 > 15,960",0
+H295,case,C5-POV-S-W15961,adj_l17,55,independent derivation,"EIC 273 x .2 = 54.60",55
+H296,case,C5-H-INT-W30000,fed_eic,3127,independent derivation,"EIC ws: L2 3,447 (EI 30,000); AGI 32,000 >= 23,890 -> L5 3,127; smaller",3127
+H297,case,C5-J1-W52000,adj_l16b,219,independent derivation,"EIC J1 52000 = 1,093 x .2 = 218.60",219
+H298,case,C5-J3-W18000,adj_l16b,1622,independent derivation,"EIC J3 18000 = 8,111 x .2 = 1,622.20",1622
+H299,case,C5-H-INT-PARENT-ASSTATED-W18000,adj_l13,0,independent derivation,"family VAGI 20,000 + 8,000 = 28,000 > 27,320",0
+H300,case,C5-H-INT-PARENT-LAW-W18000,adj_l13,600,independent derivation,"family VAGI 20,000 <= 21,640; 2 x 300",600
+H301,case,C5-POV-J1-W27320,L17,71,independent derivation,STA ws,"wages 16,392/10,928; l3 15,462/9,998; l4 7,030; l7 3,515; l8=l9=75; 221 - 150"
+H302,case,C5-POV-J1-W27320,lic_nonrefundable_allowed,150,independent derivation,"min(900, L18 150)",150
+H303,case,C5-POV-J1-W27320,adj_l16b,885,independent derivation,"EIC J1 27,320 = 4,427 x .2 = 885.40",885
+H304,case,C5-TIE-S-W13663,credit_choice,TIE (refundable or nonrefundable give same amount),independent derivation,"TI 13,663 - 9,680 = 3,983 -> table 3983-4017 = 90; EIC S0 13,650-13,700 = 449 x .2 = 89.80 -> 90",tie at 90

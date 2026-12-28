@@ -51,4 +51,4 @@ itemizedDeductions = form "us_schedule_a" 2026 $ do
   _ <- keyOutput "AddBack" "add_back" "Form 6251 line 2a" (ifPos use taxes standard)
   _ <- keyOutput "Difference" "difference" "Form 6251 line 3 non-tax adjustments" (ifPos use (other .-. alternative) (dollars 0))
   _ <- keyOutput "Elect" "elect" "Schedule A line 19" (ifPos use (ifPos (dollars 0 .-. difference) (dollars 1) (dollars 0)) (dollars 0))
-  outputs ["Applied", "AddBack", "Difference", "Elect", "Over"]
+  outputs ["Selected", "Applied", "AddBack", "Difference", "Elect", "Over"]
