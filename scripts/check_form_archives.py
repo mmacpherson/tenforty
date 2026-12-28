@@ -12,6 +12,7 @@ else:
 
 
 FEDERAL_FILES = ("us_tax_graph_2026.json", "us_tax_graph_2026.manifest.json")
+ADAPTER = "crates/tenforty-graph/src/exact_runtime/solver/development.rs"
 
 
 def check_archive(path: Path) -> None:
@@ -38,7 +39,10 @@ def check_archive(path: Path) -> None:
         if (
             {"tenforty-spec", "development", "fixtures", "tests"}.intersection(parts)
             or (name not in federal and any("2026" in part for part in parts))
-            or name.endswith("/solver/development.rs")
+            or (
+                name.endswith("/solver/development.rs")
+                and (path.suffix == ".whl" or "/".join(parts) != ADAPTER)
+            )
             or member.suffix == ".csv"
             or member.name in {"__main__.py", "entry_points.txt"}
         ):
@@ -60,11 +64,16 @@ def check_payloads(path: Path) -> None:
     expected = (
         {
             rust + "python.rs": {"_decision_trace"},
-            rust + "python_exact.rs": {"_decision_trace", "_planning_rate"},
+            rust + "python_exact.rs": {
+                "_decision_trace",
+                "_planning_rate",
+                "_solve_2026",
+            },
+            ADAPTER: {"us_schedule_1_FirstBusiness"},
             rust + "decisions.rs": {"planning_sum"},
         }
         if source
-        else {"graphlib": {"_decision_trace", "_planning_rate"}}
+        else {"graphlib": {"_decision_trace", "_planning_rate", "_solve_2026"}}
     )
     inventory = {}
 
@@ -83,27 +92,44 @@ def check_payloads(path: Path) -> None:
         ):
             for filename in FEDERAL_FILES:
                 data = data.replace(f"tenforty/federal/{filename}".encode(), b"")
-        if b"_solve_2026" in data or (
-            not name.startswith(("src/tenforty/federal/", "tenforty/federal/"))
+        extension = (
+            not source
+            and member.parent == PurePosixPath("tenforty/graphlib")
+            and member.suffix in {".so", ".pyd"}
+        )
+        if source and name == ADAPTER and b"us_schedule_1_FirstBusiness" in data:
+            inventory[name] = {"us_schedule_1_FirstBusiness"}
+        federal = name.startswith(("src/tenforty/federal/", "tenforty/federal/"))
+        if (
+            not federal
             and any(
                 marker in data
                 for marker in (
                     b"us_tax_graph_2026",
-                    b"us_schedule_1_FirstBusiness",
+                    b"wages_Claimable",
+                )
+            )
+        ) or (
+            not extension
+            and (
+                (
+                    b"us_schedule_1_FirstBusiness" in data
+                    and not federal
+                    and not (source and name == ADAPTER)
+                )
+                or (
+                    b"_solve_2026" in data
+                    and not (source and name == rust + "python_exact.rs")
                 )
             )
         ):
             raise ValueError(f"Development payload in {path}: {name}")
         if source and name.startswith(rust):
-            keys = ("_decision_trace", "_planning_rate", "planning_sum")
+            keys = ("_decision_trace", "_planning_rate", "_solve_2026", "planning_sum")
             methods = {key for key in keys if f"fn {key}(".encode() in data}
             if methods:
                 inventory[name] = methods
-        if (
-            not source
-            and member.parent == PurePosixPath("tenforty/graphlib")
-            and member.suffix in {".so", ".pyd"}
-        ):
+        if extension:
             if "graphlib" in inventory:
                 raise ValueError(f"Duplicate graph extension in {path}")
             inventory["graphlib"] = {

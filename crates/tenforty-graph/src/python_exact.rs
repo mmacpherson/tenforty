@@ -335,6 +335,17 @@ impl ExactRuntime {
             .map_err(|error| eval_error(ErrorStage::Invariant, error))
     }
 
+    /// Internal 2026 search on an already admitted federal point.
+    fn _solve_2026(&self, request: &str) -> PyResult<String> {
+        crate::exact_runtime::solver::development::run(
+            &self.graph,
+            self.status,
+            &self.inputs,
+            request,
+        )
+        .map_err(|error| raise(*error))
+    }
+
     /// Increasing unit direction across the named inputs. Sum the output
     /// tangents before rounding the result once to binary64.
     fn _planning_rate(&self, outputs: Vec<String>, axes: Vec<String>) -> PyResult<f64> {

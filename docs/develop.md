@@ -174,18 +174,17 @@ The multi-jurisdiction release index names 149 JSON assets for 2024 and
 distribution. The archive check compares both federal files byte for byte
 with `tenforty-spec/development/`. After a spec change, refresh both copies
 and verify the manifest digest pinned by `federal.runtime.packaged_year`.
-Test fixtures, independent cases and the solver prototype stay outside
+Test fixtures, independent cases and the Python solve fixture stay outside
 the package.
 
 | Artifact | Engine contents relevant to development |
 | --- | --- |
-| Graph wheel, including graph-only | The compiled graph extension exposes `Runtime._decision_trace`, `_ExactRuntime._decision_trace` and `_ExactRuntime._planning_rate`. These methods operate on a supplied graph. |
-| Source distribution | `crates/tenforty-graph/src/decisions.rs`, `python.rs` and `python_exact.rs` provide those methods when built with graph support. |
+| Graph wheel, including graph-only | The compiled graph extension exposes `Runtime._decision_trace`, `_ExactRuntime._decision_trace`, `_ExactRuntime._planning_rate` and `_ExactRuntime._solve_2026`. These methods operate on a supplied graph. |
+| Source distribution | `crates/tenforty-graph/src/decisions.rs`, `python.rs`, `python_exact.rs` and `exact_runtime/solver/development.rs` provide those methods when built with graph support. |
 | Browser package and Pages | The WASM runtime and the 2024 and 2025 graph and manifest pairs. The npm package also has its package metadata. |
 
-The archive and installation checks pin the absence of `_solve_2026`.
-If the private solver ships, update both inventories and retain the
-public routing refusals. Check the archives with
+The archive and installation checks pin the private solver inventory.
+Public inverse solves still refuse 2026. Check the archives with
 `python scripts/check_form_archives.py dist/*.whl dist/*.tar.gz`.
 In clean environments install each wheel, including one built from the
 sdist. Run `python -I scripts/smoke_installed.py` (add

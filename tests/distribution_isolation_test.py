@@ -105,6 +105,8 @@ def test_private_native_inventory():
     from tenforty.graphlib import _graphlib
 
     names = {"_planning_rate", "_decision_trace", "_solve_2026"}
+    assert names <= set(dir(_graphlib._ExactRuntime))
+    assert names.intersection(dir(graphlib.Runtime)) == {"_decision_trace"}
     for public in (tf, graphlib, graphlib.ResolvedRuntime, _graphlib):
         assert names.isdisjoint(dir(public))
         assert {name.removeprefix("_") for name in names}.isdisjoint(dir(public))
@@ -176,6 +178,7 @@ def test_extra_archive_member(tmp_path, member):
         b"us_schedule_1_FirstBusiness",
         b"_solve_2026",
         b"us_tax_graph_2026",
+        b"wages_Claimable",
     ],
 )
 def test_hidden_development_payload(tmp_path, payload):
@@ -183,7 +186,8 @@ def test_hidden_development_payload(tmp_path, payload):
     archive = tmp_path / "example.whl"
     with zipfile.ZipFile(archive, "w") as wheel:
         wheel.writestr(
-            "tenforty/graphlib/graphlib.so", b"_decision_trace _planning_rate"
+            "tenforty/graphlib/graphlib.so",
+            b"_decision_trace _planning_rate _solve_2026 us_schedule_1_FirstBusiness",
         )
     check_payloads(archive)
     with zipfile.ZipFile(archive, "a") as wheel:
