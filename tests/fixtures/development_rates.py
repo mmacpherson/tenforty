@@ -22,13 +22,48 @@ from tests.fixtures.development_preparation import (
 from tests.fixtures.development_routing import PrivateRoutes
 
 
-def _excluded(groups, values):
-    if values["filing_status"] == "Married/Sep":
+def _blocked_increases(values):
+    """Positive moves that violate the return's fixed facts on either path."""
+
+    def cents(name):
+        return _cents(name, values[name])
+
+    separate = values["filing_status"] == "Married/Sep"
+    if separate or cents("qualified_tips") + cents("qualified_overtime") >= cents(
+        "w2_income"
+    ):
         yield "qualified_tips"
         yield "qualified_overtime"
-    if values["short_term_capital_gains"] < 0:
+    if (
+        values["short_term_capital_gains"] < 0
+        or values["long_term_capital_gains"] <= 0
+        or (
+            cents("collectibles_gain") + cents("unrecaptured_section_1250_gain")
+            >= cents("long_term_capital_gains")
+        )
+    ):
         yield "collectibles_gain"
         yield "unrecaptured_section_1250_gain"
+    if values["filer_claimable_as_dependent"]:
+        yield "schedule_1_income"
+        yield "social_security_benefits"
+        yield "incentive_stock_option_gains"
+    if separate and values["lived_with_spouse"] is None:
+        yield "social_security_benefits"
+    for gross in ("pensions", "ira_distributions"):
+        taxable = "taxable_" + gross
+        if values[taxable] is None:
+            yield gross
+            yield taxable
+        elif cents(taxable) == cents(gross):
+            yield taxable
+
+
+def _excluded(groups, values):
+    yield from _blocked_increases(values)
+    # A first SSA-1099 requires new confirmations on the explicit path.
+    if not values["social_security_benefits"]:
+        yield "social_security_benefits"
     eic = groups.investment_eic
     if eic is None:
         return
@@ -67,7 +102,11 @@ def _gain_axes(axes, values):
 
 
 def _axes(loaded, facts, values):
-    """One dollar to the primary earner, holding the spouse's pay fixed."""
+    """Increase primary boxes 1 and 5 together, keeping the spouse fixed.
+
+    Gross and taxable distributions move independently. Legacy itemized
+    dollars move both the regular and AMT amounts.
+    """
     groups = (
         facts if isinstance(facts, CombinedFacts) else CombinedFacts.from_legacy(facts)
     )
@@ -207,6 +246,16 @@ def _point(loaded, facts, args, kwargs, output, wrt):
     outputs = _outputs(loaded, prepared, output)
     axes = _axes(loaded, facts, bound.arguments)
     exact = _planning_runtime(loaded, prepared, bound.arguments)
+    # Zero QBI needs no business type for value, but a positive profit
+    # would require one at or above the 8995-A threshold.
+    if (
+        prepared.check_business_type
+        and exact.eval("us_form_8995_L2_total") == 0
+        and exact.eval("us_form_8995_L11_before") >= exact.eval("us_form_8995_A21")
+    ):
+        for name in tuple(axes):
+            if name.endswith("self_employment_income"):
+                del axes[name]
     if wrt is not None and wrt not in axes:
         raise DevelopmentRefusalError("Unavailable rate axis", stage="rate", field=wrt)
     return prepared, exact, outputs, axes
