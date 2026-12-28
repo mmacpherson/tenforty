@@ -13,6 +13,7 @@ from tests.fixtures.development_preparation import (
     SCALAR,
     BusinessPolicy,
     _cents,
+    _credit_count,
     _ordinary,
     _OrdinaryWithScheduleA,
     _refuse,
@@ -78,8 +79,7 @@ def _validate_projection(v):
     for k in ("num_dependents", "num_ctc_dependents", "num_eitc_children"):
         if v[k] is None and k != "num_dependents":
             continue
-        if type(v[k]) is not int or v[k] < 0:
-            _refuse(k, "requires a nonnegative integer")
+        _credit_count(k, v[k])
     if type(v["qbi_is_sstb"]) is not bool:
         _refuse("qbi_is_sstb", "requires a boolean")
     if v["eitc_eligible"] is not None and type(v["eitc_eligible"]) is not bool:

@@ -36,6 +36,7 @@ from tests import (
 from tests import (
     gains_2026_test as gains,
 )
+from tests import independent_counts_2026_test as counts
 from tests import (
     investment_eic_2026_test as investment,
 )
@@ -207,6 +208,9 @@ def _range(row):
 
 
 def _request(group, row):
+    if group == "family-credits/counts":
+        _, args = counts._request(_year(), row)
+        return counts._scalar(row, args), None
     adapter = ADAPTERS.get(group) or ADAPTERS.get(group.split("/")[0])
     if not adapter:
         return _legacy(group, row)
@@ -293,6 +297,9 @@ def _check(v, row):
         amount = _cell(row, line)
         if amount is not None and abs(actual - amount) > 1e-8:
             raise AssertionError((line, v, amount, actual))
+    if row.get("in_eic_disallowance") == "unknown":
+        assert result.federal_earned_income_credit is None
+        return "unknown EIC eligibility"
     credit = _cell(row, "27a")
     if credit is not None and (
         result.federal_earned_income_credit is None
@@ -329,6 +336,7 @@ def replay():
                     "reached",
                     "no total",
                     "separated exception",
+                    "unknown EIC eligibility",
                 }:
                     try:
                         evaluate_return(**(v | dict(year=2025, backend="graph")))

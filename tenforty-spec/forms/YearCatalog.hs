@@ -158,14 +158,14 @@ compileCoverage forms resolved WageHouseholds = do
                 .= object
                   [ "eic_worksheet" .= show EICLookup,
                     "payroll_confirmation" .= ("Box5EqualsBox1CoveredWagesCappedAnnualFICA" :: T.Text),
-                    "inputs" .= (["us_form_8812_L6", "refunds_OtherQC"] :: [T.Text]),
-                    "confirmations" .= (["VerifiedChildAndOtherDependentCounts", "AllCTCChildrenAlsoEIC", "VerifiedEICChildCount", "NoOtherEarningsOrAdjustments", "OtherLine9NonEarned", "NoPassiveQBI", "AcceptProvisionalCreditEarnings"] :: [T.Text])
+                    "inputs" .= (["us_form_8812_L6", "refunds_SeparateEIC", "refunds_EICChildren"] :: [T.Text]),
+                    "confirmations" .= (["VerifiedChildAndOtherDependentCounts", "CustodyAllocationsVerified", "VerifiedEICChildCount", "NoOtherEarningsOrAdjustments", "OtherLine9NonEarned", "NoPassiveQBI", "AcceptProvisionalCreditEarnings"] :: [T.Text])
                   ],
               "credit_chain"
                 .= object
                   [ "earned" .= show CreditEarnings,
                     "inputs" .= (["us_form_2441_Persons", "us_form_2441_L2d", "us_form_8880_L2a", "us_form_8880_L2b"] :: [T.Text]),
-                    "confirmations" .= (["CarePaidForWorkNoBenefits", "EligibleSaversNoDistributions", "DeferralsExcludedFromBox1Only", "NoOtherCreditsOrTaxes", "AcceptProvisionalCreditEarnings"] :: [T.Text])
+                    "confirmations" .= (["AllCTCChildrenAlsoEIC", "CarePaidForWorkNoBenefits", "EligibleSaversNoDistributions", "DeferralsExcludedFromBox1Only", "NoOtherCreditsOrTaxes", "AcceptProvisionalCreditEarnings"] :: [T.Text])
                   ],
               "investment_eic"
                 .= object
@@ -626,6 +626,7 @@ confirmationDescriptions =
     describeText "ActualWagesOnlyNoDeemedIncome" "Form 2441 lines 4 and 5 use actual wages with no deemed income for a student or disabled spouse.",
     describeText "AgeRouteOnlyNoDisabilityCredit" "Schedule R eligibility rests only on age. No disability claim or disability income enters line 11.",
     describeText "AllCTCChildrenAlsoEIC" "Every child on Schedule 8812 line 4 is also a qualifying child for Form 1040 line 27a, before the three-child table cap.",
+    describeText "CustodyAllocationsVerified" "Schedule 8812 lines 4 and 6 reflect any valid Form 8332 release. Schedule EIC follows residence and competing claims independently of the release.",
     describeText "AllCarePersonsIncluded" "All qualifying persons on Form 2441 line 2 are included in the supplied Schedule 8812 line 4 count.",
     describeText "AllOwnersEligibleEveryMonth" "Every reported HSA owner was eligible to contribute in each month used for Form 8889 line 3, with full-year eligibility.",
     describeText "AmountsEligibleAndFullyAllowed" "Schedule 1 lines 5 and 9 reflect allowable amounts after applicable limits. Schedule 1-A amounts meet the eligibility tests before the form's caps and phase-outs.",
@@ -636,6 +637,7 @@ confirmationDescriptions =
     describeText "CareSaverAndDependentCreditsOnly" "Form 1040 lines 19–21 include only Schedule 8812, Form 2441 and Form 8880 credits. No refundable credits are claimed.",
     describeText "ClaimableStatusVerified" "Another taxpayer can claim this filer under Form 1040 box 12a. The filer verified that status independently of whether anyone files a claim.",
     describeText "CodeWForCurrentYearOnly" "Form 8889 line 9 uses only 2026 employer contributions reported under W-2 box 12 code W.",
+    describeText "EICDisallowedOnly" "A current EIC disallowance under Pub 596 chapter 5 bars line 27a. Schedule 8812 credits remain available and no Form 8862 is required.",
     describeText "CountedPriorDistributionsOnly" "Form 8880 line 4 includes all and only countable distributions after 2023 through the filing deadline including extensions, shared across columns when the joint-year rule applies.",
     describeText "CoveredWagesEqualCappedBox1" "Schedule SE line 8a equals this owner's W-2 box 1 capped at the $184,500 Social Security wage base.",
     describeText "DeferralsAlreadyExcludedFromBox1" "W-2 box 1 already excludes eligible pretax deferrals. The supplied payroll boxes include their applicable payroll tax amounts.",
