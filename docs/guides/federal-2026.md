@@ -1,6 +1,7 @@
 # Federal income tax for 2026 · development preview
 
-**2026 is unavailable in the public API, installed packages and browser calculator.**
+**The activation branch previews federal 2026 estimates and rates in Python.**
+States, the browser calculator and inverse solve remain outside this preview.
 This page describes the federal calculations under test. It does not announce
 a release. If a question below needs information you lack, leave the estimate
 undetermined. An unanswered question can change the tax.
@@ -71,15 +72,15 @@ can still be calculated for the subsets below.
 
 | Input | Status | What the calculation accepts |
 | --- | --- | --- |
-| `year` | Subset | Only explicit integer 2026 in the private calculation. Public year selection refuses it. |
+| `year` | Subset | Pass the integer 2026 explicitly. |
 | `filing_status` | Computes | Single, Married/Joint, Married/Sep, Head_of_House or Widow(er) for a qualifying surviving spouse. Status must already be established. |
 | `state` | Refused | Leave unset. No 2026 state is enabled here. |
 | `state_facts` | Refused | State-specific inputs cannot be applied to a federal-only return. |
 | `dependent_exemptions` | Refused | State-only amount. Leave at zero. |
 | `state_adjustment` | Refused | State adjustment has no federal calculation. Leave at zero. |
-| `backend` | Subset | Private routing accepts auto and graph. OpenTaxSolver has no 2026 return. |
-| `allow_unvalidated` | Refused | Cannot make an unavailable state or year selectable. Direct preparation requires false. |
-| `on_error` | Subset | Direct preparation requires raise. Routing checks raise, warn and ignore. None waives missing facts or unsupported years. |
+| `backend` | Subset | Use auto or graph. OpenTaxSolver has no 2026 return. |
+| `allow_unvalidated` | Refused | Cannot make an unavailable state or year selectable. Either Boolean value leaves the federal scope unchanged. |
+| `on_error` | Subset | Use raise. The estimate refuses warn and ignore. |
 
 ### Income and investments
 

@@ -167,11 +167,15 @@ Local developer workflow:
 
 ### Distribution isolation and 2026 activation
 
-The Python release index currently names 149 JSON assets for 2024 and
-2025. The wheel and source distribution carry the same files under
-`tenforty/forms/` and `src/tenforty/forms/`, respectively. Both exclude the
-2026 development graph and manifest, their tables, the preparation and
-solver fixtures, and the independent cases. Neither defines a CLI.
+The multi-jurisdiction release index names 149 JSON assets for 2024 and
+2025 in `tenforty/forms/`. The Python activation branch also packages the
+2026 federal graph, embedded tables and coverage manifest under
+`tenforty/federal/`, with the same paths under `src/` in the source
+distribution. The archive check compares both federal files byte for byte
+with `tenforty-spec/development/`. After a spec change, refresh both copies
+and verify the manifest digest pinned by `federal.runtime.packaged_year`.
+Test fixtures, independent cases and the solver prototype stay outside
+the package.
 
 | Artifact | Engine contents relevant to development |
 | --- | --- |
@@ -189,15 +193,12 @@ sdist. Run `python -I scripts/smoke_installed.py` (add
 `python -I -m pytest tests/distribution_isolation_test.py`. For graph-only
 add `--graph-only --require-graph` to pytest.
 
-**Year selection.** For 2026 the typed scalar, rate, solve and state-fact
-validation errors name the year. Batch dispatch and the guide raise
-`UnsupportedReturnError` for the integer year. The guide includes a rejected string or
-float year in its type error message. Raw OTS evaluation raises `ValueError` naming
-2026 when installed and `BackendUnavailableError` on graph-only installs.
-Coverage and discovery may return false, an empty collection or `None`.
-The Pages scenario and runtime errors name 2026. The npm API raises
-`BrowserContractError` listing the supported years and the rejected
-numeric or string year.
+**Year selection.** In this branch Python accepts the integer 2026
+for federal graph and auto estimates, batches, planning rates and the
+offline guide. The projection uses the scalar argument contract and
+records its assumptions. State returns, OTS, inverse solve and the browser
+remain unavailable for 2026. The state-ready manifest and browser
+inventories remain independent of the Python federal year list.
 
 The year selectors use declared identities. A path, changed working
 directory, environment override or renamed development pair cannot
@@ -206,7 +207,7 @@ The generic Python `Graph.from_json` and WASM `Graph.fromJson` parsers
 can evaluate caller-supplied graph text, including a development graph
 obtained separately. They do not resolve a filename as a year.
 
-**Activation checklist** (requires Mike's decision)
+**Activation checklist** (requires the maintainer’s decision)
 
 - [ ] Resolve the provisional catalog against final instructions and
       confirm federal parity, scope refusals and the ready-state list.
@@ -243,7 +244,7 @@ manifest under `tenforty-spec/development/` for tests. Read the manifest's
 `coverage` field to see what the graph can do. For 2026, `wage_households`
 covers all five filing statuses within the declared household limits. Total
 tax is Form 1040 line 24a. The EIC variants also return lines 27a and 28
-separately. Public callers still cannot select 2026.
+separately. The Python estimate exposes only the released result fields.
 
 The [private scalar adapter](../tests/fixtures/development_preparation.py) binds the
 released `evaluate_return` signature. Pass the verified development year,
