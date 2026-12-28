@@ -88,7 +88,7 @@ def _request(row):
         PartnerPension=amount("pension_spouse"),
         PartnerInterest=owned,
         PartnerUI=0,
-        PartnerBenefits=False,
+        PartnerBenefits=0,
         PartnerAddition=0,
         PartnerTreasury=owned,
         SeparateVagi=amount("mfs_other_spouse_vagi")
@@ -100,6 +100,8 @@ def _request(row):
         election=row["va_deduction_election"].title(),
         spouse_itemizes="MFS spouse claims standard" in row["description"] or itemize,
     )
+    if a >= 65 or b >= 65:
+        state["age_credit_election"] = "E1"
     return federal, state
 
 
@@ -121,9 +123,67 @@ PartnerBenefits PartnerAddition PartnerTreasury SeparateVagi StatePaid Property 
 )
 
 
+TRANSFERS = {
+    "ordinary_dividends",
+    "qualified_dividends",
+    "short_term_capital_gains",
+    "long_term_capital_gains",
+    "ira_distributions",
+    "taxable_ira_distributions",
+}
+ALLOCATIONS = {
+    "PartnerDividends",
+    "PartnerIRA",
+    "PartnerShort",
+    "PartnerLong",
+    "spouse_adjusted_federal_agi",
+    "separate_spouse_under_65",
+    "age_credit_election",
+}
+
+
+def _partner_investments(federal, state):
+    joint = federal["filing_status"] == STATUS["J"]
+    investments = 0
+    gains = 0
+    for key, field in (
+        ("ordinary_dividends", "PartnerDividends"),
+        ("taxable_ira_distributions", "PartnerIRA"),
+        ("short_term_capital_gains", "PartnerShort"),
+        ("long_term_capital_gains", "PartnerLong"),
+    ):
+        total = federal.get(key, 0)
+        if total is None:
+            _refuse(key)
+        share = state.pop(field, None)
+        if share is None:
+            if joint and total:
+                _refuse(key)
+            continue
+        if (not joint and share) or not min(0, total) <= share <= max(0, total):
+            _refuse(field)
+        if field in ("PartnerShort", "PartnerLong"):
+            gains += share
+        else:
+            investments += share
+    if joint:
+        gain = federal.get("short_term_capital_gains", 0) + federal.get(
+            "long_term_capital_gains", 0
+        )
+        # The evidence covers one owner or equal ownership of a limited loss.
+        if gain < -3000:
+            if gains not in (0, gain, gain / 2):
+                _refuse("PartnerLong")
+            gains = -3000 * (gains / gain)
+    return investments + gains
+
+
 def _scope(federal, state):
-    for facts, fields in ((federal, FEDERAL_FIELDS), (state, RESIDENT_FIELDS)):
-        for field in sorted(facts.keys() ^ fields):
+    for facts, fields in (
+        (federal.keys() - TRANSFERS, FEDERAL_FIELDS),
+        (state.keys() - ALLOCATIONS, RESIDENT_FIELDS),
+    ):
+        for field in sorted(facts ^ fields):
             _refuse(field)
     if federal["filing_status"] != STATUS["J"]:
         for field in ("spouse_65_or_older", "spouse_blind"):
@@ -138,7 +198,12 @@ def _scope(federal, state):
         _refuse("eitc_eligible")
     if federal["filing_status"] == STATUS["M"] and federal["eitc_eligible"]:
         _refuse("eitc_eligible")
-    if federal["pensions"] != federal["taxable_pensions"]:
+    if federal["pensions"] is None:
+        _refuse("pensions")
+    if (
+        federal["taxable_pensions"] is None
+        or not 0 <= federal["taxable_pensions"] <= federal["pensions"]
+    ):
         _refuse("taxable_pensions")
     for field, base in (
         ("Treasury", "taxable_interest"),
@@ -154,8 +219,7 @@ def _scope(federal, state):
             _refuse(field)
     if state["FlatB"]:
         _refuse("FlatB")
-    if state["PartnerBenefits"] is not False:
-        _refuse("PartnerBenefits")
+
     if federal["filing_status"] != STATUS["J"]:
         for field in OWNERS:
             if state[field]:
@@ -177,6 +241,38 @@ def _scope(federal, state):
 def _evaluate(federal, state):
     _scope(federal, state)
     state = state.copy()
+    choice = state.pop("age_credit_election", None)
+    if choice not in (None, "E1", "E2"):
+        _refuse("age_credit_election")
+    older = federal["filer_65_or_older"] or federal["spouse_65_or_older"]
+    if not older:
+        choice = None
+    if federal["standard_or_itemized"] == "Itemized" and (
+        any(federal.get(k) for k in TRANSFERS)
+        or federal["pensions"] != federal["taxable_pensions"]
+        or state["PartnerBenefits"]
+        or state.get("spouse_adjusted_federal_agi") is not None
+        or (choice == "E2" and older)
+    ):
+        _refuse("standard_or_itemized")
+    state["PartnerInvestments"] = _partner_investments(federal, state)
+    for parent, portion in (
+        ("ordinary_dividends", "qualified_dividends"),
+        ("ira_distributions", "taxable_ira_distributions"),
+    ):
+        if federal.get(parent, 0) is None or (
+            federal.get(portion) and parent not in federal
+        ):
+            _refuse(parent)
+        if federal.get(portion, 0) is None or (
+            federal.get(parent) and portion not in federal
+        ):
+            _refuse(portion)
+        if not 0 <= federal.get(portion, 0) <= federal.get(parent, 0):
+            _refuse(portion)
+    separate_agi = state.pop("spouse_adjusted_federal_agi", None)
+    younger = state.pop("separate_spouse_under_65", None)
+    state["SeparateAfagi"] = 0
     election = state.pop("election")
     if election != federal["standard_or_itemized"]:
         _refuse("standard_or_itemized")
@@ -185,12 +281,19 @@ def _evaluate(federal, state):
         if spouse_itemizes != (election == "Itemized"):
             _refuse("spouse_itemizes")
         if federal["filer_65_or_older"] and not state["FlatA"]:
-            _refuse("spouse_adjusted_federal_agi")
+            if separate_agi is None or separate_agi < 0:
+                _refuse("spouse_adjusted_federal_agi")
+            if younger is not True:
+                _refuse("separate_spouse_under_65")
+            state["SeparateAfagi"] = separate_agi
+    elif separate_agi is not None or younger is not None:
+        _refuse("spouse_adjusted_federal_agi")
     if federal["filing_status"] == STATUS["J"]:
         for field in OWNERS:
             if state.get(field) is None:
                 _refuse(field)
         for field, total in (
+            ("PartnerBenefits", federal["social_security_benefits"]),
             ("PartnerWages", federal["w2_income"]),
             ("PartnerPension", federal["taxable_pensions"]),
             ("PartnerInterest", federal["taxable_interest"]),
@@ -210,16 +313,37 @@ def _evaluate(federal, state):
         _refuse("SeparateVagi")
     _, _, prepared, _, _ = _checked_projection(**federal)
     loaded = _year()
-    inputs = {
-        loaded.coverage["input_nodes"]["va_760_" + k]: float(v)
-        for k, v in state.items()
-    }
-    assert all(prepared.node_inputs[k] == 0 for k in inputs)
-    values = _evaluate_prepared(
-        loaded,
-        replace(prepared, node_inputs=prepared.node_inputs | inputs),
-        additional_outputs=LINES,
-    )
+
+    def evaluate(claim_credit):
+        facts = state | {"ForgoAge": claim_credit}
+        inputs = {
+            loaded.coverage["input_nodes"]["va_760_" + k]: float(v)
+            for k, v in facts.items()
+        }
+        assert all(prepared.node_inputs[k] == 0 for k in inputs)
+        return _evaluate_prepared(
+            loaded,
+            replace(prepared, node_inputs=prepared.node_inputs | inputs),
+            additional_outputs=LINES,
+        )
+
+    blind = federal["filer_blind"] or federal["spouse_blind"]
+    if choice == "E2" and blind:
+        _refuse("age_credit_election")
+    values = evaluate(choice == "E2")
+    if choice == "E2" and older and not (values["adj_l13"] or values["adj_l14"]):
+        _refuse("age_credit_election")
+    if older and choice is None and not blind:
+        other = evaluate(True)
+        if (other["adj_l13"] or other["adj_l14"]) and any(
+            values[k] != other[k] for k in ("L4", "L12", "L23_schedule_method")
+        ):
+            _refuse("age_credit_election")
+    values["age_credit_election"] = (choice or "E1") if older else None
+    if federal["filing_status"] == STATUS["J"] and any(
+        federal.get(k) for k in ("short_term_capital_gains", "long_term_capital_gains")
+    ):
+        values["gain_reading"] = "va.sta.owner_gains"
     # No Virginia evidence beyond the actual federal cap, including
     # any reduction for income on the Schedule A line 5e worksheet.
     if election == "Itemized" and values["fed_scha_5d"] > values["fed_scha_5e"]:
@@ -303,6 +427,11 @@ LINES = {
             refundable_credits="Refundable",
         ).items()
     },
+    "fed_3a": "wages_L3a_qualified",
+    "fed_3b": "us_schedule_b_L6_dividends",
+    "fed_4b": "wages_L4b_taxable_ira",
+    "fed_5b": "wages_L5b_taxable_pension",
+    "fed_7a": "us_schedule_d_Allowed",
     "fed_agi": "us_1040_L11a_agi",
     "fed_taxable_ss": "wages_L6b_taxable_benefits",
     "fed_eic": "refunds_L27a_eic",
@@ -496,3 +625,27 @@ def test_itemized_taxes_must_fit_federal_limit(status, wages, paid, cap):
         with pytest.raises(DevelopmentRefusalError) as error:
             itemize(amount)
         assert error.value.field == "state_and_local_taxes"
+
+
+@pytest.mark.parametrize(("wages", "children"), [(18000, 1), (14000, 0)])
+def test_no_age_election_for_younger_filers(wages, children):
+    """Schedule ADJ credits cannot be suppressed by an inapplicable waiver."""
+    row = next(r for r in ROWS if r["case_id"] == "C5-S-W18000")
+    federal, state = _request(row)
+    assert "age_credit_election" not in state
+    assert (
+        _evaluate(federal, state)["L23_schedule_method"]
+        == _expected(row)["L23_schedule_method"]
+    )
+    federal.update(
+        w2_income=wages,
+        num_dependents=children,
+        num_ctc_dependents=children,
+        num_eitc_children=children,
+        eitc_eligible=True,
+    )
+    result = _evaluate(federal, state)
+    assert result["age_credit_election"] is None
+    assert result["L23_schedule_method"] > 0
+    for choice in ("E1", "E2"):
+        assert _evaluate(federal, state | {"age_credit_election": choice}) == result
