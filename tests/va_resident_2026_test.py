@@ -27,6 +27,8 @@ def _request(row):
     def amount(k):
         return Decimal(row[k] or 0)
 
+    if row["dependent_parent"] == "AS_STATED":
+        _refuse("dependent_parent")
     joint = row["fed_status"] == "J"
     separate = row["fed_status"] == "M"
     children = int(row["children"])
@@ -107,7 +109,69 @@ def _refuse(field):
     )
 
 
+FEDERAL_FIELDS = set(
+    """year filing_status w2_income taxable_interest tax_exempt_interest
+unemployment_compensation social_security_benefits pensions taxable_pensions num_dependents
+num_ctc_dependents num_eitc_children filer_65_or_older spouse_65_or_older filer_blind
+spouse_blind lived_with_spouse eitc_eligible standard_or_itemized state_and_local_taxes federal_itemized""".split()
+)
+RESIDENT_FIELDS = set(
+    """Treasury OtherMuni FlatA FlatB PartnerWages PartnerPension PartnerInterest PartnerUI
+PartnerBenefits PartnerAddition PartnerTreasury SeparateVagi StatePaid Property Mortgage election spouse_itemizes""".split()
+)
+
+
+def _scope(federal, state):
+    for facts, fields in ((federal, FEDERAL_FIELDS), (state, RESIDENT_FIELDS)):
+        for field in sorted(facts.keys() ^ fields):
+            _refuse(field)
+    children = federal["num_ctc_dependents"]
+    if children != federal["num_dependents"] or children > 3:
+        _refuse("num_dependents")
+    if federal["num_eitc_children"] != children:
+        _refuse("num_eitc_children")
+    if type(federal["eitc_eligible"]) is not bool:
+        _refuse("eitc_eligible")
+    if federal["filing_status"] == STATUS["M"] and federal["eitc_eligible"]:
+        _refuse("eitc_eligible")
+    if federal["pensions"] != federal["taxable_pensions"]:
+        _refuse("taxable_pensions")
+    for field, base in (
+        ("Treasury", "taxable_interest"),
+        ("OtherMuni", "tax_exempt_interest"),
+    ):
+        if not 0 <= state[field] <= federal[base]:
+            _refuse(field)
+    for field, owner in (
+        ("FlatA", "filer_65_or_older"),
+        ("FlatB", "spouse_65_or_older"),
+    ):
+        if type(state[field]) is not bool or (state[field] and not federal[owner]):
+            _refuse(field)
+    if state["FlatB"]:
+        _refuse("FlatB")
+    if state["PartnerBenefits"] is not False:
+        _refuse("PartnerBenefits")
+    if federal["filing_status"] != STATUS["J"]:
+        for field in OWNERS:
+            if state[field]:
+                _refuse(field)
+    if federal["filing_status"] != STATUS["M"] and state["SeparateVagi"]:
+        _refuse("SeparateVagi")
+    if state["election"] not in ("Standard", "Itemized"):
+        _refuse("standard_or_itemized")
+    for field in ("StatePaid", "Property", "Mortgage"):
+        if state[field] < 0:
+            _refuse(field)
+    if state["StatePaid"] + state["Property"] != federal["state_and_local_taxes"]:
+        _refuse("state_and_local_taxes")
+    mortgage = federal["federal_itemized"] or FederalItemized(regular_tax=0, amt=0)
+    if mortgage.regular_tax != state["Mortgage"] or mortgage.amt != state["Mortgage"]:
+        _refuse("Mortgage")
+
+
 def _evaluate(federal, state):
+    _scope(federal, state)
     state = state.copy()
     election = state.pop("election")
     if election != federal["standard_or_itemized"]:
@@ -334,3 +398,43 @@ def test_published_schedule_examples():
     result = _evaluate(federal, state)
     for line, key in zip((16, 17, 18), ("H093", "H094", "H095"), strict=True):
         assert result[f"L{line}_schedule_method"] == int(CHECKS[key]["expected"])
+
+
+@pytest.mark.parametrize(
+    "field",
+    [
+        "num_dependents",
+        "ordinary_dividends",
+        "self_employment_income",
+        "long_term_capital_gains",
+        "schedule_1_income",
+        "taxable_ira_distributions",
+        "state_and_local_taxes",
+        "taxable_pensions",
+    ],
+)
+def test_federal_scope(field):
+    """No extra ownerless amounts on the spouse adjustment worksheet."""
+    federal, state = _request(next(r for r in ROWS if r["case_id"] == "C2-J-A65-all"))
+    with pytest.raises(DevelopmentRefusalError) as error:
+        _evaluate(federal | {field: federal.get(field, 0) + 1}, state)
+    assert error.value.field == field
+
+
+@pytest.mark.parametrize(
+    "field",
+    [
+        "Treasury",
+        "OtherMuni",
+        "Mortgage",
+        "PartnerWages",
+        "PartnerBenefits",
+        "part_year",
+    ],
+)
+def test_state_scope(field):
+    """Refuse state-only amounts that contradict the federal transfers."""
+    federal, state = _request(next(r for r in ROWS if r["case_id"] == "C1-S-W35000"))
+    with pytest.raises(DevelopmentRefusalError) as error:
+        _evaluate(federal, state | {field: 1})
+    assert error.value.field == field
