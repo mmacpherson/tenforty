@@ -7,7 +7,7 @@ import Data.Text (Text, pack)
 import TenForty
 
 indianaInputs :: [Text]
-indianaInputs = map ("in_it40_" <>) ["Treasury", "Ohio", "After2011", "Rent", "Property", "FirstYear", "CountyA", "CountyB", "BankA", "UiA", "Dependents", "Children", "WageA", "Transfer"]
+indianaInputs = map ("in_it40_" <>) ["Treasury", "Ohio", "After2011", "Rent", "Property", "FirstYear", "CountyA", "CountyB", "AllocatedA", "UiA", "Dependents", "Children", "WageA", "Transfer"]
 
 -- Published CT-40 chart, page 2, https://forms.in.gov/Download.aspx?id=17279
 -- Rates in millionths, in county-code order from Adams (01) to Whitley (92).
@@ -27,7 +27,7 @@ it40 = form "in_it40" 2026 $ do
   first <- keyInput "FirstYear" "children" "First eligible year children also marked F on IN-DEP"
   countyA <- keyInput "CountyA" "county" "Filer January 1 Indiana residence code"
   countyB <- keyInput "CountyB" "county" "Spouse January 1 Indiana residence code, or filer code for one column"
-  bankA <- keyInput "BankA" "interest" "Filer share of bank interest, including half of joint interest"
+  allocatedA <- keyInput "AllocatedA" "allocated" "Filer share of bank interest, dividends, stock gains and taxable private distributions"
   uiA <- keyInput "UiA" "unemployment" "Filer share of unemployment after Schedule 2 line 10"
   dependents <- keyInput "Dependents" "count" "Indiana Schedule 3 dependent count"
   children <- keyInput "Children" "count" "IN-DEP box E count"
@@ -36,12 +36,13 @@ it40 = form "in_it40" 2026 $ do
   let fed f l = importForm (lineRef f l)
       zero = dollars 0
       limit s j m = byStatusE (fmap dollars (byStatus s j m s s))
-      agi = roundE (fed "us_1040" "L11a")
       unemployment = fed "us_schedule_1" "L7"
       benefits = fed "wages" "L6b"
       agedA = fed "us_schedule_1a" "Filer65"
       agedB = fed "us_schedule_1a" "Spouse65"
       blind = fed "wages" "FilerBlind"
+  agi <- interior "L1" "agi" (roundE (fed "us_1040" "L11a"))
+  taxableBenefits <- interior "S25" "benefits" (roundE benefits)
   added <- interior "L2" "municipal" (ifPos taxable ohio zero)
   total <- interior "L3" "income" (agi .+. added)
   renter <- interior "S2a" "renter" (smallerOf rent (limit 3000 3000 1500))
@@ -51,7 +52,7 @@ it40 = form "in_it40" 2026 $ do
   half <- interior "U5" "half" (roundE (excess .*. rate 0.5))
   reduction <- interior "U6" "reduction" (smallerOf unemployment half)
   uc <- interior "U7" "deduction" (unemployment .-. reduction)
-  deductions <- interior "L4" "deductions" (sumOf [renter, owner, roundE treasury, roundE benefits, uc])
+  deductions <- interior "L4" "deductions" (sumOf [renter, owner, roundE treasury, taxableBenefits, uc])
   adjusted <- interior "L5" "adjusted" (total .-. deductions)
   -- Schedule 3 lines 1-5.
   personal <- interior "S31" "personal" (limit 1000 2000 1000)
@@ -72,7 +73,7 @@ it40 = form "in_it40" 2026 $ do
   rateB <- interior "RateB" "county" (countyRate countyB)
   let split = max0 (countyA .-. countyB) .+. max0 (countyB .-. countyA)
       own = dollars 1000 .+. (agedA .+. blind) .*. rate 1000 .+. senior agedA
-      incomeA = wageA .+. bankA .+. uiA .-. (renter .+. owner) .*. rate 0.5
+      incomeA = wageA .+. allocatedA .+. uiA .-. (renter .+. owner) .*. rate 0.5
       column x y = ifPos split (ifPos transfer (max0 (x .+. minE zero y)) x) x
       tax r x = roundE (max0 x .*. (r ./. dollars 1))
       cost x =

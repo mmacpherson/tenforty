@@ -105,12 +105,78 @@ joint_elders_lived_together perry_ky_credit""".split()
 )
 
 
+TRANSFER_FIELDS = set(
+    """ordinary_dividends qualified_dividends short_term_capital_gains long_term_capital_gains
+ira_distributions taxable_ira_distributions pensions taxable_pensions""".split()
+)
+OWNERSHIP_FIELDS = set(
+    "dividend_owner ira_recipient pension_recipient filer_net_gain spouse_net_gain".split()
+)
+
+
+def _transfer_scope(federal):
+    for gross in ("ira_distributions", "pensions"):
+        taxable = "taxable_" + gross
+        if federal.get(gross, 0) is None:
+            _refuse(gross)
+        if federal.get(taxable, 0) is None or (
+            federal.get(gross) and taxable not in federal
+        ):
+            _refuse(taxable)
+        if not 0 <= federal.get(taxable, 0) <= federal.get(gross, 0):
+            _refuse(taxable)
+    if federal.get("qualified_dividends", 0) is None or not 0 <= federal.get(
+        "qualified_dividends", 0
+    ) <= federal.get("ordinary_dividends", 0):
+        _refuse("qualified_dividends")
+
+
+def _allocated(federal, state, bank):
+    if federal.get("short_term_capital_gains"):
+        _refuse("short_term_capital_gains")
+    long = federal.get("long_term_capital_gains", 0)
+    if long < 0:
+        _refuse("long_term_capital_gains")
+    gain = state.get("filer_net_gain")
+    spouse = state.get("spouse_net_gain")
+    if long or gain is not None or spouse is not None:
+        if gain is None:
+            _refuse("filer_net_gain")
+        if spouse is None or gain + spouse != long:
+            _refuse("spouse_net_gain")
+    total = Decimal(str(gain or 0))
+    for key, amount, joint in (
+        ("bank_owner", bank, True),
+        ("dividend_owner", federal.get("ordinary_dividends", 0), True),
+        ("ira_recipient", federal.get("ira_distributions", 0), False),
+        ("pension_recipient", federal.get("pensions", 0), False),
+    ):
+        if not amount:
+            continue
+        owner = state.get(key)
+        if owner not in (("f", "s", "j") if joint else ("f", "s")):
+            _refuse(key)
+        if not joint:
+            amount = federal[
+                "taxable_"
+                + ("pensions" if key == "pension_recipient" else "ira_distributions")
+            ]
+        if owner != "s":
+            total += Decimal(str(amount)) / (2 if owner == "j" else 1)
+    return total
+
+
 def _scope(federal, state):
     for facts, fields in ((federal, FEDERAL), (state, RESIDENT)):
         for field in sorted(facts.keys() ^ fields):
-            if field == "spouse_blind" and facts is federal:
+            if facts is state and field in OWNERSHIP_FIELDS:
+                continue
+            if facts is federal and (
+                field == "spouse_blind" or field in TRANSFER_FIELDS
+            ):
                 continue
             _refuse(field)
+    _transfer_scope(federal)
     if not 0 <= state["treasury_interest"] <= federal["taxable_interest"]:
         _refuse("treasury_interest")
     if not 0 <= state["ohio"] <= federal["tax_exempt_interest"]:
@@ -171,7 +237,6 @@ def _two_counties(federal, state):
     bank = federal["taxable_interest"] - state["treasury_interest"]
     ui = federal["unemployment_compensation"]
     for key, amount, owners in (
-        ("bank_owner", bank, ("f", "s", "j")),
         ("treasury_owner", state["treasury_interest"], ("f", "s", "j")),
         ("ss_owner", federal["social_security_benefits"], ("f", "s")),
         ("unemployment_owner", ui, ("f", "s")),
@@ -180,7 +245,7 @@ def _two_counties(federal, state):
             _refuse(key)
     # Treasury and taxable benefits cancel in their recipient's column.
     return (
-        bank * {"f": 1, "s": 0, "j": Decimal("0.5")}.get(state["bank_owner"], 0),
+        _allocated(federal, state, bank),
         ui if state["unemployment_owner"] == "f" else 0,
     )
 
@@ -192,7 +257,7 @@ def _evaluate(federal, state):
     primary = _county(state["filer_county"], "filer_county")
     spouse = _county(state["spouse_county"], "spouse_county") if joint else primary
     split = state["filer_wages"]
-    bank_a, ui_a = _two_counties(federal, state) if primary != spouse else (0, 0)
+    allocated_a, ui_a = _two_counties(federal, state) if primary != spouse else (0, 0)
     if state["ohio"] and type(state["acquired_after_2011"]) is not bool:
         _refuse("acquired_after_2011")
     transfer = state["transfer"]
@@ -209,7 +274,7 @@ def _evaluate(federal, state):
         FirstYear=state["first_year"],
         CountyA=primary,
         CountyB=spouse,
-        BankA=bank_a,
+        AllocatedA=allocated_a,
         UiA=ui_a,
         Dependents=federal["num_dependents"],
         Children=state["qualifying_children"],
@@ -234,7 +299,7 @@ def _evaluate(federal, state):
         if joint and federal["filer_65_or_older"] and federal["spouse_65_or_older"]:
             if state["joint_elders_lived_together"] is not True:
                 _refuse("joint_elders_lived_together")
-        elif federal["filing_status"] != STATUS["S"]:
+        elif joint:
             _refuse("unified_elderly_credit")
     if primary != spouse:
         pieces = 1000 * facts["Dependents"] + 1500 * (
@@ -247,6 +312,8 @@ def _evaluate(federal, state):
         ):
             _refuse("transfer")
         readings = []
+        if any(federal.get(k) for k in TRANSFER_FIELDS):
+            readings.append("in.ct40.owner_transfers")
         if pieces:
             readings.append("in.ct40.independent_dependent_units")
         if state["treasury_interest"] or federal["social_security_benefits"]:
@@ -255,6 +322,7 @@ def _evaluate(federal, state):
             state["rent"]
             or state["property_tax"]
             or state["bank_owner"] == "j"
+            or state.get("dividend_owner") == "j"
             or state["treasury_owner"] == "j"
         ):
             readings.append("in.ct40.equal_joint_split")
@@ -274,6 +342,7 @@ def _transfers(**groups):
 
 LINES = (
     _transfers(
+        L1_agi="it40_l1 uc_ws_l2 sch3_l5_test_amount",
         L2_municipal="sch1_l3_oos_muni sch1_l7 it40_l2",
         L3_income="it40_l3",
         S2a="sch2_l1_renter",
@@ -316,6 +385,12 @@ LINES = (
         Net="net_after_all_credits",
     )
     | dict(
+        fed_3a="wages_L3a_qualified",
+        fed_3b="us_schedule_b_L6_dividends",
+        fed_4b="wages_L4b_taxable_ira",
+        fed_5b="wages_L5b_taxable_pension",
+        fed_7a="us_schedule_d_Allowed",
+        sd_16="us_schedule_d_L16_net",
         fed_wages_1z="wages_L1z_earned",
         fed_tax_exempt_int_2a="wages_L2a_exempt_interest",
         fed_taxable_int_2b="us_schedule_b_L4_taxable_interest",
@@ -327,11 +402,11 @@ LINES = (
         fed_eic_27a="refunds_L27a_eic",
         in_eic_A1="refunds_L27a_eic",
         sch2_l4_us_gov_interest="in_it40_Treasury",
-        sch2_l5="wages_L6b_taxable_benefits",
+        sch2_l5="in_it40_S25",
         uc_ws_l1="us_schedule_1_L7_unemployment",
     )
     | dict.fromkeys(
-        "fed_agi_11a in_gross_income it40_l1 uc_ws_l2 sch3_l5_test_amount".split(),
+        "fed_agi_11a in_gross_income".split(),
         "us_1040_L11a_agi",
     )
 )
@@ -433,6 +508,7 @@ def test_unallocated_income(field, value):
         "taxable_interest": "bank_owner",
         "unemployment_compensation": "unemployment_owner",
         "social_security_benefits": "ss_owner",
+        "ordinary_dividends": "dividend_owner",
     }
     _missing((federal | {field: value}, state), owner.get(field, field))
 
