@@ -27,12 +27,33 @@ does not establish support. In particular, an explicit zero can identify
 a business owner or the taxable portion of a distribution.
 
 Use whole cents for monetary inputs. The combined ordinary calculation
-accepts household wages and total Medicare wages through $5 million each.
-Its ordinary income components and gains generally have a $1.25 million
-limit each in absolute value. Smaller household limits can apply.
-Married separate returns face a $640,200 wage ceiling and a separate
-alternative minimum tax (AMT) income check. These are calculation limits.
+limits signed Schedule 1 income, Schedule 1-A amounts, qualified dividends,
+short-term gains and special-rate components to $1.25 million each in
+magnitude. Smaller household limits can apply. Married separate returns
+stop if alternative minimum tax (AMT) income on Form 6251 line 4 before
+the separate adjustment exceeds $640,200. The adjustment at higher
+incomes awaits final instructions.
 A refusal does not establish tax ineligibility.
+
+The combined calculation has **no upper limit** on wages, Medicare wages,
+taxable or tax-exempt interest, ordinary dividends, long-term gains,
+rental income, ISO adjustments or business profit. Eligibility and
+form restrictions still apply. Inputs must survive decimal transport.
+At $70,368,744,177,664 (2⁴⁶), adjacent binary64 results are $0.015625
+apart, so some cents become indistinguishable.
+
+The last rate changes depend on the form line, not the gross input.
+The figures below are for 2026.
+
+| Input | Last relevant thresholds in the covered calculation |
+| --- | --- |
+| Wages and other ordinary taxable income | The 37% bracket starts at taxable income of $640,600 single or head, $768,700 joint or surviving spouse, $384,350 separate. |
+| Medicare wages and self-employment income | Additional Medicare tax starts above $250,000 joint, $125,000 separate, $200,000 otherwise. The Social Security base is $184,500 per owner. |
+| Taxable interest, ordinary dividends, passive rental income and long-term gains | The 3.8% net investment tax uses the smaller of net investment income and MAGI above $250,000 joint or surviving spouse, $125,000 separate, $200,000 otherwise. |
+| Tax-exempt interest | No ordinary bracket. The EIC investment ceiling is $12,200. For Social Security, the upper tier begins at $44,000 joint or $34,000 otherwise, with a special separate-together rule and a cap of 85% of benefits. |
+| Long-term gains | The 20% band starts above $545,500 single, $579,600 head, $613,700 joint or surviving spouse, $306,850 separate. |
+| ISO adjustments and other AMT income | The exemption runs out at $680,200 single or head, $1,280,400 joint or surviving spouse, $640,200 separate. The 28% band starts above $244,500 of ordinary AMT taxable income ($122,250 separate). |
+| Business profit | The one-business wage and property limit finishes phasing in at pre-QBI taxable income of $403,500 + $150,000 joint, $201,775 + $75,000 separate, $201,750 + $75,000 otherwise. The minimum deduction can still apply. |
 
 The [final-instruction checks](#what-still-needs-final-instructions)
 identify the provisional calculations. A draft dependency carries through
@@ -75,7 +96,7 @@ can still be calculated for the subsets below.
 | `unrecaptured_section_1250_gain` | Subset | Final line 19 amount. Together with line 18 it cannot exceed the long-term gain. |
 | `rental_income` | Subset | Fully allowed passive net rent or loss outside qualified business income (QBI). A loss cannot reduce other EIC investment categories. The Form 461 screen below also applies. |
 | `schedule_1_income` | Subset | Verified signed contribution to Schedule 1 line 9. Family credits require nonnegative, non-earned income of known character. |
-| `incentive_stock_option_gains` | Subset | Form 6251 line 2i exercise adjustment with verified AMT facts. Excluded for claimable filers. Gains combinations allow up to $1.5 million of adjustment. |
+| `incentive_stock_option_gains` | Subset | Form 6251 line 2i exercise adjustment with verified AMT facts. Excluded for claimable filers. |
 
 The special-rate calculation depends on the Schedule D Tax Worksheet and
 Form 6251 Part III. Net investment income tax (NIIT) depends on the
@@ -100,8 +121,7 @@ With no wages the scalar estimate treats omitted covered amounts as zero.
 For a non-joint business it uses box 1 up to the wage base. Each owner's
 Schedule SE line 9 floors the remaining wage base at zero.
 
-The combined business calculation covers −$100,000 through $1.25 million
-per owner. Two businesses stop at the Form 8995 limit. Above that limit
+Two businesses stop at the Form 8995 limit. Above that limit
 the one-business calculation uses draft Form 8995-A. The surviving-spouse
 threshold and how much service income counts toward the new minimum
 still need confirmation. The minimum can cause tax to fall when profit
@@ -205,8 +225,7 @@ from rent and signed other income. Wages and capital losses stay out.
 It cannot attribute unclassified gains to a business. If the rental loss
 can put the return over the limit, the private worksheet requires
 `RentalNotBusiness461` to exclude it, separately from passive loss
-eligibility. The scalar estimate cannot supply this fact. Both paths
-limit the magnitude of net rental income to $1.25 million.
+eligibility. The scalar estimate cannot supply this fact.
 If the remaining possible loss exceeds the limit, preparation refuses
 the signed other income. The calculation cannot add back an excess on
 Schedule 1 line 8p.

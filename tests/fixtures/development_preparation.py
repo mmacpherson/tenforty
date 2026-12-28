@@ -278,8 +278,11 @@ def _boxes(facts: Facts, status: str, wages: Any) -> dict:
     spouse = _cents("spouse_box1", facts.spouse_box1)
     if spouse > total:
         _refuse("w2_income", "is below spouse_box1")
+    primary = Decimal(f"{total - spouse}e-2")
+    # Two transportable amounts can differ by a non-transportable cent.
+    _cents("primary_box1", primary)
     return {
-        "primary": {1: Decimal(f"{total - spouse}e-2"), 5: facts.primary_box5},
+        "primary": {1: primary, 5: facts.primary_box5},
         "spouse": {1: facts.spouse_box1, 5: facts.spouse_box5},
     }
 
@@ -527,8 +530,7 @@ def _retirement_inputs(coverage, flags, values, *, family, estimate=None):
     for name, amount in cents.items():
         if amount > 125_000_000:
             _refuse(name, "exceeds the ordinary amount range")
-    # For the separate AMT screen use the gross benefit as an upper
-    # bound. Positive benefits already require the living answer.
+    # Count gross benefits conservatively for the claimable unearned-income screen.
     return {
         node: cents[name] / 100 for name, node in _RETIREMENT.items()
     }, income + benefits
@@ -595,9 +597,8 @@ def _schedule_a(facts, values):
         / 100,
         "us_schedule_a_Other": regular / 100,
     }
-    for name in ("w2_income", "state_and_local_taxes", "incentive_stock_option_gains"):
-        if _cents(name, values[name]) > 500_000_000:
-            _refuse(name, "outside the five million dollar range")
+    if _cents("state_and_local_taxes", values["state_and_local_taxes"]) > 500_000_000:
+        _refuse("state_and_local_taxes", "outside the five million dollar range")
     if max(regular, alternative) > 500_000_000:
         _refuse(
             "itemized_deductions" if legacy else "federal_itemized",
@@ -619,11 +620,7 @@ def _itemized(
     boxes = _boxes(facts, status, values["w2_income"])
     wages = _cents("w2_income", values["w2_income"])
     iso = _cents("incentive_stock_option_gains", values["incentive_stock_option_gains"])
-    if status == "Married/Sep" and wages + iso > 64_020_000:
-        _refuse(
-            "incentive_stock_option_gains",
-            "requires the provisional separate-return adjustment",
-        )
+
     assignments["us_form_6251_A2i"] = iso / 100
     for name in ("filer_65_or_older", "filer_blind"):
         if type(values[name]) is not bool:
@@ -674,13 +671,12 @@ def _business_inputs(
         for name in sorted(_BUSINESS - {household, "eitc_eligible"}):
             if values[name] is not None:
                 _refuse(name, "requires a joint return")
-    limit = 500_000_000 if extension else 30_000_000
-    if _cents("w2_income", values["w2_income"]) > limit:
+    if not extension and _cents("w2_income", values["w2_income"]) > 30_000_000:
         _refuse("w2_income", "outside the wage range for active businesses")
     medicare_cents = {
         owner: _cents(owner + "_box5", box[5]) for owner, box in boxes.items()
     }
-    if sum(medicare_cents.values()) > limit:
+    if not extension and sum(medicare_cents.values()) > 30_000_000:
         _refuse("box5", "outside the Medicare wage range for active businesses")
     assignments = {"us_form_8995_Active": 1.0}
     if extension:
@@ -733,7 +729,7 @@ def _business_inputs(
             )
             if not declared:
                 _refuse(business, "requires a declared business for this owner")
-        if not -100_000 <= amount <= (1_250_000 if extension else 400_000):
+        if not extension and not -100_000 <= amount <= 400_000:
             _refuse(business, "outside the supported profit and loss range")
         if not extension:
             assignments["wages_" + wage_key] = wage / 100
@@ -1089,6 +1085,15 @@ def _screen_business_loss(status, cents, assignments, confirmations):
     # No wages or capital losses. Only verified business profits can reduce
     # the possible loss. Signed line 9 has no separate line 8 classification.
     capacity = (51_200_000 if status == "Married/Joint" else 25_600_000) + net
+    if capacity < 0:
+        field = "self_employment_income"
+        if status == "Married/Joint":
+            field = (
+                "filer_self_employment_income"
+                if assignments["us_schedule_1_FirstBusiness"] < 0
+                else "spouse_self_employment_income"
+            )
+        _refuse(field, "aggregate Schedule C loss requires Form 461 line 16")
     capacity += min(0, cents["schedule_1_income"])
     if capacity < 0:
         _refuse("schedule_1_income", "needs the business portion for Form 461 line 8")
@@ -1128,12 +1133,7 @@ def _ordinary(
     wages = _cents("w2_income", values["w2_income"])
     primary = _cents("primary_box5", facts.primary_box5)
     spouse = _cents("spouse_box5", boxes.get("spouse", {}).get(5, 0))
-    if wages > 500_000_000:
-        _refuse("w2_income", "exceeds the wage range")
-    if primary + spouse > 500_000_000:
-        _refuse("box5", "exceeds the Medicare wage range")
-    if status == "Married/Sep" and wages > 64_020_000:
-        _refuse("w2_income", "requires the provisional Form 6251 line 4 adjustment")
+
     assignments = {
         "wages_First": float(boxes["primary"][1]),
         "wages_FirstMed": primary / 100,
@@ -1166,12 +1166,18 @@ def _ordinary(
             ),
         )
         cents[name] = _exact_cents_or_none(amount)
-        limit = (
-            150_000_000
-            if preferential and name == "incentive_stock_option_gains"
-            else 125_000_000
-        )
-        if abs(cents[name]) > limit:
+        if (
+            name
+            not in {
+                "tax_exempt_interest",
+                "taxable_interest",
+                "ordinary_dividends",
+                "long_term_capital_gains",
+                "rental_income",
+                "incentive_stock_option_gains",
+            }
+            and abs(cents[name]) > 125_000_000
+        ):
             _refuse(name, "exceeds the ordinary amount range")
     if preferential:
         special = cents["collectibles_gain"] + cents["unrecaptured_section_1250_gain"]
@@ -1353,16 +1359,7 @@ def _ordinary(
         )
     iso = cents["incentive_stock_option_gains"]
     separate = status == "Married/Sep"
-    # Line 4 before the adjustment is at most AGI plus the ISO preference.
-    if business and separate:
-        # Gross Schedule C profit bounds the increase before subtracting
-        # the deductible half and the QBI deduction.
-        agi += _exact_cents_or_none(Decimal(str(values["self_employment_income"])))
-    if separate and agi + iso > 64_020_000:
-        _refuse(
-            "incentive_stock_option_gains" if iso else "income",
-            "requires the provisional Form 6251 line 4 adjustment",
-        )
+
     lived = values["lived_with_spouse"]
     if lived is not None and (not separate or type(lived) is not bool):
         _refuse("lived_with_spouse", "requires a boolean for a separate return")

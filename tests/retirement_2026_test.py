@@ -220,7 +220,7 @@ def test_retirement_separate_screens(loaded):
     result_2026(loaded, facts, **args)
     for amount, field in (
         (Decimal("4499.99"), "lived_with_spouse"),
-        (Decimal("632200.01"), "income"),
+        (Decimal("632200.01"), "us_schedule_a_Over"),
     ):
         with pytest.raises(DevelopmentRefusalError) as error:
             result_2026(loaded, facts, **(args | {"unemployment_compensation": amount}))

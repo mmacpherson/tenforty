@@ -58,16 +58,6 @@ def test_classification(loaded, row):
         facts,
         confirmations={**facts.confirmations, "RentalNotBusiness461": nonbusiness},
     )
-    if abs(v["rental_income"]) > 1_250_000:
-        for error in (missing, passive_only):
-            assert "ordinary amount range" in str(error.value)
-        with pytest.raises(
-            DevelopmentRefusalError, match="ordinary amount range"
-        ) as limited:
-            result_2026(loaded, classified, **v)
-        assert limited.value.field == "rental_income"
-        return
-
     for error in (missing, passive_only):
         assert "RentalNotBusiness461" in str(error.value)
     if not nonbusiness:

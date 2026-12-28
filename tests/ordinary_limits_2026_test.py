@@ -134,16 +134,12 @@ def test_ordinary_limits(loaded, group, row):
     expected = _expected(group, row)
     repayment = row.get("given_s2_1a_excess_aptc_repayment")
     if row.get("PROV_f6251_6"):
-        field, node = (
-            ("w2_income", "wages_First")
-            if group == "signed"
-            else ("incentive_stock_option_gains", "us_form_6251_A2i")
-        )
         with pytest.raises(DevelopmentRefusalError) as refusal:
             result_2026(loaded, facts, **args)
-        assert refusal.value.field == field
-        prepared = _prepare_row(loaded, facts, args | {field: 0})
-        amount = args[field]
+        guard = "us_form_6251_SeparateAdjustment"
+        assert (refusal.value.stage, refusal.value.field) == ("evaluate", guard)
+        prepared = _prepare_row(loaded, facts, args)
+        prepared = replace(prepared, allow_nonzero=(*prepared.allow_nonzero, guard))
     else:
         prepared = _prepare_row(loaded, facts, args)
         if repayment:
@@ -159,7 +155,7 @@ def test_ordinary_limits(loaded, group, row):
             assert result.federal_niit == pytest.approx(
                 expected.get("f8960_17", 0), abs=ABS, rel=0
             )
-    if repayment or row.get("PROV_f6251_6"):
+    if repayment:
         prepared = replace(
             prepared,
             node_inputs={
@@ -250,7 +246,7 @@ def test_lifted_input_guards(loaded):
     for field, value in (
         ("lived_with_spouse", False),
         ("incentive_stock_option_gains", -0.01),
-        ("incentive_stock_option_gains", 1_250_000.01),
+        ("incentive_stock_option_gains", 1_250_000.001),
     ):
         with pytest.raises(DevelopmentRefusalError) as error:
             result_2026(loaded, facts, **(args | {field: value}))
