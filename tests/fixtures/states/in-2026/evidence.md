@@ -76,3 +76,5 @@ residence counties, including cases with two different counties, mixed
 interest, blindness, dependent exemptions and the unified elderly credit.
 See the [scope and elections](../../../../docs/validation/state-fixtures/in-2026.md)
 for the limits of this private path.
+
+See [income transfers](transfers/evidence.md) for the separate 211-row derivation.
