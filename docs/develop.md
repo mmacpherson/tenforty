@@ -179,7 +179,7 @@ the package.
 
 | Artifact | Engine contents relevant to development |
 | --- | --- |
-| Graph wheel, including graph-only | The compiled graph extension exposes `Runtime._decision_trace`, `_ExactRuntime._decision_trace`, `_ExactRuntime._planning_rate` and `_ExactRuntime._solve_2026`. These methods operate on a supplied graph. |
+| Graph wheel, including graph-only | The compiled graph extension exposes `Runtime._decision_trace`, `_ExactRuntime._decision_trace`, `_ExactRuntime._planning_rate`, `_ExactRuntime._planning_rates` and `_ExactRuntime._solve_2026`. These methods operate on a supplied graph. |
 | Source distribution | `crates/tenforty-graph/src/decisions.rs`, `python.rs`, `python_exact.rs` and `exact_runtime/solver/development.rs` provide those methods when built with graph support. |
 | Browser package and Pages | The WASM runtime and the 2024 and 2025 graph and manifest pairs. The npm package also has its package metadata. |
 

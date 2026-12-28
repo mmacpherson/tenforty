@@ -69,7 +69,7 @@ a finite-difference spike. Reported Floor values are unchanged.
 The entire table-dependent output uses this same directional rule, including
 ordinary subexpressions: discontinuous jumps are not divided by a numerical
 epsilon. For example band(x)+IfPositive(x,50,0) and its conditional rewrite both
-have planning slope one at x=0. Outputs without any table node retain the old
+have planning slope one at x=0. On the raw float runtime, outputs without a table node retain the
 numerical fallback at active kinks; this distinction is intentional and does
 not promise invariance under arbitrary identities that introduce/remove table
 nodes. No alternate smooth tax computation is reported. Each group uses a cache
@@ -78,11 +78,13 @@ cached once per mode, rather than calling gradient_sum for ordinary children.
 Both successful pairs and errors are cached per node/mode, including suppressed
 inactive continuity-probe failures; shared failed dependencies are not
 retraversed. Each node is computed at most once in each mode for a fixed group.
-The single reverse-pass cost guarantee applies only to unannotated smooth
-outputs. Raw adjoint maps describe local reverse-mode
+Python marginal rates use an exact directional pass for each requested
+input, even for outputs without a table. An unavailable direction has no
+numerical fallback. The raw float runtime's single reverse-pass cost guarantee
+applies only to unannotated smooth outputs. Raw adjoint maps describe local reverse-mode
 sensitivities and do not resolve input-group-specific directional ties.
 
-Named partials can target intermediate nodes as well as physical inputs.
+On the raw float runtime, named partials can target intermediate nodes as well as physical inputs.
 The directional traversal seeds each requested node independently and propagates
 the combined direction. In smooth planning regions this sums partials; at kinks
 it need not equal the sum of separately selected one-sided tangents.

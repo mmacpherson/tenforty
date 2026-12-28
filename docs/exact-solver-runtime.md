@@ -29,6 +29,10 @@ Exact:
 - The whole-dollar amounts the state assumptions disclose (for example the
   Illinois and California net-of-entered readings): they are the engine's
   own reading of the input, rounded half up exactly.
+- Python `marginal_rate`, `marginal_rates` and `GraphBackend.gradient(s)`
+  use one exact directional calculation per input, summing the requested
+  outputs before conversion. [Planning conventions](api-reference.md#marginal-rates-for-every-input)
+  determine the slope through rounding, tax tables and jumps.
 - `solve_for_income` and `GraphBackend.solve` on a natural amount axis
   (since yxun.6 PR4; see "Exact public solve" below): each candidate is
   prepared from the return's natural inputs and evaluated exactly, the
@@ -47,9 +51,7 @@ Not yet exact:
   setters as a Python or JavaScript float, so an `int` above 2**53 is already
   rounded (tenforty-yxun.10), and state facts arrive as floats. Decimal, text
   and fraction inputs are PR5.
-- Marginal rates and gradients (`marginal_rate`, `marginal_rates`,
-  `GraphBackend.gradient(s)`, and the browser's slope plots): they run on the
-  float engine.
+- The browser calculator's slope plots use the float engine.
 - The browser's `solve`, which stays on the float solver for this release.
 - `solve_for_income` / `GraphBackend.solve` when the axis is a line alias or
   raw graph node, or when the state has no manifest declaration (reachable

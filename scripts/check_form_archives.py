@@ -67,13 +67,21 @@ def check_payloads(path: Path) -> None:
             rust + "python_exact.rs": {
                 "_decision_trace",
                 "_planning_rate",
+                "_planning_rates",
                 "_solve_2026",
             },
             ADAPTER: {"us_schedule_1_FirstBusiness"},
             rust + "decisions.rs": {"planning_sum"},
         }
         if source
-        else {"graphlib": {"_decision_trace", "_planning_rate", "_solve_2026"}}
+        else {
+            "graphlib": {
+                "_decision_trace",
+                "_planning_rate",
+                "_planning_rates",
+                "_solve_2026",
+            }
+        }
     )
     inventory = {}
 
@@ -125,7 +133,13 @@ def check_payloads(path: Path) -> None:
         ):
             raise ValueError(f"Development payload in {path}: {name}")
         if source and name.startswith(rust):
-            keys = ("_decision_trace", "_planning_rate", "_solve_2026", "planning_sum")
+            keys = (
+                "_decision_trace",
+                "_planning_rate",
+                "_planning_rates",
+                "_solve_2026",
+                "planning_sum",
+            )
             methods = {key for key in keys if f"fn {key}(".encode() in data}
             if methods:
                 inventory[name] = methods

@@ -230,7 +230,7 @@ scope, but no `backend`.
 
 - `marginal_rates(...)` gives the planning sensitivity of an output to every
   continuous input at once; `marginal_rate(..., wrt=...)` does one input.
-  Marginal rates are float slopes: they are not computed on the exact engine.
+  Python computes the planning slope exactly and returns a float.
 - `solve_for_income(target_tax, ..., for_input="w2_income")` finds a value of
   one input whose output is within `tenforty.SOLVE_TOLERANCE` (one millionth
   of a dollar, inclusive; at very large magnitudes the float views can differ
@@ -287,30 +287,35 @@ supply the amount California taxes in
 Use zero only if you know none of the amount is taxable there. For a
 comparison, evaluate both scenarios with the facts that apply to each.
 
-Tax calculations are piecewise functions. At a bracket, phase-out, or other
-active boundary, both marginal-rate APIs report the composed function's
-right-hand derivative: the change implied by adding a small amount to that
-input. Smooth entries in `marginal_rates` share one reverse-mode traversal per
-resolved output.
+Both Python rate functions follow a small increase in the selected input.
+At a continuous kink the rate uses the side reached by that increase.
+For example, if two amounts tie and the worksheet takes their minimum,
+the amount that grows more slowly sets the rate. Each input moves all the
+lines it feeds together, including the federal and state lines for total tax.
 
-These are planning sensitivities, not always the literal derivative of the tax
-you file. Below $100,000 of taxable income the federal tax comes from the Tax
-Table, a staircase of $50 rows (and some states use similar tables): the
-literal slope is zero inside a row and a jump at its edge. There the graph
-reports the planning slope, the rate at the table row's midpoint: the bracket
-rate the rows step through, not the zero inside a row. Some comparisons of nearly equal amounts can
-also take the wrong side of a tie in floating point, which is tracked as
-`tenforty-msj2`.
+The graph reads a float as its shortest round-trip decimal. The same exact
+arithmetic now selects branches for estimates and rates, including when
+cents cancel at a threshold. Python converts the final slope to a float
+once. See [what is exact](exact-solver-runtime.md#what-is-exact).
 
-Values and slopes come from two engines. When the graph backend computes a
-return (`backend="graph"`, or `"auto"` when it routes there), it reads each
-amount as the shortest decimal that round-trips the float you passed (`0.1` is
-1/10) and computes every line exactly; OTS (`backend="ots"`, or 2018–2023 under
-the default) does not. [What is exact](exact-solver-runtime.md#what-is-exact) lists the
-limits. The marginal-rate APIs still differentiate in floating point. Where an input puts a line exactly
-on a threshold or Tax Table row edge through cents that cancel (interest of
-$20,000.00 with a $0.01 gain, say), the exact value takes the row the form
-does, while a slope computed in floating point can describe the row beside it.
+**Use two return evaluations to measure a jump.** A planning rate excludes
+the size of a sudden gain or loss of a credit. On a Tax Table line it uses
+the bracket rate at the row midpoint. An extra dollar may leave the table
+tax unchanged or move it by an entire row. A cliff can also change which
+worksheet applies. The rate describes the side reached by increasing the
+input, subject to those planning conventions.
+
+If the exact engine cannot establish a direction, `marginal_rate` raises
+`GraphDirectionalError` naming the input and output. `marginal_rates` gives
+`None` for that direction and keeps the others. Errors applying to the whole
+return still raise. The browser calculator computes slopes with floating-point
+arithmetic and can select a different side of a tie.
+
+With negative `short_term_capital_gains`, increasing `collectibles_gain`
+or `unrecaptured_section_1250_gain` from zero would require loss netting
+that the calculator does not support. Both entries are `None` in
+`marginal_rates`. Requesting either through `marginal_rate` raises
+`UnsupportedInputError` with code `special_rate_gain_with_loss`.
 
 **State and total-tax slopes include the state.** Whole-dollar rounding of a
 form line passes the underlying rate through, so on a 2025 Single IL return
