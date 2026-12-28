@@ -69,8 +69,10 @@ Schedule 2 line 5 removes the same taxable benefits included in IT-40 line 1.
 In those six cases unemployment deductions are unchanged, so the tax from
 line 7 onward does not depend on that worksheet. No new public route is open.
 
-## Two-county limits
+## Resident coverage
 
-This slice cannot count toward Indiana readiness. It covers full-year county residents of Marion and Hamilton only. The other 90 counties, county-of-work rule for non-county residents, unified elderly credit, Schedule 6 credits, non-child dependents and part-year returns remain outside scope.
-
-The adapter requires the qualifying child count separately and supports up to two children including at most one first-year child. For different January counties it requires wages split by owner. Only qualifying Treasury interest may accompany wages because it cancels in the same column. Other income, housing deductions and a Marion column too small for the child exemptions require further allocation evidence. The single-column bank interest check and the spouse blindness check are structural tests only.
+The [county extension](extension/evidence.md) tests all 92 January 1
+residence counties, including cases with two different counties, mixed
+interest, blindness, dependent exemptions and the unified elderly credit.
+See the [scope and elections](../../../../docs/validation/state-fixtures/in-2026.md)
+for the limits of this private path.
