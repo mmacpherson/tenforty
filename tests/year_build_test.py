@@ -112,6 +112,17 @@ def test_development_2026_wage_contract():
     assert nj == {
         "nj_1040_" + key
         for key in (
+            "WageAdd",
+            "IraA",
+            "IraB",
+            "ValueA",
+            "ValueB",
+            "BasisA",
+            "BasisB",
+            "Contributed",
+            "Recovered",
+            "Employer",
+            "Expected",
             "Age62",
             "Partner62",
             "PartnerPension",
