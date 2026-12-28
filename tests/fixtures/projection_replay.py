@@ -232,6 +232,11 @@ def _request(group, row):
         _year(),
         business._owner_columns(row) if group == "active-business/owners" else row,
     )
+    if group == "active-business/minimum" and "N" in (
+        row["F_material_participation"],
+        row["B_material_participation"],
+    ):
+        return v, "explicit nonparticipation"
     if group == "family-credits/distributions" and row["kind"] == "alternative":
         return v, "alternative reading"
     if group == "credit-order" and any(
