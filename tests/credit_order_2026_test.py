@@ -17,12 +17,14 @@ from tests.fixtures.business_lines_2026 import phase_in_lines
 from tests.fixtures.child_lines_2026 import child_lines
 from tests.fixtures.development_preparation import (
     SCALAR,
+    BatchRefusal,
     BusinessPolicy,
     CombinedFacts,
     CreditChain,
     FamilyCredits,
     WageOwners,
     _prepare,
+    evaluate_returns_2026,
     result_2026,
 )
 from tests.fixtures.ordinary_lines_2026 import AGE, NODES, STATUS
@@ -268,3 +270,90 @@ def test_chain_limits(loaded, field):
     with pytest.raises(DevelopmentRefusalError) as exc:
         result_2026(loaded, facts, **args)
     assert exc.value.field == field
+
+
+@pytest.mark.parametrize("who", ["filer", "spouse"])
+@pytest.mark.parametrize("birthday", [date(2009, 1, 2), date(2010, 1, 1)])
+def test_saver_contributor_birth_cutoff(loaded, who, birthday):
+    """Form 8880 p. 1 accepts January 1, 2009, the last eligible birth date."""
+    row = next(r for r in ROWS if r["case_id"] == "D-J-W45000-5050")
+    facts, args = _request(loaded, row)
+    field = who + "_birth"
+
+    def born(day):
+        policy = replace(facts.investment_eic, **{field: day})
+        return replace(facts, investment_eic=policy)
+
+    eligible = born(date(2009, 1, 1))
+    result_2026(loaded, eligible, **args)
+    with pytest.raises(DevelopmentRefusalError) as exc:
+        result_2026(loaded, born(birthday), **args)
+    assert (exc.value.stage, exc.value.field) == ("prepare", field)
+    with pytest.raises(BatchRefusal) as batch:
+        evaluate_returns_2026(
+            loaded,
+            [eligible, born(birthday)],
+            mode="zip",
+            **(args | {"w2_income": [args["w2_income"]] * 2}),
+        )
+    assert (batch.value.row_index, batch.value.field) == (1, field)
+
+
+@pytest.mark.parametrize(
+    ("case", "who"), [("D-J-W45000-1000", "spouse"), ("D-J-W45000-FiF5000", "filer")]
+)
+def test_saver_noncontributor(loaded, case, who):
+    """The other spouse can qualify alone on the combined credit path."""
+    facts, args = _request(loaded, next(r for r in ROWS if r["case_id"] == case))
+    policy = facts.investment_eic
+    assert getattr(policy.chain, who + "_deferral") == 0
+    young = replace(policy, **{who + "_birth": date(2009, 1, 2)})
+    assert result_2026(
+        loaded, replace(facts, investment_eic=young), **args
+    ) == result_2026(loaded, facts, **args)
+
+
+def test_saver_age_does_not_replace_confirmation(loaded):
+    """Student, dependency and distribution facts cannot be inferred from a date."""
+    facts, args = _request(loaded, ROWS[0])
+    policy = facts.investment_eic
+    flags = policy.chain.confirmations | {"EligibleSaversNoDistributions": False}
+    chain = replace(policy.chain, confirmations=flags)
+    with pytest.raises(DevelopmentRefusalError) as exc:
+        result_2026(
+            loaded, replace(facts, investment_eic=replace(policy, chain=chain)), **args
+        )
+    assert exc.value.field == "confirmations.EligibleSaversNoDistributions"
+
+
+def test_single_underage_saver(loaded):
+    """An age confirmation cannot override the supplied birth date."""
+    facts, args = _request(loaded, ROWS[0])
+    policy = facts.investment_eic
+    chain = replace(policy.chain, expenses=3000, filer_deferral=1000)
+    policy = replace(policy, chain=chain, filer_birth=date(2010, 1, 1))
+    facts = replace(facts, owners=WageOwners(21000), investment_eic=policy)
+    with pytest.raises(DevelopmentRefusalError) as error:
+        result_2026(
+            loaded, facts, **(args | dict(w2_income=20000, filer_65_or_older=False))
+        )
+    assert error.value.field == "filer_birth"
+
+
+@pytest.mark.parametrize(
+    ("name", "value"),
+    [
+        ("num_dependents", 0),
+        ("num_ctc_dependents", 2),
+        ("num_eitc_children", 0),
+        ("filer_65_or_older", False),
+    ],
+)
+def test_credit_facts_must_match_counts_and_age(loaded, name, value):
+    """Contradictory amounts and boxes override blanket confirmations."""
+    facts, args = _request(loaded, ROWS[0])
+    with pytest.raises(DevelopmentRefusalError) as error:
+        result_2026(loaded, facts, **(args | {name: value}))
+    assert error.value.field == (
+        "num_ctc_dependents" if name == "num_eitc_children" else name
+    )

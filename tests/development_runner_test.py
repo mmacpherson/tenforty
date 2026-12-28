@@ -84,6 +84,48 @@ def _read_csv(relative: str) -> list[dict[str, str]]:
         return list(csv.DictReader(stream))
 
 
+def _confirmation_names(value):
+    if isinstance(value, list):
+        for child in value:
+            yield from _confirmation_names(child)
+    elif isinstance(value, dict):
+        for key, child in value.items():
+            if key == "confirmation_descriptions":
+                continue
+            if key.endswith(("confirmation", "confirmations", "_true", "_false")):
+                yield from [child] if isinstance(child, str) else child
+            else:
+                yield from _confirmation_names(child)
+
+
+@pytest.mark.requires_graph
+def test_all_development_confirmations_have_words():
+    """Walk the household variants as well as the combined policies."""
+    coverage = load_development_year(2026).coverage
+    names = set(_confirmation_names(coverage))
+    assert {
+        "ResidentAllYear",
+        "NoIncome",
+        "EligibleSaversNoDistributions",
+        "ClaimableStatusVerified",
+        "Box5EqualsBox1CoveredWagesCappedAnnualFICA",
+    } <= names
+    # These conditional flags are selected by preparation at the point of use.
+    names.update(
+        {
+            "CoveredWagesEqualCappedBox1",
+            "SignedLine9Verified",
+            "SpouseItemizes",
+            "SpouseNotItemizing",
+            "SpouseNoGrossIncomeNotFilingNotClaimable",
+        }
+    )
+    descriptions = coverage["confirmation_descriptions"]
+    assert names <= descriptions.keys()
+    for name in names:
+        assert isinstance(descriptions[name], str) and descriptions[name].strip(), name
+
+
 @pytest.mark.requires_graph
 def test_full_year_residency_per_filer():
     """Every base or variant must reject a missing or non-true answer by name."""
