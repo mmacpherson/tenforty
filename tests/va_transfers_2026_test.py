@@ -92,8 +92,9 @@ def _request(row, choice="E1", *, alternate=False):
         Mortgage=0,
         election="Standard",
         spouse_itemizes=False,
-        age_credit_election=choice,
     )
+    if a >= 65 or b >= 65:
+        state["age_credit_election"] = choice
     if separate and a >= 65:
         state.update(
             spouse_adjusted_federal_agi=Decimal(row["in_mfs_spouse_fagi"]),
@@ -138,9 +139,10 @@ FEDERAL = {
 
 
 def _compare(row, choice, alternate):
-    result = _evaluate(*_request(row, choice, alternate=alternate))
+    federal, state = _request(row, choice, alternate=alternate)
+    result = _evaluate(federal, state)
     prefix = "va_" + choice.lower() + "_"
-    assert result["age_credit_election"] == choice
+    assert result["age_credit_election"] == state.get("age_credit_election")
     fields = {
         prefix + k: v
         for k, v in FIELDS.items()
@@ -185,10 +187,16 @@ def test_transfers(row):
         or (not row["in_ira_g_you"] and row["in_ira_t_you"] == "10000")
         else [False]
     ):
-        _compare(row, "E1", alternate)
-        if row["va_e2_e2_available"] == "Y":
+        older = int(row["age_you"]) >= 65 or (
+            row["fed_filing_status"] == "MFJ" and int(row["age_spouse"]) >= 65
+        )
+        credit = row["va_e2_e2_available"] == "Y"
+        # Without any age amount the ordinary credit chain applies automatically.
+        if older or not credit:
+            _compare(row, "E1", alternate)
+        if credit:
             _compare(row, "E2", alternate)
-            if any(
+            if older and any(
                 row["va_e1_" + k] != row["va_e2_" + k]
                 for k in ("l4", "l12", "l23_sched")
             ):

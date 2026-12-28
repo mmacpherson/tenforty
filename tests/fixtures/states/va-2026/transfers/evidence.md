@@ -17,6 +17,9 @@ pages 10–14, 20, 26–27 and 36 govern the following comparisons.
   Allocate limited losses to their owner or equally for joint holdings.
   Use exact halves on spouse tax adjustment line 7, then round the two
   taxes on lines 8 and 9 to whole dollars.
+- On the 18 G1 head-of-household and surviving-spouse credit rows,
+  neither taxpayer has an age amount to waive. Compare the automatic
+  credit with E2. E1 omits the credit and is inapplicable there.
 - G3 and G4 use the entered AGI and taxable Social Security amounts rounded
   separately. Deduct the latter on line 5. Enter both age boxes rounded
   half up. Keep the 24 alternative benefit-free cases as separate inputs.

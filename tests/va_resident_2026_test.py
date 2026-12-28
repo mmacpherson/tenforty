@@ -89,9 +89,6 @@ def _request(row):
         PartnerInterest=owned,
         PartnerUI=0,
         PartnerBenefits=0,
-        age_credit_election="E1"
-        if a >= 65 or b >= 65 or federal["filer_blind"] or federal["spouse_blind"]
-        else "E2",
         PartnerAddition=0,
         PartnerTreasury=owned,
         SeparateVagi=amount("mfs_other_spouse_vagi")
@@ -103,6 +100,8 @@ def _request(row):
         election=row["va_deduction_election"].title(),
         spouse_itemizes="MFS spouse claims standard" in row["description"] or itemize,
     )
+    if a >= 65 or b >= 65:
+        state["age_credit_election"] = "E1"
     return federal, state
 
 
@@ -245,15 +244,15 @@ def _evaluate(federal, state):
     choice = state.pop("age_credit_election", None)
     if choice not in (None, "E1", "E2"):
         _refuse("age_credit_election")
+    older = federal["filer_65_or_older"] or federal["spouse_65_or_older"]
+    if not older:
+        choice = None
     if federal["standard_or_itemized"] == "Itemized" and (
         any(federal.get(k) for k in TRANSFERS)
         or federal["pensions"] != federal["taxable_pensions"]
         or state["PartnerBenefits"]
         or state.get("spouse_adjusted_federal_agi") is not None
-        or (
-            choice == "E2"
-            and (federal["filer_65_or_older"] or federal["spouse_65_or_older"])
-        )
+        or (choice == "E2" and older)
     ):
         _refuse("standard_or_itemized")
     state["PartnerInvestments"] = _partner_investments(federal, state)
@@ -332,19 +331,15 @@ def _evaluate(federal, state):
     if choice == "E2" and blind:
         _refuse("age_credit_election")
     values = evaluate(choice == "E2")
-    if (
-        choice == "E2"
-        and (federal["filer_65_or_older"] or federal["spouse_65_or_older"])
-        and not (values["adj_l13"] or values["adj_l14"])
-    ):
+    if choice == "E2" and older and not (values["adj_l13"] or values["adj_l14"]):
         _refuse("age_credit_election")
-    if choice is None and not blind:
+    if older and choice is None and not blind:
         other = evaluate(True)
         if (other["adj_l13"] or other["adj_l14"]) and any(
             values[k] != other[k] for k in ("L4", "L12", "L23_schedule_method")
         ):
             _refuse("age_credit_election")
-    values["age_credit_election"] = choice or "E1"
+    values["age_credit_election"] = (choice or "E1") if older else None
     if federal["filing_status"] == STATUS["J"] and any(
         federal.get(k) for k in ("short_term_capital_gains", "long_term_capital_gains")
     ):
@@ -630,3 +625,27 @@ def test_itemized_taxes_must_fit_federal_limit(status, wages, paid, cap):
         with pytest.raises(DevelopmentRefusalError) as error:
             itemize(amount)
         assert error.value.field == "state_and_local_taxes"
+
+
+@pytest.mark.parametrize(("wages", "children"), [(18000, 1), (14000, 0)])
+def test_no_age_election_for_younger_filers(wages, children):
+    """Schedule ADJ credits cannot be suppressed by an inapplicable waiver."""
+    row = next(r for r in ROWS if r["case_id"] == "C5-S-W18000")
+    federal, state = _request(row)
+    assert "age_credit_election" not in state
+    assert (
+        _evaluate(federal, state)["L23_schedule_method"]
+        == _expected(row)["L23_schedule_method"]
+    )
+    federal.update(
+        w2_income=wages,
+        num_dependents=children,
+        num_ctc_dependents=children,
+        num_eitc_children=children,
+        eitc_eligible=True,
+    )
+    result = _evaluate(federal, state)
+    assert result["age_credit_election"] is None
+    assert result["L23_schedule_method"] > 0
+    for choice in ("E1", "E2"):
+        assert _evaluate(federal, state | {"age_credit_election": choice}) == result

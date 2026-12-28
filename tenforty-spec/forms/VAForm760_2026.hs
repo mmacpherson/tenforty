@@ -111,7 +111,7 @@ va760 = form "va_760" 2026 $ do
   family <- interior "Family" "members" (count .+. limits 0 0 1)
   familyIncome <- interior "FamilyVagi" "income" (vagi .+. separate)
   poverty <- interior "Poverty" "guideline" (dollars 15960 .+. (family .-. one) .*. rate 5680)
-  let permitted x = ifPos vaForgoAge (ifPos boxes zero x) zero
+  let permitted = ifPos boxes zero
   lic <- interior "Adj13" "low_income" (permitted (ifGte poverty familyIncome (count .*. rate 300) zero))
   eic <- interior "Adj14" "federal" (permitted (fed "refunds" "L27a"))
   credit <- interior "Adj16b" "eitc" (roundE (eic .*. rate 0.2))
