@@ -86,14 +86,19 @@ An aggregate gain does not identify a special election.
 
 | Input | Status | What the calculation accepts |
 | --- | --- | --- |
-| `self_employment_income` | Subset | One non-joint active Schedule C net profit or loss. Joint business returns need the owner split. |
+| `self_employment_income` | Subset | One active Schedule C net amount. The scalar estimate uses zero covered wages for an unsplit joint business. Explicit joint households supply a split. |
 | `filer_self_employment_income` | Subset | Joint filer's own net amount. Supply both owners' amounts and covered wages instead of a household profit. |
-| `spouse_self_employment_income` | Subset | Spouse's own net amount. Declare a second business for nonzero profit or loss. |
-| `filer_social_security_wages` | Subset | Joint filer's covered box 3 plus box 7, limited to box 5 and $184,500. Non-joint calculations require confirmed capped box 1. |
+| `spouse_self_employment_income` | Subset | Spouse's own net amount. The spouse can own the only business or a second business. |
+| `filer_social_security_wages` | Subset | Joint filer's box 3 plus box 7 across employers. The scalar estimate uses the full sum on Schedule SE line 8a. Explicit households require it to fit within box 5 and $184,500. |
 | `spouse_social_security_wages` | Subset | Same limits for the spouse separately. A loss cannot offset the other spouse's Schedule SE income. |
 | `qbi_w2_wages` | Subset | Verified wages paid by one business for Form 8995-A, separate from household wages. No allocation across two businesses. |
 | `qbi_ubia` | Subset | Verified unadjusted basis immediately after acquisition of qualified property for that business. |
 | `qbi_is_sstb` | Subset | Explicitly identify a specified service trade or business above the applicable threshold. Service treatment requires one business. |
+
+With a joint split and wages, supply both covered amounts, including zero.
+With no wages the scalar estimate treats omitted covered amounts as zero.
+For a non-joint business it uses box 1 up to the wage base. Each owner's
+Schedule SE line 9 floors the remaining wage base at zero.
 
 The combined business calculation covers −$100,000 through $1.25 million
 per owner. Two businesses stop at the Form 8995 limit. Above that limit
@@ -135,6 +140,15 @@ for AMT. The other three Schedule 1-A deductions remain in the calculation.
 | `num_ctc_dependents` | Subset | Enter the qualifying children under 17 for Schedule 8812. The remaining dependents count on line 6. A noncustodial parent with a valid Form 8332 release can claim the child credit without counting that child for EIC. |
 | `num_eitc_children` | Subset | Count EIC qualifying children independently under Schedule EIC. A custodial parent can still count a child after releasing the dependent claim. Only the table column stops at three. |
 | `eitc_eligible` | Subset | On the scalar estimate, false gives zero. Missing eligibility or true without a count leaves line 27a undetermined while lines 19 and 24a remain available. Explicit households use verified facts instead. |
+
+With zero EIC children and verified eligibility, head of household and
+qualifying surviving spouse use the same zero-child column as Single
+([Publication 1040, p. 16](https://www.irs.gov/pub/irs-pdf/p1040.pdf)).
+The age and other childless tests in [Publication 596, chapter 3](https://www.irs.gov/publications/p596)
+apply. A married separate filer with zero qualifying children gets zero
+under Rule 3. Even with a qualifying child, the scalar estimate follows
+the 2025 convention and excludes the separated-spouse exception. The
+explicit household calculation checks the residence and separation facts.
 
 Supply birth dates and the children's eligibility facts. For three or more
 child-credit children, Schedule 8812 Part II-B may require actual W-2
@@ -275,7 +289,7 @@ Private estimates only. The source column identifies the omitted-facts rows of t
 | `preview.participation` | Active business and material participation | Refuse MaterialParticipation if the minimum can bind, including the equality screen and mixed-sign owner controls. | Open, Departure |
 | `preview.elections` | Nonstandard benefit or investment election | Model current-year net benefits and ordinary gain elections only. Unsupported elections require refusal if identified. Aggregates cannot reveal them. | Open |
 | `preview.medicare` | Box 5 `w2_income=0.0` | Use household box 1 as total box 5. The model needs only their totals for Medicare tax. | Convention |
-| `preview.owners` | Joint earnings and covered wages `self_employment_income=0.0`, `filer_self_employment_income=None`, `spouse_self_employment_income=None`, `filer_social_security_wages=None`, `spouse_social_security_wages=None` | One Schedule SE on unsplit profit. Count capped wages for a nonjoint owner and no covered wages for an unsplit joint business. Split profits require both covered amounts with wages. Refuse an incompatible split. | Departure |
+| `preview.owners` | Joint earnings and covered wages `self_employment_income=0.0`, `filer_self_employment_income=None`, `spouse_self_employment_income=None`, `filer_social_security_wages=None`, `spouse_social_security_wages=None` | One Schedule SE on unsplit profit. Count capped wages for a nonjoint owner and no covered wages for an unsplit joint business. With a split and wages, require each owner's box 3 plus box 7 total across employers. With zero wages omitted amounts are zero. Each Schedule SE applies its own wage base. A sole nonzero profit or loss identifies its owner. | Convention |
 | `preview.payroll` | Boxes 4 and 6 and ACTC eligibility | Leave line 28 undetermined. Do not estimate payroll withholding or a refund. | Convention |
 | `preview.deduction` | MFS spouse itemizes, spouse age or blindness eligibility `standard_or_itemized='Auto'`, `filer_65_or_older=False`, `spouse_65_or_older=False`, `filer_blind=False`, `spouse_blind=False` | Auto compares deduction amounts and takes Standard on ties. Separate filers must choose Itemized if required. Otherwise assume Standard available. Age and blind flags assert qualifying boxes. | Convention |
 | `preview.living` | Living arrangement on M `lived_with_spouse=None` | Require lived_with_spouse for positive benefits or a contingent age credit on separate returns. | Convention |
