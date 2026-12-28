@@ -132,6 +132,11 @@ TRANSFERS = {
     "taxable_ira_distributions",
 }
 ALLOCATIONS = {
+    "partner_rental",
+    "partner_prize",
+    "rental_loss_basis",
+    "prize_non_earned",
+    "active_no_depreciation",
     "PartnerDividends",
     "PartnerIRA",
     "PartnerShort",
@@ -140,6 +145,66 @@ ALLOCATIONS = {
     "separate_spouse_under_65",
     "age_credit_election",
 }
+
+
+ACTIVITY = set(
+    """self_employment_income filer_self_employment_income spouse_self_employment_income
+filer_social_security_wages spouse_social_security_wages rental_income schedule_1_income""".split()
+)
+
+
+def _activity(federal, state):
+    joint = federal["filing_status"] == STATUS["J"]
+    rent = federal.get("rental_income", 0)
+    prize = federal.get("schedule_1_income", 0)
+    active = state.pop("active_no_depreciation", None)
+    source = state.pop("prize_non_earned", None)
+    allowed = state.pop("rental_loss_basis", None)
+    if joint and federal.get("self_employment_income"):
+        _refuse("self_employment_income")
+    if prize and (prize < 0 or source is not True):
+        _refuse("schedule_1_income")
+    if rent < 0 and allowed != "complete_disposition":
+        if (
+            allowed != "active_allowance"
+            or rent < -25000
+            or federal["filing_status"] == STATUS["M"]
+        ):
+            _refuse("rental_loss_basis")
+    business = any(federal.get(k) for k in ACTIVITY if k.endswith("employment_income"))
+    if business:
+        if active is not True:
+            _refuse("active_no_depreciation")
+        if joint:
+            for owner in ("filer", "spouse"):
+                for key in ("_self_employment_income", "_social_security_wages"):
+                    if federal.get(owner + key) is None:
+                        _refuse(owner + key)
+    if business or rent or prize:
+        if federal["standard_or_itemized"] != "Standard":
+            _refuse("standard_or_itemized")
+        for field in (
+            *sorted(TRANSFERS),
+            "pensions",
+            "unemployment_compensation",
+            "social_security_benefits",
+            "taxable_interest",
+            "tax_exempt_interest",
+            "filer_blind",
+            "spouse_blind",
+        ):
+            if federal.get(field):
+                _refuse(field)
+    total = 0
+    for key, amount in (("partner_rental", rent), ("partner_prize", prize)):
+        part = state.pop(key, None)
+        if joint and amount and part is None:
+            _refuse(key)
+        if part is not None:
+            if (not joint and part) or not min(0, amount) <= part <= max(0, amount):
+                _refuse(key)
+            total += part
+    return total
 
 
 def _partner_investments(federal, state):
@@ -180,7 +245,7 @@ def _partner_investments(federal, state):
 
 def _scope(federal, state):
     for facts, fields in (
-        (federal.keys() - TRANSFERS, FEDERAL_FIELDS),
+        (federal.keys() - TRANSFERS - ACTIVITY, FEDERAL_FIELDS),
         (state.keys() - ALLOCATIONS, RESIDENT_FIELDS),
     ):
         for field in sorted(facts ^ fields):
@@ -241,6 +306,11 @@ def _scope(federal, state):
 def _evaluate(federal, state):
     _scope(federal, state)
     state = state.copy()
+    allowance = (
+        federal.get("rental_income", 0) < 0
+        and state.get("rental_loss_basis") == "active_allowance"
+    )
+    state["PartnerOther"] = _activity(federal, state)
     choice = state.pop("age_credit_election", None)
     if choice not in (None, "E1", "E2"):
         _refuse("age_credit_election")
@@ -311,7 +381,14 @@ def _evaluate(federal, state):
             _refuse("PartnerTreasury")
     if state.get("SeparateVagi") is None:
         _refuse("SeparateVagi")
-    _, _, prepared, _, _ = _checked_projection(**federal)
+    _, _, prepared, _, projected = _checked_projection(**federal)
+    if (
+        allowance
+        and Decimal(str(projected.federal_adjusted_gross_income))
+        - Decimal(str(federal["rental_income"]))
+        >= 100000
+    ):
+        _refuse("rental_loss_basis")
     loaded = _year()
 
     def evaluate(claim_credit):
@@ -348,6 +425,10 @@ def _evaluate(federal, state):
     # any reduction for income on the Schedule A line 5e worksheet.
     if election == "Itemized" and values["fed_scha_5d"] > values["fed_scha_5e"]:
         _refuse("state_and_local_taxes")
+    if federal["filing_status"] == STATUS["J"] and any(
+        federal.get(k) for k in ACTIVITY
+    ):
+        values["activity_reading"] = "va.sta.owner_income_and_half_se"
     if values["tie"]:
         values["election_record"] = "va.schedule_adj.line17.refundable_on_tie"
     return values

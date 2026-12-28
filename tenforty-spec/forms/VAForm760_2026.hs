@@ -7,7 +7,7 @@ import Data.Text (Text)
 import TenForty
 
 virginiaInputs :: [Text]
-virginiaInputs = map ("va_760_" <>) ["Treasury", "OtherMuni", "FlatA", "FlatB", "PartnerWages", "PartnerInterest", "PartnerPension", "PartnerUI", "PartnerBenefits", "PartnerAddition", "PartnerTreasury", "SeparateVagi", "StatePaid", "Property", "Mortgage", "ForgoAge", "SeparateAfagi", "PartnerInvestments"]
+virginiaInputs = map ("va_760_" <>) ["Treasury", "OtherMuni", "FlatA", "FlatB", "PartnerWages", "PartnerInterest", "PartnerPension", "PartnerUI", "PartnerBenefits", "PartnerAddition", "PartnerTreasury", "SeparateVagi", "StatePaid", "Property", "Mortgage", "ForgoAge", "SeparateAfagi", "PartnerInvestments", "PartnerOther"]
 
 -- Page 36. Use the same schedule for both columns of the STA worksheet.
 schedule :: Table
@@ -37,6 +37,7 @@ va760 = form "va_760" 2026 $ do
   mortgage <- keyInput "Mortgage" "interest" "Allowed home mortgage interest"
   vaForgoAge <- keyInput "ForgoAge" "resident" "Forgo age deduction and older exemptions for Schedule ADJ credits"
   vaSeparateAfagi <- keyInput "SeparateAfagi" "resident" "Other spouse adjusted federal AGI for the separate age worksheet"
+  partnerOther <- keyInput "PartnerOther" "income" "Joint spouse allowed Schedule E rental and cash prize income"
   vaPartnerInvestments <- keyInput "PartnerInvestments" "resident" "Joint spouse taxable dividends, IRA distributions and allowed capital gains or losses"
   let zero = dollars 0
       one = dollars 1
@@ -90,7 +91,9 @@ va760 = form "va_760" 2026 $ do
   -- The same share enters and leaves separate VAGI.
   let gross = fed "wages" "Untaxed" .+. fed "wages" "L6b"
       ssB = ifPos gross (ss .-. roundE (ss .*. ((gross .-. benefitsB) ./. gross))) zero
-  fagiB <- interior "FagiB" "spouse" (sumOf [wageB, interestB, pensionB, ssB, uiB, vaPartnerInvestments])
+      businessB = fed "us_schedule_1" "SecondBusiness" .-. fed "us_schedule_se_b" "L13"
+  -- Separate-income worksheet line 10 follows each Schedule SE owner.
+  fagiB <- interior "FagiB" "spouse" (roundE (sumOf [wageB, interestB, pensionB, ssB, uiB, vaPartnerInvestments, partnerOther, businessB]))
   subB <- interior "SubB" "spouse" (sumOf [ageB, ssB, treasuryB, uiB])
   separateB <- interior "VagiB" "spouse" (fagiB .+. addB .-. subB)
   separateA <- interior "VagiA" "primary" (vagi .-. separateB)
