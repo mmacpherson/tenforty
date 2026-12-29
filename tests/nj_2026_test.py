@@ -82,6 +82,8 @@ def _request(row):
         PartnerPension=0,
         PartnerOther=0,
         Students=students,
+        OtherDependents=students,
+        UnderSix=0,
         Treasury=amount("int_us_treasury"),
         OtherMuni=amount("int_pa_muni"),
         Medical=amount("medical_paid"),
@@ -205,7 +207,7 @@ spouse_65_or_older lived_with_spouse filer_self_employment_income spouse_self_em
 filer_social_security_wages spouse_social_security_wages self_employment_income""".split()
 )
 NJ_FIELDS = set(
-    """Age62 Partner62 PartnerPension PartnerOther Students Treasury OtherMuni Medical Property Rent AgeOnly OtherUnearned SpecialEligible owners same_home box16 deferral_403b ira_accounts pension_plan""".split()
+    """Age62 Partner62 PartnerPension PartnerOther Students OtherDependents UnderSix Treasury OtherMuni Medical Property Rent AgeOnly OtherUnearned SpecialEligible owners same_home box16 deferral_403b ira_accounts pension_plan""".split()
 )
 
 
@@ -241,11 +243,25 @@ def _scope(federal, state):
             _refuse(field)
     if federal.get("pensions") != federal.get("taxable_pensions"):
         _refuse("taxable_pensions")
-    if federal.get("num_dependents", 0) != federal.get(
-        "num_ctc_dependents", 0
-    ) + state.get("Students", 0):
+    count = federal.get("num_dependents", 0)
+    ctc = federal.get("num_ctc_dependents", 0)
+    if type(count) is not int or count < 0:
         _refuse("num_dependents")
-    if federal.get("num_eitc_children", 0) != federal.get("num_dependents", 0):
+    if count and ("num_ctc_dependents" not in federal or type(ctc) is not int):
+        _refuse("num_ctc_dependents")
+    for key in ("OtherDependents", "Students", "UnderSix"):
+        if count and key not in state:
+            _refuse(key)
+        value = state.get(key, 0)
+        if type(value) is not int or not 0 <= value <= count:
+            _refuse(key)
+    if count != ctc + state.get("OtherDependents", 0):
+        _refuse("num_dependents")
+    if state.get("UnderSix", 0) > ctc:
+        _refuse("UnderSix")
+    if state.get("Students", 0) > state.get("OtherDependents", 0):
+        _refuse("Students")
+    if count and "num_eitc_children" not in federal:
         _refuse("num_eitc_children")
     if federal.get("num_dependents", 0) and state.get("AgeOnly"):
         _refuse("AgeOnly")
@@ -612,6 +628,8 @@ def _worksheet_request(row):
         PartnerPension=0,
         PartnerOther=0,
         Students=0,
+        OtherDependents=0,
+        UnderSix=0,
         Treasury=0,
         OtherMuni=0,
         Medical=0,

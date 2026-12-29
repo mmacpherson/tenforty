@@ -94,6 +94,7 @@ def _request(row, *, transfer=None, qualified=None, ira_gross=None):
         spouse_county=county("county_spouse_jan1"),
         filer_wages=money("wages_filer") if joint else None,
         transfer=transfer,
+        dependent_placement="minimum",
         ohio=0,
         acquired_after_2011=None,
         first_year=0,

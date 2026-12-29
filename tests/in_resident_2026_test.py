@@ -70,6 +70,7 @@ def _request(row, *, transfer=None):
         spouse_county=county("county_S_lived_worked"),
         filer_wages=amount("W") * int(split) / 100 if split.isdigit() else None,
         transfer=transfer,
+        dependent_placement="minimum",
         ohio=ohio,
         acquired_after_2011={"A": True, "B": False}.get(acquisition),
         first_year=int("Oct 2026" in row["dependents"]),
@@ -112,6 +113,95 @@ ira_distributions taxable_ira_distributions pensions taxable_pensions""".split()
 OWNERSHIP_FIELDS = set(
     "dividend_owner ira_recipient pension_recipient filer_net_gain spouse_net_gain".split()
 )
+
+
+ACTIVITY = set(
+    """self_employment_income filer_self_employment_income spouse_self_employment_income
+filer_social_security_wages spouse_social_security_wages rental_income schedule_1_income""".split()
+)
+ADDITIONAL = set(
+    """business_expenses rental_owner rental_loss_allowed prize_owner
+prize_non_earned allocation dependent_placement""".split()
+)
+
+
+def _activity(federal, state, split):
+    """Validate the source and destination of each additional AGI transfer."""
+    joint = federal["filing_status"] == STATUS["J"]
+    business = any(federal.get(k) for k in ACTIVITY if k.endswith("employment_income"))
+    rent = federal.get("rental_income", 0)
+    prize = federal.get("schedule_1_income", 0)
+    if not (business or rent or prize):
+        return 0
+    if federal["filing_status"] not in (STATUS["J"], STATUS["S"], STATUS["H"]):
+        _refuse("filing_status")
+    for key in (
+        *sorted(TRANSFER_FIELDS),
+        "taxable_interest",
+        "tax_exempt_interest",
+        "social_security_benefits",
+        "unemployment_compensation",
+        "filer_65_or_older",
+        "spouse_65_or_older",
+        "filer_blind",
+        "spouse_blind",
+    ):
+        if federal.get(key):
+            _refuse(key)
+    if business:
+        if state.get("business_expenses") not in ("none", "personal_property_tax"):
+            _refuse("business_expenses")
+        if joint:
+            if federal.get("self_employment_income"):
+                _refuse("business_owner")
+            for owner in ("filer", "spouse"):
+                for suffix in ("_self_employment_income", "_social_security_wages"):
+                    if federal.get(owner + suffix) is None:
+                        _refuse(owner + suffix)
+    if rent < 0 and state.get("rental_loss_allowed") is not True:
+        _refuse("rental_loss_allowed")
+    if prize and (prize < 0 or state.get("prize_non_earned") is not True):
+        _refuse("prize_non_earned")
+    share = Decimal(0)
+    for field, amount in (("rental_owner", rent), ("prize_owner", prize)):
+        if not amount:
+            continue
+        owner = state.get(field)
+        if owner not in ("f", "s") and not (field == "rental_owner" and owner == "j"):
+            _refuse(field)
+        if not joint and owner != "f":
+            _refuse(field)
+        if split:
+            if state.get("allocation") == "equal" or owner == "j":
+                share += Decimal(str(amount)) / 2
+            elif owner == "f":
+                share += Decimal(str(amount))
+    if split:
+        if state.get("allocation") not in ("owner", "equal"):
+            _refuse("allocation")
+        if type(state["transfer"]) is not bool:
+            _refuse("transfer")
+    return share
+
+
+def _placement(state, count, split):
+    if not split or not count:
+        return None
+    choice = state.get("dependent_placement")
+    if choice == "minimum":
+        return None
+    units = [1000] * count + [1500] * (
+        state["qualifying_children"] + state["first_year"]
+    )
+    if (
+        not isinstance(choice, str)
+        or len(choice) != len(units)
+        or set(choice) - set("AB")
+    ):
+        _refuse("dependent_placement")
+    return sum(
+        unit for unit, column in zip(units, choice, strict=True) if column == "A"
+    )
 
 
 def _transfer_scope(federal):
@@ -169,10 +259,13 @@ def _allocated(federal, state, bank):
 def _scope(federal, state):
     for facts, fields in ((federal, FEDERAL), (state, RESIDENT)):
         for field in sorted(facts.keys() ^ fields):
-            if facts is state and field in OWNERSHIP_FIELDS:
+            if facts is state and field in OWNERSHIP_FIELDS | ADDITIONAL:
                 continue
             if facts is federal and (
-                field == "spouse_blind" or field in TRANSFER_FIELDS
+                field
+                in {"spouse_blind", "state_and_local_taxes", "federal_itemized"}
+                | TRANSFER_FIELDS
+                | ACTIVITY
             ):
                 continue
             _refuse(field)
@@ -220,7 +313,12 @@ def _scope(federal, state):
             _refuse(field)
     if state["rent"] and state["property_tax"]:
         _refuse("property_tax")
-    if federal["standard_or_itemized"] != "Standard":
+    if federal["standard_or_itemized"] == "Itemized":
+        if federal.get("federal_itemized") is None:
+            _refuse("federal_itemized")
+        if "state_and_local_taxes" not in federal:
+            _refuse("state_and_local_taxes")
+    elif federal["standard_or_itemized"] != "Standard":
         _refuse("standard_or_itemized")
     if type(federal["eitc_eligible"]) is not bool:
         _refuse("eitc_eligible")
@@ -257,6 +355,8 @@ def _evaluate(federal, state):
     primary = _county(state["filer_county"], "filer_county")
     spouse = _county(state["spouse_county"], "spouse_county") if joint else primary
     split = state["filer_wages"]
+    activity = _activity(federal, state, primary != spouse)
+    placement = _placement(state, federal["num_dependents"], primary != spouse)
     allocated_a, ui_a = _two_counties(federal, state) if primary != spouse else (0, 0)
     if state["ohio"] and type(state["acquired_after_2011"]) is not bool:
         _refuse("acquired_after_2011")
@@ -274,7 +374,10 @@ def _evaluate(federal, state):
         FirstYear=state["first_year"],
         CountyA=primary,
         CountyB=spouse,
-        AllocatedA=allocated_a,
+        AllocatedA=allocated_a + activity,
+        EqualBusiness=state.get("allocation") == "equal",
+        Place=placement is not None,
+        UnitsA=placement or 0,
         UiA=ui_a,
         Dependents=federal["num_dependents"],
         Children=state["qualifying_children"],
@@ -312,6 +415,8 @@ def _evaluate(federal, state):
         ):
             _refuse("transfer")
         readings = []
+        if any(federal.get(k) for k in ACTIVITY if k.endswith("income")):
+            readings.append("in.ct40." + state["allocation"] + "_activity")
         if any(federal.get(k) for k in TRANSFER_FIELDS):
             readings.append("in.ct40.owner_transfers")
         if pieces:
@@ -385,6 +490,9 @@ LINES = (
         Net="net_after_all_credits",
     )
     | dict(
+        fed_12e="us_schedule_a_Applied",
+        se_f_13="us_schedule_se_L13_se_tax_deduction",
+        se_s_13="us_schedule_se_b_L13_se_tax_deduction",
         fed_3a="wages_L3a_qualified",
         fed_3b="us_schedule_b_L6_dividends",
         fed_4b="wages_L4b_taxable_ira",
