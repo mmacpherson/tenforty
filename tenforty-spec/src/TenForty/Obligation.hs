@@ -101,6 +101,7 @@ data ReportValue = ReportText Text | ReportInteger Integer
 -- the caller supplied one of this form's state facts, 0 or false included.
 data ReportCondition
   = ReportAlways
+  | ReportForcedItemized
   | ReportAll [ReportCondition]
   | ReportAny [ReportCondition]
   | ReportNot ReportCondition

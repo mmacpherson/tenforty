@@ -87,7 +87,7 @@ provisional. Giving `social_security_benefits` together with a positive
 | `state_facts.VA(spouse_virginia_adjusted_gross_income=...)` | Every joint return | The Spouse Tax Adjustment (line 17, up to $259) depends on each spouse's Virginia AGI; `w2_income` is a household total. 0 is valid (one earner). |
 | `state_facts.VA(taxable_other_income=...)` | `schedule_1_income` is nonzero | Virginia does not tax Social Security (line 5) or state tax refunds (line 6). Give the part Virginia taxes; 0 is valid; it cannot be negative or exceed a positive `schedule_1_income`. |
 | `state_facts.VA(taxable_exempt_interest=...)` | `tax_exempt_interest` is nonzero | Virginia taxes interest on other states' bonds (Schedule ADJ line 1). Give that part; 0 is valid; it cannot exceed `tax_exempt_interest`. |
-| `state_facts.VA(itemized_deductions=...)` | The federal return itemizes, or itemized expenses are supplied with the `"Auto"` election | Virginia Schedule A line 19. Virginia itemizes exactly when the federal return does, even below its standard deduction. When the federal return takes the standard deduction, a supplied amount is not used. |
+| `state_facts.VA(itemized_deductions=...)` | Any nonzero federal itemized expense with `"Auto"` or `"Itemized"` | Virginia Schedule A line 19. Virginia itemizes exactly when the federal return does, even below its standard deduction. When the federal return takes the standard deduction, a supplied amount is not used. |
 
 The fields are `spouse_virginia_adjusted_gross_income`,
 `taxable_other_income`, `taxable_exempt_interest` and `itemized_deductions`.
@@ -112,6 +112,11 @@ needed, and that 0 is valid.
 
 Each appears in `result.assumptions` only where it can change the result.
 
+- `va.itemized_deductions.zero_assumed` appears when you force `"Itemized"`
+  with zero federal expenses and omit the Virginia amount. Virginia follows
+  the federal election (Form 760 lines 10–11) and uses zero on Virginia
+  Schedule A line 19. Pass `state_facts.VA(itemized_deductions=...)` to give
+  the prepared amount. An explicit zero also clears the record.
 - `va.itemized_deductions.federal_optimum`: `"Auto"` picks the federal
   deduction on federal amounts and Virginia follows it. Reported only on an
   Auto return with federal itemized expenses (federal Schedule A line 17

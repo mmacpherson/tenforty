@@ -695,6 +695,7 @@ impl<'a> Lowering<'a> {
     ) -> Result<bool, ShadowError> {
         Ok(match condition {
             ReportCondition::Always => true,
+            ReportCondition::ForcedItemized => self.request.standard_or_itemized == "Itemized",
             ReportCondition::All(items) => {
                 for item in items {
                     if !self.reported(item, supplied_fields)? {
@@ -1973,6 +1974,32 @@ mod tests {
             .into_iter()
             .filter(|id| declared.contains(id.as_str()))
             .collect()
+    }
+
+    #[test]
+    fn forced_itemizing_distinguishes_missing_and_explicit_zero() {
+        for year in [2024, 2025] {
+            for (choice, facts, expected) in [
+                ("Auto", json!({}), false),
+                ("Standard", json!({}), false),
+                ("Itemized", json!({}), true),
+                ("Itemized", json!({"itemized_deductions": 0}), false),
+            ] {
+                let out = run(json!({
+                    "year": year, "jurisdiction": "VA", "status": "Single",
+                    "standard_or_itemized": choice, "state_facts": facts,
+                    "naturals": {"w2_income": 120000}, "supplied_naturals": ["w2_income"]
+                }));
+                assert_eq!(out.outcome, "ok", "{year}: {:?}", out.error);
+                assert_eq!(
+                    out.assumptions
+                        .unwrap()
+                        .iter()
+                        .any(|id| id == "va.itemized_deductions.zero_assumed"),
+                    expected
+                );
+            }
+        }
     }
 
     #[test]

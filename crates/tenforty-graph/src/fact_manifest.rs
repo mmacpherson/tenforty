@@ -2179,6 +2179,12 @@ mod tests {
                         Some("state_facts.PA.state_wages"),
                         &text("w2_box_1"),
                     ),
+                    (
+                        "VA",
+                        "va.itemized_deductions.zero_assumed",
+                        Some("state_facts.VA.itemized_deductions"),
+                        &ReportValue::Integer(0),
+                    ),
                 ],
                 "{year}"
             );
