@@ -622,15 +622,21 @@ export class BrowserTaxRuntime {
       ...(this.jurisdictionSpec.reported_assumptions?.[this.yearKey] ?? []),
     ];
     values.assumptions = conventions
-      .filter((convention) =>
-        convention.positive_input
-          ? this.values?.[convention.positive_input] > 0
-          : evaluateNode(
-              this.runtime,
-              convention.node,
-              `${this.jurisdiction} ${convention.id}`,
-            ) >= 0.5,
-      )
+      .filter((convention) => {
+        if (convention.forced_itemized) {
+          return this.values?.standard_or_itemized === "Itemized";
+        }
+        if (convention.positive_input) {
+          return this.values?.[convention.positive_input] > 0;
+        }
+        return (
+          evaluateNode(
+            this.runtime,
+            convention.node,
+            `${this.jurisdiction} ${convention.id}`,
+          ) >= 0.5
+        );
+      })
       .map((convention) => ({ id: convention.id, text: convention.text }))
       .sort((a, b) => a.id.localeCompare(b.id));
     return values;
