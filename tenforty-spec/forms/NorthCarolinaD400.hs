@@ -40,6 +40,7 @@ where
 import Data.Text (Text)
 import FormRefs
 import NCChildDeduction
+import SeparateSpouseDeduction (reportZeroItemized)
 import TenForty
 
 taxableExemptInterestDescription :: Text
@@ -95,6 +96,7 @@ northCarolinaD400 year taxRate standardDeduction source = form "nc_d400" year $ 
   -- Line 11: NC Standard Deduction or NC Itemized Deductions, the larger.
   l10_itemized <- stateFact DollarsUnit "L10_itemized" "itemized_deductions" itemizedDeductionsDescription zeroIfAbsent False source
   spouseItemizes <- stateFact BoolUnit "SpouseItemizes" "spouse_claims_itemized_deductions" spouseItemizesDescription [(MarriedSeparate, Required)] False source
+  reportZeroItemized "NC" "Form D-400 line 11" "Your spouse itemizes on a separate North Carolina or federal return."
   let separateStandard = ifTrue spouseItemizes (dollars 0) (lit (bsMarriedSeparate standardDeduction))
   l10_std <-
     interior "L10_std" "standard_deduction" $

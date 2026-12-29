@@ -151,6 +151,9 @@ REFUSED = {
     "float_value": lambda m: _entry(m, "NY", 1).update(value=0.0),
     "empty_value": lambda m: _entry(m, "NY", 0).update(value=" "),
     "empty_message": lambda m: _entry(m, "NY", 0).update(message=""),
+    "amount_as_boolean": lambda m: _entry(m, "NY", 0).update(
+        when={"state_true": "itemized_deductions"}
+    ),
     "always_false": lambda m: _entry(m, "NY", 0).update(when={"always": False}),
     "forced_itemized_false": lambda m: _entry(m, "VA", 0).update(
         when={"forced_itemized": False}

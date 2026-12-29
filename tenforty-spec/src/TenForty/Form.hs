@@ -430,6 +430,7 @@ checkObligations form =
       ReportPositive c -> requestConcept c && maybe False ((/= Boolean) . conceptUnit) (Map.lookup c catalogue)
       ReportPresent c -> requestConcept c
       ReportStatePresent field -> not federalForm && field `elem` stateFields
+      ReportStateTrue field -> not federalForm && any (\f -> factKind f == StateFact field && factUnit f == "Bool") facts
     isNoTaxDeclaration NoIndividualIncomeTax {} = True
     isNoTaxDeclaration _ = False
     conditionalFactConcepts =

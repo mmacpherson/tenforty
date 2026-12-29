@@ -321,6 +321,7 @@ spec n = do
       lefts [toy "" (ReportText "taken") (ReportNonzero "salary")] `shouldBe` invalid
       lefts [toy "" (ReportText "taken") (ReportPresent "ctc-qualifying-children")] `shouldBe` invalid
       lefts [toy "" (ReportText "taken") (ReportNot (ReportStatePresent "other"))] `shouldBe` invalid
+      lefts [toy "" (ReportText "taken") (ReportStateTrue "amount")] `shouldBe` invalid
     it "rejects a reported assumption id declared twice across reporting families" $ do
       let toy = form "xy_toy" 2025 $ do
             amount <- stateFact DollarsUnit "Amount" "amount" "Prepared amount" [(Single, ZeroIfAbsent)] False ""

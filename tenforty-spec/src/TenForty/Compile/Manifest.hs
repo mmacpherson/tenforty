@@ -252,6 +252,7 @@ reportConditionEntry c = case c of
   ReportPositive concept -> object ["positive" .= object ["concept" .= concept]]
   ReportPresent concept -> object ["present" .= concept]
   ReportStatePresent field -> object ["state_present" .= field]
+  ReportStateTrue field -> object ["state_true" .= field]
 
 policyEntry :: (FilingStatus, Absence) -> Value
 policyEntry (status, policy) = object (("status" .= statusLabel status) : properties)
