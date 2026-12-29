@@ -7,7 +7,7 @@ import Data.Text (Text)
 import TenForty
 
 virginiaInputs :: [Text]
-virginiaInputs = map ("va_760_" <>) ["Treasury", "OtherMuni", "FlatA", "FlatB", "PartnerWages", "PartnerInterest", "PartnerPension", "PartnerUI", "PartnerBenefits", "PartnerAddition", "PartnerTreasury", "SeparateVagi", "StatePaid", "Property", "Mortgage", "ForgoAge", "SeparateAfagi", "PartnerInvestments", "PartnerOther"]
+virginiaInputs = map ("va_760_" <>) ["Treasury", "OtherMuni", "FlatA", "FlatB", "PartnerWages", "PartnerInterest", "PartnerPension", "PartnerUI", "PartnerBenefits", "PartnerAddition", "PartnerTreasury", "SeparateVagi", "StatePaid", "Property", "Mortgage", "ForgoAge", "SeparateAfagi", "PartnerInvestments", "PartnerOther", "AdditionalClaims", "DependentVagi", "CreditOption"]
 
 -- Page 36. Use the same schedule for both columns of the STA worksheet.
 schedule :: Table
@@ -32,6 +32,9 @@ va760 = form "va_760" 2026 $ do
   addB <- keyInput "PartnerAddition" "addition" "Joint spouse other-state interest"
   treasuryB <- keyInput "PartnerTreasury" "subtraction" "Joint spouse Treasury interest"
   separate <- keyInput "SeparateVagi" "vagi" "Separate spouse VAGI for Schedule ADJ"
+  additionalClaims <- keyInput "AdditionalClaims" "count" "Dependent exemptions beyond federal child credit children"
+  dependentVagi <- keyInput "DependentVagi" "income" "Dependent income included on Schedule ADJ line 10"
+  option <- keyInput "CreditOption" "choice" "Schedule ADJ option: 0 greater, 1 neither, 2 low income, 3 refundable"
   statePaid <- keyInput "StatePaid" "income_tax" "State income tax included in itemized expenses"
   property <- keyInput "Property" "real_estate" "Real estate tax"
   mortgage <- keyInput "Mortgage" "interest" "Allowed home mortgage interest"
@@ -47,8 +50,8 @@ va760 = form "va_760" 2026 $ do
       claim = ifPos vaForgoAge zero
       a65 = claim (fed "us_schedule_1a" "Filer65")
       b65 = claim (fed "us_schedule_1a" "Spouse65")
-      aBoxes = a65 .+. fed "wages" "FilerBlind"
-      bBoxes = b65 .+. fed "wages" "SpouseBlind"
+      aBoxes = a65 .+. claim (fed "wages" "FilerBlind")
+      bBoxes = b65 .+. claim (fed "wages" "SpouseBlind")
       tax x = roundE (bracketTax (tableId schedule) (max0 x))
   agi <- interior "L1" "agi" (roundE (fed "us_1040" "L11a"))
   base <- interior "L3" "base" (agi .+. addition)
@@ -79,7 +82,7 @@ va760 = form "va_760" 2026 $ do
   a18 <- interior "A18" "state" (roundE (incomeTax .-. incomeTax .*. (mills ./. dollars 1000)))
   itemized <- interior "L10" "itemized" (ifPos elected (a17 `subtractNotBelowZero` a18) zero)
   standard <- interior "L11" "standard" (ifPos elected zero (limits 8750 17500 8750))
-  count <- interior "Count" "personal" (one .+. joint .+. fed "us_form_8812" "L4")
+  count <- interior "Count" "personal" (one .+. joint .+. fed "us_form_8812" "L4" .+. additionalClaims)
   boxes <- interior "Boxes" "additional" (aBoxes .+. bBoxes)
   exemptions <- interior "L12" "exemptions" (count .*. rate 930 .+. boxes .*. rate 800)
   deductions <- interior "L14" "deductions" (itemized .+. standard .+. exemptions)
@@ -112,7 +115,7 @@ va760 = form "va_760" 2026 $ do
   net <- interior "L18" "net" (regular .-. sta)
   -- Schedule ADJ pp. 26-27. Favor the refundable payment on positive ties.
   family <- interior "Family" "members" (count .+. limits 0 0 1)
-  familyIncome <- interior "FamilyVagi" "income" (vagi .+. separate)
+  familyIncome <- interior "FamilyVagi" "income" (vagi .+. separate .+. dependentVagi)
   poverty <- interior "Poverty" "guideline" (dollars 15960 .+. (family .-. one) .*. rate 5680)
   let permitted = ifPos boxes zero
   lic <- interior "Adj13" "low_income" (permitted (ifGte poverty familyIncome (count .*. rate 300) zero))
@@ -120,8 +123,9 @@ va760 = form "va_760" 2026 $ do
   credit <- interior "Adj16b" "eitc" (roundE (eic .*. rate 0.2))
   limited <- interior "Limited" "allowed" (smallerOf lic net)
   _ <- interior "Tie" "tie" (ifPos credit (ifGte limited credit (ifGte credit limited one zero) zero) zero)
-  chosen <- interior "L23" "credit" (greaterOf limited credit)
-  nonref <- interior "Nonref" "nonrefundable" (ifPos (limited .-. credit) limited zero)
+  let choose low refundable = ifPos option (ifGte option (dollars 3) refundable (ifGte option (dollars 2) low zero))
+  chosen <- interior "L23" "credit" (choose limited credit (greaterOf limited credit))
+  nonref <- interior "Nonref" "nonrefundable" (choose limited zero (ifPos (limited .-. credit) limited zero))
   _ <- interior "After" "after" (net .-. nonref)
   _ <- interior "Refundable" "payment" (chosen .-. nonref)
   _ <- interior "L27" "due" (net `subtractNotBelowZero` chosen)

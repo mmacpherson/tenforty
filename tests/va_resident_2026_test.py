@@ -2,7 +2,7 @@
 
 import csv
 import hashlib
-from dataclasses import replace
+from dataclasses import dataclass, replace
 from decimal import Decimal
 from pathlib import Path
 
@@ -144,6 +144,7 @@ ALLOCATIONS = {
     "spouse_adjusted_federal_agi",
     "separate_spouse_under_65",
     "age_credit_election",
+    "family",
 }
 
 
@@ -243,6 +244,100 @@ def _partner_investments(federal, state):
     return investments + gains
 
 
+@dataclass(frozen=True)
+class Family:
+    """Full-year wage household with dependent income limited to wages or a parent's pension."""
+
+    maintained_home: bool
+    dependent_wages: int
+    parent_claimed: bool
+    parent_pension: int | None
+    parent_files: bool | None
+    age_or_blind_benefits_elsewhere: bool | None
+    residence: str | None
+    credit: str | None
+
+
+def _family_scope(federal, state):
+    family = state.get("family")
+    if not isinstance(family, Family):
+        _refuse("family")
+    if federal["standard_or_itemized"] != "Standard":
+        _refuse("standard_or_itemized")
+    for key in (
+        "taxable_interest",
+        "tax_exempt_interest",
+        "social_security_benefits",
+        "unemployment_compensation",
+        "pensions",
+        *sorted(TRANSFERS | ACTIVITY),
+    ):
+        if federal.get(key):
+            _refuse(key)
+    if (
+        federal["filing_status"] in (STATUS["H"], STATUS["Q"])
+        and family.maintained_home is not True
+    ):
+        _refuse("maintained_home")
+    if type(family.parent_claimed) is not bool:
+        _refuse("parent_claimed")
+    if family.parent_claimed:
+        if (
+            type(family.parent_pension) is not int
+            or not 0 <= family.parent_pension < 5300
+        ):
+            _refuse("parent_pension")
+        if family.parent_files is not False:
+            _refuse("parent_files")
+    elif family.parent_pension:
+        _refuse("parent_claimed")
+    if family.age_or_blind_benefits_elsewhere is not False:
+        _refuse("age_or_blind_benefits_elsewhere")
+    for key in ("num_dependents", "num_ctc_dependents", "num_eitc_children"):
+        if type(federal[key]) is not int or not 0 <= federal[key] <= 4:
+            _refuse(key)
+    if (
+        federal["num_dependents"]
+        < federal["num_ctc_dependents"] + family.parent_claimed
+    ):
+        _refuse("num_dependents")
+    if (
+        type(family.dependent_wages) is not int
+        or family.dependent_wages < 0
+        or (
+            family.dependent_wages
+            and federal["num_dependents"] <= family.parent_claimed
+        )
+    ):
+        _refuse("dependent_wages")
+    if federal["filing_status"] == STATUS["M"]:
+        # Schedule ADJ counts the couple and their one child. Additional
+        # dependents on the separate spouse's return would also affect line 11.
+        if family.maintained_home is not False:
+            _refuse("maintained_home")
+        for key in ("num_dependents", "num_ctc_dependents", "num_eitc_children"):
+            if federal[key] != 1:
+                _refuse(key)
+        if family.residence not in (
+            "apart all year",
+            "together all year",
+            "shared home January only",
+        ):
+            _refuse("residence")
+        if federal["lived_with_spouse"] is not (family.residence != "apart all year"):
+            _refuse("lived_with_spouse")
+        if federal["eitc_eligible"] and (
+            family.residence == "together all year" or not federal["num_eitc_children"]
+        ):
+            _refuse("eitc_eligible")
+        if type(state["SeparateVagi"]) is not int or state["SeparateVagi"] < 0:
+            _refuse("SeparateVagi")
+    elif family.residence is not None:
+        _refuse("residence")
+    if family.credit not in ("none", "N", "R"):
+        _refuse("credit")
+
+
 def _scope(federal, state):
     for facts, fields in (
         (federal.keys() - TRANSFERS - ACTIVITY, FEDERAL_FIELDS),
@@ -254,14 +349,17 @@ def _scope(federal, state):
         for field in ("spouse_65_or_older", "spouse_blind"):
             if federal[field]:
                 _refuse(field)
-    children = federal["num_ctc_dependents"]
-    if children != federal["num_dependents"] or children > 3:
-        _refuse("num_dependents")
-    if federal["num_eitc_children"] != children:
-        _refuse("num_eitc_children")
+    if "family" in state:
+        _family_scope(federal, state)
+    else:
+        children = federal["num_ctc_dependents"]
+        if children != federal["num_dependents"] or children > 3:
+            _refuse("num_dependents")
+        if federal["num_eitc_children"] != children:
+            _refuse("num_eitc_children")
+        if federal["filing_status"] == STATUS["M"] and federal["eitc_eligible"]:
+            _refuse("eitc_eligible")
     if type(federal["eitc_eligible"]) is not bool:
-        _refuse("eitc_eligible")
-    if federal["filing_status"] == STATUS["M"] and federal["eitc_eligible"]:
         _refuse("eitc_eligible")
     if federal["pensions"] is None:
         _refuse("pensions")
@@ -306,6 +404,13 @@ def _scope(federal, state):
 def _evaluate(federal, state):
     _scope(federal, state)
     state = state.copy()
+    family = state.pop("family", None)
+    if family:
+        state["AdditionalClaims"] = (
+            federal["num_dependents"] - federal["num_ctc_dependents"]
+        )
+        state["DependentVagi"] = family.dependent_wages + (family.parent_pension or 0)
+        state["CreditOption"] = {"none": 1, "N": 2, "R": 3}[family.credit]
     allowance = (
         federal.get("rental_income", 0) < 0
         and state.get("rental_loss_basis") == "active_allowance"
@@ -390,6 +495,19 @@ def _evaluate(federal, state):
     ):
         _refuse("rental_loss_basis")
     loaded = _year()
+    separated = (
+        family is not None
+        and federal["filing_status"] == STATUS["M"]
+        and federal["eitc_eligible"]
+    )
+    if separated:
+        # The scalar convention lacks residence history. This route has checked
+        # the qualifying child and separate homes throughout the last six months.
+        prepared = replace(
+            prepared,
+            node_inputs=prepared.node_inputs | {"refunds_Barred": 0.0},
+            eic_ineligible=False,
+        )
 
     def evaluate(claim_credit):
         facts = state | {"ForgoAge": claim_credit}
@@ -405,12 +523,12 @@ def _evaluate(federal, state):
         )
 
     blind = federal["filer_blind"] or federal["spouse_blind"]
-    if choice == "E2" and blind:
+    if choice == "E2" and blind and not family:
         _refuse("age_credit_election")
     values = evaluate(choice == "E2")
     if choice == "E2" and older and not (values["adj_l13"] or values["adj_l14"]):
         _refuse("age_credit_election")
-    if older and choice is None and not blind:
+    if older and choice is None and (family or not blind):
         other = evaluate(True)
         if (other["adj_l13"] or other["adj_l14"]) and any(
             values[k] != other[k] for k in ("L4", "L12", "L23_schedule_method")
@@ -429,7 +547,19 @@ def _evaluate(federal, state):
         federal.get(k) for k in ACTIVITY
     ):
         values["activity_reading"] = "va.sta.owner_income_and_half_se"
-    if values["tie"]:
+    if family:
+        if family.credit != "none" and values["exB_count"]:
+            _refuse("credit")
+        if (
+            federal["filing_status"] == STATUS["M"]
+            and values["adj_l16b"]
+            and state["SeparateVagi"]
+        ):
+            _refuse("separate_eic_share")
+        if separated:
+            values["eic_reading"] = "va.schedule_adj.separate_only_earner"
+        values["credit_choice"] = family.credit
+    elif values["tie"]:
         values["election_record"] = "va.schedule_adj.line17.refundable_on_tie"
     return values
 
