@@ -133,7 +133,7 @@ def test_development_2026_wage_contract():
             "Age62",
             "Partner62",
             "PartnerPension",
-            "PartnerOther",
+            "EligibleOther",
             "SpecialEligible",
             "OtherUnearned",
             "Students",
