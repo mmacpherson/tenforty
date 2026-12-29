@@ -63,7 +63,8 @@ def test_joint_wages_2026():
     assert sum(name.startswith("va_760_") for name in names) == 22
     assert sum(name.startswith("in_it40_") for name in names) == 17
     assert sum(name.startswith("nj_1040_") for name in names) == 26
-    assert len(names) == 155
+    assert sum(name.startswith("az_140_") for name in names) == 20
+    assert len(names) == 175
     for request in requests:
         key = request["id"]
         if key in REFUSALS:

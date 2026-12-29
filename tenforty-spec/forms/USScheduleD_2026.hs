@@ -27,7 +27,7 @@ scheduleD = form "us_schedule_d" 2026 $ do
   _ <- interior "Allowed" "allowed" (ifPos net net loss)
   _ <- interior "Preferential" "preferential" (greaterOf eligible dividends)
   _ <- interior "Special" "special" (eligible .-. plain)
-  outputs ["L15", "L16", "L18", "L19", "Allowed", "Preferential", "Special"]
+  outputs ["L7", "L15", "L16", "L18", "L19", "Allowed", "Preferential", "Special"]
 
 -- Rev. Proc. 2025-32 sections 4.01, 4.03 and Form 6251 lines 19 and 25.
 zeroTop, fifteenTop :: Expr Dollars
