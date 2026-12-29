@@ -1,5 +1,6 @@
 """Estimate public federal fields from scalar arguments, without household evidence."""
 
+import warnings
 from dataclasses import replace
 from functools import cache
 
@@ -7,6 +8,7 @@ from pydantic import ValidationError
 
 from tenforty import core, state_facts
 from tenforty.errors import GraphDirectionalError
+from tenforty.federal import provisional
 from tenforty.federal.policy import RULES, Estimate
 from tenforty.federal.preparation import (
     _AMOUNTS,
@@ -25,19 +27,22 @@ from tenforty.federal.preparation import (
 from tenforty.federal.rates import (
     _all_rates,
     _blocked_increases,
+    _check_planning_fact,
     _gain_axes,
     _outputs,
-    _planning_runtime,
     _rate,
 )
 from tenforty.federal.refusals import MISSING, OUTSIDE, PENDING, public_errors
 from tenforty.federal.runtime import (
     DevelopmentRefusalError,
-    _evaluate_prepared,
+    _bound_runtime,
     packaged_year,
 )
 from tenforty.federal.states import with_state
 from tenforty.models import (
+    MarginalRateResult,
+    MarginalRatesResult,
+    ProvisionalRateWarning,
     TaxReturnInput,
     UnsupportedInputError,
     UnsupportedReturnError,
@@ -166,38 +171,38 @@ def _prepare_projection(*args, **kwargs):
     return v, estimate, with_state(loaded, v, prepared)
 
 
-def _checked_projection(*args, **kwargs):
-    """Share all admission checks, including decisions made by the exact graph."""
+def _point(*args, **kwargs):
+    """Check admission, select worksheets and bind one exact return."""
     v, estimate, prepared = _prepare_projection(*args, **kwargs)
     loaded = _year()
-    outputs = {}
-    if estimate.business:
-        outputs["net"] = "us_form_8995_L2_total"
-    if v["standard_or_itemized"] == "Auto" and (
-        v["state_and_local_taxes"] or v["itemized_deductions"] or v["federal_itemized"]
-    ):
-        outputs["itemizes"] = "us_schedule_a_Selected"
-    lines = (
-        _evaluate_prepared(loaded, prepared, additional_outputs=outputs)
-        if outputs
-        else {}
-    )
-    net_qbi = lines.get("net", 0)
-    if v["standard_or_itemized"] == "Itemized" or lines.get("itemizes"):
+    exact = _bound_runtime(loaded, prepared)
+    result = _result(loaded, prepared, runtime=exact)
+    net_qbi = exact.eval("us_form_8995_L2_total") if estimate.business else 0
+    if exact.eval("us_schedule_a_Selected"):
         estimate.used.discard("charity")
     else:
         estimate.used.add("charity")
-    result = _result(loaded, prepared)
-    return v, estimate, prepared, net_qbi, result
+    return exact, (v, estimate, prepared, net_qbi, result)
+
+
+def _checked_projection(*args, **kwargs):
+    """Return the checked facts used by the state worksheets."""
+    return _point(*args, **kwargs)[1]
+
+
+def _records(exact, point, directions):
+    v, estimate, _, net_qbi, result = point
+    records = result.assumptions + estimate.records(v, net_qbi, result)
+    checks = provisional.records(
+        _year().coverage["provisional_items"], v, estimate, exact, directions
+    )
+    return tuple(sorted((*records, *checks), key=lambda a: a.id))
 
 
 def _project(*args, **kwargs):
     """Return the federal estimate with the released ordered record schema."""
-    v, estimate, _, net_qbi, result = _checked_projection(*args, **kwargs)
-    records = result.assumptions + estimate.records(v, net_qbi, result)
-    return result.model_copy(
-        update={"assumptions": tuple(sorted(records, key=lambda a: a.id))}
-    )
+    exact, point = _point(*args, **kwargs)
+    return point[-1].model_copy(update={"assumptions": _records(exact, point, {})})
 
 
 project_2026 = public_errors()(_project)
@@ -256,7 +261,8 @@ def _projection_axes(v, estimate, output):
 
 
 def _rate_point(args, kwargs, output, wrt=None):
-    v, estimate, prepared, _, _ = _checked_projection(*args, **kwargs)
+    exact, point = _point(*args, **kwargs)
+    v, estimate, prepared, _, _ = point
     loaded = _year()
     if not isinstance(output, str):
         raise ValueError("Expected a named output")
@@ -276,7 +282,7 @@ def _rate_point(args, kwargs, output, wrt=None):
         nodes = []
     else:
         nodes = _outputs(loaded, prepared, output)
-    exact = _planning_runtime(loaded, prepared, v)
+    _check_planning_fact(exact, prepared, v)
     axes = _projection_axes(v, estimate, output)
     if isinstance(wrt, str) and wrt in axes and axes[wrt] is None:
         missing = None
@@ -294,13 +300,24 @@ def _rate_point(args, kwargs, output, wrt=None):
             )
     if not nodes:
         axes = {k: [] if seeds is not None else None for k, seeds in axes.items()}
-    return exact, nodes, axes
+    return exact, nodes, axes, point
+
+
+def _warn_provisional():
+    if _year().coverage["provisional_items"]:
+        warnings.warn(
+            "This 2026 rate relies on draft IRS instructions. Pass with_assumptions=True for the applicable draft sources and conventions.",
+            ProvisionalRateWarning,
+            stacklevel=5,
+        )
 
 
 @public_errors()
-def projected_marginal_rate(*args, wrt="w2_income", output="total_tax", **kwargs):
+def projected_marginal_rate(
+    *args, wrt="w2_income", output="total_tax", with_assumptions=False, **kwargs
+):
     """One exact planning tangent from the scalar projection."""
-    exact, nodes, axes = _rate_point(args, kwargs, output, wrt)
+    exact, nodes, axes, point = _rate_point(args, kwargs, output, wrt)
     if not isinstance(wrt, str) or wrt not in SCALAR.parameters:
         raise GraphDirectionalError(
             f"Unknown marginal rate input {wrt!r}",
@@ -315,13 +332,31 @@ def projected_marginal_rate(*args, wrt="w2_income", output="total_tax", **kwargs
             stage="rate",
             field=wrt if isinstance(wrt, str) else "wrt",
         )
-    return _rate(exact, nodes, wrt, axes[wrt])
+    value = _rate(exact, nodes, wrt, axes[wrt])
+    if with_assumptions:
+        return MarginalRateResult(
+            rate=value, assumptions=_records(exact, point, {wrt: axes[wrt]})
+        )
+    _warn_provisional()
+    return value
 
 
 @public_errors()
-def projected_marginal_rates(*args, output="total_tax", **kwargs):
+def projected_marginal_rates(
+    *args, output="total_tax", with_assumptions=False, **kwargs
+):
     """One shared admitted point. None identifies an unavailable direction."""
-    return _all_rates(*_rate_point(args, kwargs, output))
+    exact, nodes, axes, point = _rate_point(args, kwargs, output)
+    rates = _all_rates(exact, nodes, axes)
+    if with_assumptions:
+        directions = {
+            name: axes[name] for name, value in rates.items() if value is not None
+        }
+        return MarginalRatesResult(
+            rates=rates, assumptions=_records(exact, point, directions)
+        )
+    _warn_provisional()
+    return rates
 
 
 def scalar_arguments(row, supplied):

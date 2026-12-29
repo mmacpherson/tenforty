@@ -43,6 +43,8 @@ from .models import (
     FederalItemized,
     InterpretedTaxReturn,
     LegacyItemizedDeductionsWarning,
+    MarginalRateResult,
+    MarginalRatesResult,
     OTSDeductionType,
     OTSErrorPolicy,
     OTSField,
@@ -2268,6 +2270,11 @@ def evaluate_return(
 ) -> InterpretedTaxReturn:
     """Calculate an estimated tax return based on the provided parameters.
 
+    Every 2026 estimate is provisional pending verification against final
+    IRS instructions. The assumptions include one federal.provisional record
+    per applicable check, including Form 1040 line 16 (November 24, 2026).
+    Read each record in ``result.assumptions``.
+
     Federal 2026 estimate refusals use ``UnsupportedReturnError.code``.
     ``federal_missing_fact`` means a missing fact the caller can supply using
     the argument named by ``identifier``. ``federal_pending_guidance`` means
@@ -2512,6 +2519,11 @@ def evaluate_returns(
     allow_unvalidated: bool = False,
 ) -> pl.DataFrame:
     """Evaluate tax returns for a grid (cross) or aligned samples (zip) of inputs.
+
+    Every 2026 estimate is provisional pending verification against final
+    IRS instructions. The assumptions include one federal.provisional record
+    per applicable check, including Form 1040 line 16 (November 24, 2026).
+    Each batch row carries its records as JSON strings in ``assumptions``.
 
     Federal 2026 estimate refusals use ``UnsupportedReturnError.code``.
     ``federal_missing_fact`` means a missing fact the caller can supply using
@@ -3421,7 +3433,7 @@ def _graph_facts(
     tax_input: TaxReturnInput,
     state_facts: StateFactsArgument,
     allow_unvalidated: bool,
-) -> None:
+) -> _facts.FactRow:
     """Route a graph-only call and apply its state facts, held fixed throughout.
 
     A state return outside graph scope is refused unless ``allow_unvalidated``.
@@ -3438,6 +3450,7 @@ def _graph_facts(
     row = replace(row, engine="graph")
     _check_routed_facts(models, [row])
     _attach_facts(tax_input, models, row)
+    return row
 
 
 def _require_form_8995_at(tax_input: TaxReturnInput) -> None:
@@ -3454,12 +3467,41 @@ def _require_form_8995_at(tax_input: TaxReturnInput) -> None:
     GraphBackend().evaluate(tax_input, allow_unvalidated=True)
 
 
+def _recorded_rate(backend, tax_input, row, output, wrt=None):
+    """Read released conventions and rates from the same bound exact evaluator."""
+    evaluator, _ = backend._create_evaluator(tax_input)
+    result = backend._evaluate_point(tax_input, evaluator)
+    records = recorded_assumptions(
+        tax_input.itemized_deductions,
+        "graph",
+        row,
+        result._federal_itemizes,
+        tax_input.model_dump(),
+        tax_input._state_facts,
+        result._reported_lines,
+        _present_inputs(tax_input),
+        result._net_qbi,
+        result.federal_total_tax,
+    )
+    if wrt is None:
+        return MarginalRatesResult(
+            rates=backend._gradients_at(tax_input, evaluator, output),
+            assumptions=records,
+        )
+    return MarginalRateResult(
+        rate=backend._gradient_at(tax_input, evaluator, output, wrt),
+        assumptions=records,
+    )
+
+
 def _route_federal_rate(function):
     """Bind before defaults so an omitted business type stays distinguishable."""
     signature = inspect.signature(function)
 
     @functools.wraps(function)
     def dispatch(*args, **kwargs):
+        if type(kwargs.get("with_assumptions", False)) is not bool:
+            raise TypeError("with_assumptions must be a boolean")
         year = args[0] if args else kwargs.get("year")
         if getattr(year, "value", year) != 2026:
             return function(*args, **kwargs)
@@ -3540,8 +3582,14 @@ def marginal_rate(
     allow_unvalidated: bool = False,
     wrt: str = "w2_income",
     output: str = "total_tax",
-) -> float:
-    """Compute marginal tax rate via autodiff (graph backend only).
+    with_assumptions: bool = False,
+) -> float | MarginalRateResult:
+    """Compute a planning rate or a MarginalRateResult with .rate.
+
+    Pass ``with_assumptions=True`` for the rate result with ``assumptions``.
+    Otherwise a 2026 call emits one ``ProvisionalRateWarning`` because the
+    estimate uses draft IRS guidance. The detailed records include draft
+    worksheets reached only by a supported increasing direction.
 
     Federal 2026 estimate refusals use ``UnsupportedReturnError.code``.
     ``federal_missing_fact`` means a missing fact the caller can supply using
@@ -3623,11 +3671,14 @@ def marginal_rate(
 
     from .backends import require_available
 
-    _graph_facts(tax_input, state_facts, allow_unvalidated)
+    row = _graph_facts(tax_input, state_facts, allow_unvalidated)
     backend = require_available("graph")
-    _require_form_8995_at(tax_input)
+    if not with_assumptions:
+        _require_form_8995_at(tax_input)
 
     _require_differentiable(tax_input, wrt)
+    if with_assumptions:
+        return _recorded_rate(backend, tax_input, row, output, wrt)
     result = backend.gradient(tax_input, output, wrt, allow_unvalidated=True)
     if result is None:
         raise RuntimeError("Graph backend does not support autodiff")
@@ -3690,8 +3741,14 @@ def marginal_rates(
     state_facts: StateFactsArgument = None,
     allow_unvalidated: bool = False,
     output: str = "total_tax",
-) -> dict[str, float | None]:
-    """Compute marginal rates for every continuous public input.
+    with_assumptions: bool = False,
+) -> dict[str, float | None] | MarginalRatesResult:
+    """Compute planning rates or a MarginalRatesResult with .rates.
+
+    Pass ``with_assumptions=True`` for the rate result with ``assumptions``.
+    Otherwise a 2026 call emits one ``ProvisionalRateWarning`` because the
+    estimate uses draft IRS guidance. The detailed records include draft
+    worksheets reached only by a supported increasing direction.
 
     Federal 2026 estimate refusals use ``UnsupportedReturnError.code``.
     ``federal_missing_fact`` means a missing fact the caller can supply using
@@ -3769,10 +3826,11 @@ def marginal_rates(
 
     from .backends import require_available
 
-    _graph_facts(tax_input, state_facts, allow_unvalidated)
+    row = _graph_facts(tax_input, state_facts, allow_unvalidated)
     backend = require_available("graph")
+    if with_assumptions:
+        return _recorded_rate(backend, tax_input, row, output)
     _require_form_8995_at(tax_input)
-
     result = backend.gradients(tax_input, output, allow_unvalidated=True)
     if result is None:
         raise RuntimeError("Graph backend does not support autodiff")

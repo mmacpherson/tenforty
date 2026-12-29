@@ -2274,6 +2274,9 @@ class GraphBackend:
             )
 
         evaluator, _ = self._create_evaluator(tax_input)
+        return self._gradient_at(tax_input, evaluator, output, wrt)
+
+    def _gradient_at(self, tax_input, evaluator, output, wrt):
         _require_schedule_r_planning_fact(tax_input, evaluator)
         output_nodes = self._output_nodes(tax_input, output)
         _require_federal_planning_output(tax_input, output, output_nodes)
@@ -2343,6 +2346,9 @@ class GraphBackend:
             )
 
         evaluator, _ = self._create_evaluator(tax_input)
+        return self._gradients_at(tax_input, evaluator, output)
+
+    def _gradients_at(self, tax_input, evaluator, output):
         _require_schedule_r_planning_fact(tax_input, evaluator)
         output_nodes = self._output_nodes(tax_input, output)
         _require_federal_planning_output(tax_input, output, output_nodes)

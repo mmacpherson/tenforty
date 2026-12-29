@@ -577,10 +577,14 @@ def test_baselines_are_silent():
     ):
         result = evaluate_return(2026, **wages, **extra)
         assert baseline[0] in result.assumptions
-        assert {a.id for a in result.assumptions} == {
+        expected = {
             baseline[0].id,
             "federal.form_1040.line_12f.no_charity",
+            "federal.provisional.OrdinaryRoute",
         }
+        if extra.get("eitc_eligible"):
+            expected.add("federal.provisional.EICLookup")
+        assert {a.id for a in result.assumptions} == expected
         assert tf.evaluate_returns(2026, **wages, **extra)["assumptions"][
             0
         ].to_list() == [a.to_json() for a in result.assumptions]
@@ -594,11 +598,14 @@ def test_baselines_are_silent():
         (dict(qualified_overtime=500), "federal.schedule_1a.line_44.eligible_amounts"),
     ]:
         result = evaluate_return(2026, **wages, **args)
-        assert {a.id for a in result.assumptions} == {baseline[0].id, name} | (
-            set()
-            if "state_and_local_taxes" in args
-            else {"federal.form_1040.line_12f.no_charity"}
-        )
+        expected = {baseline[0].id, name, "federal.provisional.OrdinaryRoute"}
+        if "state_and_local_taxes" in args:
+            expected.add("federal.provisional.ItemizedWorksheet")
+        else:
+            expected.add("federal.form_1040.line_12f.no_charity")
+        if "social_security_benefits" in args:
+            expected.add("federal.provisional.SocialSecurityWorksheet")
+        assert {a.id for a in result.assumptions} == expected
 
 
 @pytest.mark.requires_graph

@@ -1851,6 +1851,26 @@ class Assumption(BaseModel):
         return cls.model_validate_json(encoded)
 
 
+class ProvisionalRateWarning(UserWarning):
+    """A planning rate depends on draft IRS guidance."""
+
+
+class MarginalRateResult(BaseModel):
+    """One planning rate and the records for its return and direction."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+    rate: float
+    assumptions: tuple[Assumption, ...]
+
+
+class MarginalRatesResult(BaseModel):
+    """Planning rates and the union of records for all available directions."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+    rates: dict[str, float | None]
+    assumptions: tuple[Assumption, ...]
+
+
 class SolveResult(BaseModel):
     """What ``solve_for_income(..., on_step="closer")`` found, with its miss.
 

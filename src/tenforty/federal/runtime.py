@@ -485,17 +485,23 @@ def _bind_inputs(
     )
 
 
+def _bound_runtime(loaded, prepared):
+    runtime = loaded.graph.runtime(_filing_status_to_runtime(prepared.filing_status))
+    for node, value in prepared.node_inputs.items():
+        runtime.set(node, value)
+    return runtime
+
+
 def _evaluate_prepared(
     loaded: LoadedDevelopmentYear,
     prepared: PreparedDevelopmentInputs,
     *,
+    runtime=None,
     additional_outputs: Mapping[str, str] | None = None,
 ) -> dict[str, float]:
     """Run one admitted row, checking all graph guards before reading outputs."""
-    runtime_status = _filing_status_to_runtime(prepared.filing_status)
-    runtime = loaded.graph.runtime(runtime_status)
-    for node_name, value in prepared.node_inputs.items():
-        runtime.set(node_name, value)
+    if runtime is None:
+        runtime = _bound_runtime(loaded, prepared)
 
     require_zero = _require_str_list(
         loaded.coverage.get("require_zero"),

@@ -1274,13 +1274,17 @@ _RESULT_NODES = {
 def _result(
     loaded: LoadedDevelopmentYear,
     prepared: PreparedDevelopmentInputs,
+    *,
+    runtime=None,
 ) -> InterpretedTaxReturn:
     nodes = _RESULT_NODES
     if prepared.state_tax_node:
         nodes = nodes | {"state_tax": prepared.state_tax_node}
     if prepared.legacy_itemized:
         nodes = nodes | {"itemizes": "us_schedule_a_Selected"}
-    lines = _evaluate_prepared(loaded, prepared, additional_outputs=nodes)
+    lines = _evaluate_prepared(
+        loaded, prepared, additional_outputs=nodes, runtime=runtime
+    )
     tax = lines["L24a"]
     state_tax = lines["state_tax"] if prepared.state_tax_node is not None else 0.0
     records = prepared.state_records

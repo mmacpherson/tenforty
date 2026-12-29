@@ -98,6 +98,39 @@ The figures below are for 2026.
 | ISO adjustments and other AMT income | The exemption runs out at $680,200 single or head, $1,280,400 joint or surviving spouse, $640,200 separate. The 28% band starts above $244,500 of ordinary AMT taxable income ($122,250 separate). |
 | Business profit | The one-business wage and property limit finishes phasing in at pre-QBI taxable income of $403,500 + $150,000 joint, $201,775 + $75,000 separate, $201,750 + $75,000 otherwise. The minimum deduction can still apply. |
 
+### Reading the provisional records
+
+Every 2026 estimate is provisional until verified against final IRS
+guidance. Form 1040 line 16 uses the November 24, 2026 draft instructions.
+An estimate with only $60,000 of wages has one draft check, `OrdinaryRoute`.
+The ordinary Medicare wage and charity conventions remain separate.
+
+A check applies when a change in the draft text could affect the reported
+figures, even if the final line is zero. A wage return using only the
+exemption and rates printed on final Form 6251 needs no draft AMT check.
+Reaching the exemption phaseout, an adjustment governed by the instructions
+or Part III adds `BaseAMT` even if line 11 stays zero. For example, for a
+single filer with wages alone, $500,000 is still at the full exemption
+and $500,000.01 enters the phaseout. Part III adds `PreferentialAMT` too.
+
+Read `result.assumptions` for a single return. Each batch row carries the
+same records as JSON strings in `assumptions`. A record with ID
+`federal.provisional.<check>` names the draft edition, the calculation it
+governs and the final IRS source to verify. Its value is the catalog check
+name. A check drops out when retired from the packaged catalog.
+
+```python
+import tenforty as tf
+
+result = tf.evaluate_return(year=2026, w2_income=60000)
+for record in result.assumptions:
+    if record.id.startswith("federal.provisional."):
+        print(record.text)
+
+detail = tf.marginal_rate(year=2026, w2_income=60000, with_assumptions=True)
+print(detail.rate, detail.assumptions)
+```
+
 The [final-instruction checks](#what-still-needs-final-instructions)
 identify the provisional calculations. A draft dependency carries through
 to any total that uses it. For example, even a wage-only calculation
@@ -346,6 +379,17 @@ Three claimable cases remain outside the estimate.
   adults and does not let losses in other categories hide positive income.
 
 ## Planning rates
+
+A plain 2026 call returns a number or a dictionary and emits one
+`tf.ProvisionalRateWarning`. Pass `with_assumptions=True` for
+`tf.MarginalRateResult` with `.rate` or `tf.MarginalRatesResult` with
+`.rates`. Both have `.assumptions` and omit that warning. For 2024 and
+2025 the option returns existing conventions without 2026 draft records.
+
+Rate details include checks used at the point and those entered by the
+increasing direction. At the simplified QBI threshold, for example,
+the point can use Form 8995 while an extra dollar of wages would require
+Form 8995-A. The vector reports the union across available directions.
 
 Private planning rates estimate the local change in a selected output
 per additional dollar of one supported input. For wages the dollar goes

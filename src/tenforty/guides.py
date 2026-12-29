@@ -570,7 +570,7 @@ def guide(*, year: int, state: str | None = None) -> TaxGuide:
         from .graph_scope import NO_INCOME_TAX_STATES
 
         states = ", ".join(sorted(s.value for s in NO_INCOME_TAX_STATES))
-        summary = f"Federal estimate with optional state income tax for {states}. Some 2026 worksheets remain provisional."
+        summary = f"Federal estimate with optional state income tax for {states}. Every 2026 result is provisional until verified against final IRS guidance. Line 16 uses draft Form 1040 instructions dated November 24, 2026. The assumptions name each applicable draft and final check. For rates, pass with_assumptions=True for those records or expect one ProvisionalRateWarning per call."
         if state:
             from .federal.projection import _year
             from .federal.states import _zero_routes

@@ -9,7 +9,7 @@ from tenforty.federal.preparation import (
 )
 from tenforty.federal.runtime import (
     DevelopmentRefusalError,
-    _filing_status_to_runtime,
+    _bound_runtime,
 )
 from tenforty.models import InterpretedTaxReturn
 
@@ -107,10 +107,12 @@ def _rate(exact, outputs, name, seeds):
 
 
 def _planning_runtime(loaded, prepared, values):
-    status = _filing_status_to_runtime(prepared.filing_status)
-    exact = loaded.graph.runtime(status)
-    for node, value in prepared.node_inputs.items():
-        exact.set(node, value)
+    exact = _bound_runtime(loaded, prepared)
+    _check_planning_fact(exact, prepared, values)
+    return exact
+
+
+def _check_planning_fact(exact, prepared, values):
     if (
         prepared.filing_status == "Married/Sep"
         and values["filer_65_or_older"]
@@ -123,7 +125,6 @@ def _planning_runtime(loaded, prepared, values):
             field="lived_with_spouse",
             condition="lived_with_spouse",
         )
-    return exact
 
 
 def _all_rates(exact, outputs, axes):
