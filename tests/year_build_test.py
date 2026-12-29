@@ -83,7 +83,7 @@ def test_development_2026_wage_contract():
     indiana = {key for key in inputs if key.startswith("in_it40_")}
     assert indiana == {
         "in_it40_" + k
-        for k in "After2011 AllocatedA Children CountyA CountyB Dependents FirstYear Ohio UiA Property Rent Transfer Treasury WageA".split()
+        for k in "After2011 AllocatedA EqualBusiness Place UnitsA Children CountyA CountyB Dependents FirstYear Ohio UiA Property Rent Transfer Treasury WageA".split()
     }
     assert indiana <= set(coverage["excluded_inputs_zero"])
     va = {name for name in inputs if name.startswith("va_760_")}
@@ -134,6 +134,8 @@ def test_development_2026_wage_contract():
             "SpecialEligible",
             "OtherUnearned",
             "Students",
+            "OtherDependents",
+            "UnderSix",
             "Treasury",
             "OtherMuni",
             "Medical",

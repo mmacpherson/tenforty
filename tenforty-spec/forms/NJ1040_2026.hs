@@ -8,7 +8,7 @@ import StateTaxTable
 import TenForty
 
 njInputs :: [Text]
-njInputs = map ("nj_1040_" <>) ["Age62", "Partner62", "PartnerPension", "PartnerOther", "Students", "Treasury", "OtherMuni", "Medical", "Property", "Rent", "AgeOnly", "OtherUnearned", "SpecialEligible", "WageAdd", "IraA", "IraB", "ValueA", "ValueB", "BasisA", "BasisB", "Contributed", "Recovered", "Employer", "Expected"]
+njInputs = map ("nj_1040_" <>) ["Age62", "Partner62", "PartnerPension", "PartnerOther", "Students", "OtherDependents", "UnderSix", "Treasury", "OtherMuni", "Medical", "Property", "Rent", "AgeOnly", "OtherUnearned", "SpecialEligible", "WageAdd", "IraA", "IraB", "ValueA", "ValueB", "BasisA", "BasisB", "Contributed", "Recovered", "Employer", "Expected"]
 
 -- Page 63, columns 1/3 and 2/4/5 respectively.
 single, joint :: Table
@@ -35,6 +35,8 @@ nj1040_2026 = form "nj_1040" 2026 $ do
   other <- keyInput "PartnerPension" "pension" "Joint spouse share of taxable pension"
   partnerOther <- keyInput "PartnerOther" "other_income" "Joint spouse share of line 27 other than pension"
   students <- keyInput "Students" "college" "Dependent students qualifying for line 12"
+  others <- keyInput "OtherDependents" "count" "Dependents on lines 10 and 11 beyond federal CTC children"
+  young <- keyInput "UnderSix" "count" "Dependents born in 2021 or later on lines 10 and 11"
   treasury <- keyInput "Treasury" "interest" "Direct US obligation interest"
   muni <- keyInput "OtherMuni" "interest" "Other-state municipal bond interest"
   medical <- keyInput "Medical" "paid" "Eligible unreimbursed medical expenses"
@@ -88,8 +90,8 @@ nj1040_2026 = form "nj_1040" 2026 $ do
   _ <- interior "L20b" "excluded" (recovered .+. exemptA .+. exemptB)
   let eligible = age .+. partner
       aged = fed "us_schedule_1a" "Filer65" .+. fed "us_schedule_1a" "Spouse65"
-      children = fed "us_form_8812" "L4" .+. students
-  exemptions <- interior "L13" "exemptions" (amount 1000 2000 1000 .+. (aged .+. fed "wages" "FilerBlind" .+. students) .*. rate 1000 .+. children .*. rate 1500)
+      dependents = fed "us_form_8812" "L4" .+. others
+  exemptions <- interior "L13" "exemptions" (amount 1000 2000 1000 .+. (aged .+. fed "wages" "FilerBlind" .+. students) .*. rate 1000 .+. dependents .*. rate 1500)
   taxable <- interior "L16a" "interest" (fed "us_schedule_b" "L4" .-. treasury .+. muni)
   _ <- interior "L16b" "exempt" (fed "wages" "L2a" .-. muni .+. treasury)
   business <- interior "L18" "business" (max0 (income "L3"))
@@ -158,13 +160,17 @@ nj1040_2026 = form "nj_1040" 2026 $ do
   taxB <- interior "H6B" "credit" (tax base)
   savings <- interior "H7" "saving" (taxB .-. taxA)
   taken <- interior "L41" "deduction" (ifGte savings credit limited zero)
-  _ <- interior "L42" "taxable" (base .-. taken)
+  taxableIncome <- interior "L42" "taxable" (base .-. taken)
   liability <- interior "L43" "tax" (ifGte savings credit taxA taxB)
   relief <- interior "L56" "credit" (ifPos paid (ifGte savings credit zero credit) zero)
   -- Pages 42-43. AgeOnly requires age 18+, no dependent claim and
   -- no qualifying child. Retain the federal financial tests.
   eic <- interior "L58" "eic" (ifPos ageOnly (ifPos (fed "refunds" "BeforeBar") (dollars 266) zero) (fed "refunds" "L27a" .*. rate 0.4))
-  refunds <- interior "L66" "refunds" (relief .+. eic)
+  -- NJ-1040 p. 44. The worksheet uses zero for a blank line 42.
+  let band ceiling' value = ifGte (dollars ceiling') taxableIncome (dollars value)
+      perChild = band 30000 1250 (band 40000 1000 (band 50000 750 (band 60000 500 (band 80000 250 zero))))
+  childCredit <- interior "L65" "child" (amount 1 1 0 .*. (young ./. dollars 1) .*. (perChild ./. dollars 1))
+  refunds <- interior "L66" "refunds" (relief .+. eic .+. childCredit)
   balance <- interior "Net" "balance" (liability .-. refunds)
   _ <- interior "L67" "due" (max0 balance)
   _ <- interior "L68" "overpayment" (max0 (refunds .-. liability))

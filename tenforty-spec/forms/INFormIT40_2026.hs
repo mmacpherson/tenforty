@@ -7,7 +7,7 @@ import Data.Text (Text, pack)
 import TenForty
 
 indianaInputs :: [Text]
-indianaInputs = map ("in_it40_" <>) ["Treasury", "Ohio", "After2011", "Rent", "Property", "FirstYear", "CountyA", "CountyB", "AllocatedA", "UiA", "Dependents", "Children", "WageA", "Transfer"]
+indianaInputs = map ("in_it40_" <>) ["Treasury", "Ohio", "After2011", "Rent", "Property", "FirstYear", "CountyA", "CountyB", "AllocatedA", "EqualBusiness", "Place", "UnitsA", "UiA", "Dependents", "Children", "WageA", "Transfer"]
 
 -- Published CT-40 chart, page 2, https://forms.in.gov/Download.aspx?id=17279
 -- Rates in millionths, in county-code order from Adams (01) to Whitley (92).
@@ -28,6 +28,9 @@ it40 = form "in_it40" 2026 $ do
   countyA <- keyInput "CountyA" "county" "Filer January 1 Indiana residence code"
   countyB <- keyInput "CountyB" "county" "Spouse January 1 Indiana residence code, or filer code for one column"
   allocatedA <- keyInput "AllocatedA" "allocated" "Filer share of bank interest, dividends, stock gains and taxable private distributions"
+  equalBusiness <- keyInput "EqualBusiness" "equal" "Split net Schedule C income equally across CT-40 columns"
+  manual <- keyInput "Place" "manual" "Use the supplied placement of whole dependent exemptions"
+  unitsA <- keyInput "UnitsA" "amount" "Dependent exemptions assigned to the filer"
   uiA <- keyInput "UiA" "unemployment" "Filer share of unemployment after Schedule 2 line 10"
   dependents <- keyInput "Dependents" "count" "Indiana Schedule 3 dependent count"
   children <- keyInput "Children" "count" "IN-DEP box E count"
@@ -73,11 +76,16 @@ it40 = form "in_it40" 2026 $ do
   rateB <- interior "RateB" "county" (countyRate countyB)
   let split = max0 (countyA .-. countyB) .+. max0 (countyB .-. countyA)
       own = dollars 1000 .+. (agedA .+. blind) .*. rate 1000 .+. senior agedA
-      incomeA = wageA .+. allocatedA .+. uiA .-. (renter .+. owner) .*. rate 0.5
-      column x y = ifPos split (ifPos transfer (max0 (x .+. minE zero y)) x) x
+      business = ifPos equalBusiness ((fed "us_schedule_1" "L3" .-. fed "us_schedule_se" "L13" .-. fed "us_schedule_se_b" "L13") .*. rate 0.5) (fed "us_schedule_1" "FirstBusiness" .-. fed "us_schedule_se" "L13")
+      -- Allocate the unrounded income. Each CT-40 entry rounds separately
+      -- after the offset, so their sum need not equal IT-40 line 7.
+      combined = fed "us_1040" "L11a" .-. benefits .-. treasury .-. renter .-. owner .-. exemptions
+      incomeA = wageA .+. allocatedA .+. business .+. uiA .-. (renter .+. owner) .*. rate 0.5
+      signedRound x = roundE (max0 x) .-. roundE (max0 (zero .-. x))
+      column x y = ifPos split (ifPos transfer (roundE (max0 (x .+. minE zero y))) (signedRound x)) x
       tax r x = roundE (max0 x .*. (r ./. dollars 1))
       cost x =
-        let y = base .-. x
+        let y = combined .-. x
          in tax rateA (column x y) .+. tax rateB (column y x)
   available <- interior "Available" "primary" (incomeA .-. own)
   -- Use whole $1,000 and $1,500 pieces, including the first-year piece.
@@ -93,11 +101,11 @@ it40 = form "in_it40" 2026 $ do
         chosen <- interior (label "Share") "primary" (ifPos (best .-. candidate) amount placement)
         lower <- interior (label "Min") "county" (smallerOf candidate best)
         pure (lower, chosen)
-  (_, piecesA) <- foldM consider (initial, zero) [(i, j) | i <- [0 .. 4 :: Integer], j <- [0 .. 5], i + j > 0]
-  exemptA <- interior "ExA" "primary" (ifPos split (own .+. piecesA) exemptions)
+  (_, minimumA) <- foldM consider (initial, zero) [(i, j) | i <- [0 .. 4 :: Integer], j <- [0 .. 5], i + j > 0]
+  exemptA <- interior "ExA" "primary" (ifPos split (own .+. ifPos manual unitsA minimumA) exemptions)
   _ <- interior "ExB" "spouse" (exemptions .-. exemptA)
   rawA <- interior "RawA" "primary" (ifPos split (incomeA .-. exemptA) base)
-  rawB <- interior "RawB" "spouse" (base .-. rawA)
+  rawB <- interior "RawB" "spouse" (ifPos split (combined .-. rawA) zero)
   a <- interior "C1A" "primary" (column rawA rawB)
   b <- interior "C1B" "spouse" (column rawB rawA)
   taxA <- interior "C3A" "primary" (tax rateA a)
