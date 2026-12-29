@@ -123,7 +123,7 @@ va760 = form "va_760" 2026 $ do
   credit <- interior "Adj16b" "eitc" (roundE (eic .*. rate 0.2))
   limited <- interior "Limited" "allowed" (smallerOf lic net)
   _ <- interior "Tie" "tie" (ifPos credit (ifGte limited credit (ifGte credit limited one zero) zero) zero)
-  let choose low refundable automatic = ifPos option (ifGte option (dollars 3) refundable (ifGte option (dollars 2) low zero)) automatic
+  let choose low refundable = ifPos option (ifGte option (dollars 3) refundable (ifGte option (dollars 2) low zero))
   chosen <- interior "L23" "credit" (choose limited credit (greaterOf limited credit))
   nonref <- interior "Nonref" "nonrefundable" (choose limited zero (ifPos (limited .-. credit) limited zero))
   _ <- interior "After" "after" (net .-. nonref)
