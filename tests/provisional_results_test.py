@@ -256,3 +256,35 @@ def test_split_business_details_share_one_released_point(year, monkeypatch):
     assert calls == [1]
     assert detailed.rates == old
     assert detailed.assumptions == records
+
+
+def test_record_editions_match_archived_irs_footers():
+    """Check the dates printed on PDF page 2 after each draft cover.
+
+    Forms print Created at lower right. The
+    instructions and Pub 503 print the edition at lower left. The source
+    inventory pins the downloaded bytes and the line in each retrieval log.
+    """
+    import csv
+    from collections import defaultdict
+    from datetime import datetime
+    from pathlib import Path
+
+    inventory = Path(__file__).parent / "fixtures" / "irs-draft-editions-2026.csv"
+    editions = defaultdict(list)
+    with inventory.open(encoding="utf-8", newline="") as stream:
+        rows = list(csv.DictReader(stream))
+    assert len({r["sha256"] for r in rows}) == len(rows) == 12
+    for row in rows:
+        assert row["pdf_page"] == "2"
+        assert row["url"].startswith("https://www.irs.gov/pub/irs-dft/")
+        assert len(bytes.fromhex(row["sha256"])) == 32
+        footer = row["footer"]
+        fmt = "Created %m/%d/%y" if footer.startswith("Created") else "%b %d, %Y"
+        date = datetime.strptime(footer, fmt)
+        edition = f"{date:%B} {date.day}, {date.year}"
+        for check in row["checks"].split():
+            editions[check].append(f"{row['label']} ({edition})")
+    assert {key: " and ".join(parts) for key, parts in editions.items()} == {
+        key: description for key, (description, _) in provisional.SOURCES.items()
+    }
