@@ -74,6 +74,7 @@ executable tenforty-compile
     ARAR1000F_2025
     AZForm140_2024
     AZForm140_2025
+    AZForm140_2026
     CA540_2024
     CA540_2025
     CAFTB3506_2024
@@ -415,6 +416,7 @@ test-suite tenforty-spec-test
     ARAR1000F_2025
     AZForm140_2024
     AZForm140_2025
+    AZForm140_2026
     CA540_2024
     CA540_2025
     CAFTB3506_2024

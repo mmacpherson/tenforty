@@ -1,6 +1,7 @@
 -- | The release boundary belongs to the year, not to individual forms.
 module YearCatalog (Stage (..), Coverage (..), BuiltYear (..), YearSet (..), catalog, selectYear, validateYear, releasedSets) where
 
+import AZForm140_2026 (az140)
 import AllForms (allForms)
 import Control.Monad (forM_, unless, when)
 import Data.Aeson (Value, object, (.=))
@@ -43,7 +44,7 @@ catalog :: [YearSet]
 catalog =
   [ released 2024,
     released 2025,
-    YearSet 2026 (Development WageHouseholds) (wageForms ++ zeroTaxForms ++ [("nj_1040_2026.json", nj1040_2026), ("in_it40_2026.json", it40), ("va_760_2026.json", va760)])
+    YearSet 2026 (Development WageHouseholds) (wageForms ++ zeroTaxForms ++ [("nj_1040_2026.json", nj1040_2026), ("in_it40_2026.json", it40), ("va_760_2026.json", va760), ("az_140_2026.json", az140)])
   ]
   where
     released y = YearSet y Released (filter (isSuffixOf ("_" ++ show y ++ ".json") . fst) allForms)
