@@ -80,7 +80,7 @@ def _request(row):
         Age62=age >= 62,
         Partner62=joint and spouse >= 62,
         PartnerPension=0,
-        PartnerOther=0,
+        EligibleOther=0,
         Students=students,
         OtherDependents=students,
         UnderSix=0,
@@ -92,6 +92,10 @@ def _request(row):
         AgeOnly=age_only,
     )
     if joint and state["Age62"] != state["Partner62"]:
+        # The original mixed-age cases stipulate no investment items beyond interest.
+        for field in INVESTMENTS:
+            assert federal[field] == 0
+            del federal[field]
         state["owners"] = dict(
             wages_p=amount("w_primary"),
             wages_s=amount("w_spouse"),
@@ -207,7 +211,7 @@ spouse_65_or_older lived_with_spouse filer_self_employment_income spouse_self_em
 filer_social_security_wages spouse_social_security_wages self_employment_income""".split()
 )
 NJ_FIELDS = set(
-    """Age62 Partner62 PartnerPension PartnerOther Students OtherDependents UnderSix Treasury OtherMuni Medical Property Rent AgeOnly OtherUnearned SpecialEligible owners same_home box16 deferral_403b ira_accounts pension_plan""".split()
+    """Age62 Partner62 PartnerPension EligibleOther Students OtherDependents UnderSix Treasury OtherMuni Medical Property Rent AgeOnly OtherUnearned SpecialEligible owners same_home box16 deferral_403b ira_accounts pension_plan""".split()
 )
 
 
@@ -220,10 +224,23 @@ def _refuse(field):
 
 
 def _scope(federal, state):
+    owners = state.get("owners", {})
+    if not isinstance(owners, dict):
+        _refuse("owners")
+    if federal["filing_status"] == STATUS["J"] and (
+        federal.get("self_employment_income")
+        or any(k in owners and owners[k] is None for k in ("business_p", "business_s"))
+    ):
+        _refuse("business_owner")
     for facts, fields in ((federal, FEDERAL_FIELDS), (state, NJ_FIELDS)):
         for field in sorted(facts.keys() - fields):
             _refuse(field)
-    for field in ("SpecialEligible", "OtherUnearned", "PartnerPension", "PartnerOther"):
+    for field in (
+        "SpecialEligible",
+        "OtherUnearned",
+        "PartnerPension",
+        "EligibleOther",
+    ):
         if state.get(field):
             _refuse(field)
     if state.get("Rent") and state.get("Property"):
@@ -280,16 +297,48 @@ def _scope(federal, state):
         and state.get("same_home") is not True
     ):
         _refuse("same_home")
-    if federal["filing_status"] == STATUS["J"] and state["Age62"] != state["Partner62"]:
-        for key in (
-            "ordinary_dividends",
-            "qualified_dividends",
-            "long_term_capital_gains",
-            "short_term_capital_gains",
-            "rental_income",
-        ):
-            if federal.get(key):
-                _refuse(key)
+
+
+INVESTMENTS = (
+    "ordinary_dividends",
+    "long_term_capital_gains",
+    "short_term_capital_gains",
+    "rental_income",
+)
+
+
+def _share(value, field, *, signed=False):
+    if type(value) not in (int, Decimal, float) or not Decimal(str(value)).is_finite():
+        _refuse(field)
+    amount = Decimal(str(value))
+    if not signed and amount < 0:
+        _refuse(field)
+    _money(abs(amount), field)
+    return amount
+
+
+def _eligible_investments(federal, shares, side):
+    """Use the older spouse's own net per category, including half of joint items."""
+    if federal.get("qualified_dividends", 0) > federal.get("ordinary_dividends", 0):
+        _refuse("ordinary_dividends")
+    older = {}
+    for name in INVESTMENTS:
+        total = federal.get(name, 0)
+        if name not in shares and name not in federal:
+            older[name] = 0
+            continue
+        split = shares.get(name)
+        if not isinstance(split, tuple) or len(split) != 3:
+            _refuse(name)
+        amounts = [_share(v, name, signed=name != "ordinary_dividends") for v in split]
+        if sum(amounts) != Decimal(str(total)):
+            _refuse(name)
+        older[name] = amounts[side] + amounts[2] / 2
+    return (
+        older["ordinary_dividends"]
+        + max(0, older["long_term_capital_gains"] + older["short_term_capital_gains"])
+        + max(0, older["rental_income"])
+    )
 
 
 @dataclass(frozen=True)
@@ -435,20 +484,22 @@ def _state_inputs(federal, state):
         federal["filing_status"] == STATUS["J"]
         and inputs["Age62"] != inputs["Partner62"]
     ):
-        for field in OWNER_FIELDS:
-            if shares.get(field) is None:
-                raise DevelopmentRefusalError(
-                    "Supply amounts for each spouse and ownership of other income for NJ retirement exclusions",
-                    stage="prepare",
-                    field=field,
-                )
+        if shares.keys() - set(OWNER_FIELDS) - set(INVESTMENTS):
+            _refuse("owners")
+        investments = _eligible_investments(
+            federal, shares, 0 if inputs["Age62"] else 1
+        )
+        shares = {
+            key: _share(shares.get(key), key, signed=key.startswith("business_"))
+            for key in OWNER_FIELDS
+        }
         totals = dict(
             wages=box16,
-            pension=federal["taxable_pensions"],
+            pension=federal.get("taxable_pensions", 0),
             business=federal.get("filer_self_employment_income", 0)
             + federal.get("spouse_self_employment_income", 0)
             + federal.get("self_employment_income", 0),
-            other=federal["taxable_interest"]
+            other=federal.get("taxable_interest", 0)
             - inputs.get("Treasury", 0)
             + inputs.get("OtherMuni", 0)
             + inputs.get("OtherUnearned", 0),
@@ -463,21 +514,23 @@ def _state_inputs(federal, state):
                     stage="prepare",
                     field=kind,
                 )
-        for key in OWNER_FIELDS:
-            if shares[key] < 0:
-                _refuse(key)
         for side, owner in (("p", "filer"), ("s", "spouse")):
             if shares["business_" + side] != federal.get(
                 owner + "_self_employment_income", 0
             ):
                 _refuse("business_" + side)
         inputs["PartnerPension"] = shares["pension_s"]
-        inputs["PartnerOther"] = (
-            shares["wages_s"]
-            + shares["business_s"]
-            + shares["other_s"]
-            + Decimal(shares["other_joint"]) / 2
+        eligible = "p" if inputs["Age62"] else "s"
+        amount = (
+            shares["wages_" + eligible]
+            + max(0, shares["business_" + eligible])
+            + shares["other_" + eligible]
+            + shares["other_joint"] / 2
+            + investments
         )
+        if Decimal(str(float(amount))) != amount:
+            _refuse("owners")
+        inputs["EligibleOther"] = amount
     return inputs
 
 
@@ -486,6 +539,9 @@ def _evaluate(federal, state, *, lines=None):
     if lines is None and type(federal.get("eitc_eligible")) is not bool:
         _refuse("eitc_eligible")
     _scope(federal, state)
+    mixed = (
+        federal["filing_status"] == STATUS["J"] and state["Age62"] != state["Partner62"]
+    )
     state = _state_inputs(federal, state)
     _, _, prepared, _, _ = _checked_projection(**federal)
     loaded = _year()
@@ -494,11 +550,27 @@ def _evaluate(federal, state, *, lines=None):
         for k, v in state.items()
     }
     assert all(prepared.node_inputs[k] == 0 for k in overrides)
-    return _evaluate_prepared(
+    values = _evaluate_prepared(
         loaded,
         replace(prepared, node_inputs=prepared.node_inputs | overrides),
         additional_outputs=(lines or LINES) | {"required": "nj_1040_Required"},
     )
+
+    readings = []
+    if mixed:
+        readings.extend(
+            (
+                "nj.28a.eligible_pension",
+                "nj.worksheet_d.eligible_share",
+                "nj.worksheet_d.own_category_floor",
+            )
+        )
+    if state["Age62"] or state["Partner62"]:
+        readings.extend(
+            ("nj.worksheet_d.total_income", "nj.worksheet_d.unused_exclusion")
+        )
+    values["readings"] = tuple(readings)
+    return values
 
 
 STATE_ONLY = {f"NJ26-C1-M-TI{income}" for income in (999999, 1000000, 1000001)}
@@ -626,7 +698,7 @@ def _worksheet_request(row):
         Age62=int(row["primary_age"]) >= 62,
         Partner62=status == "J" and int(row["spouse_age"]) >= 62,
         PartnerPension=0,
-        PartnerOther=0,
+        EligibleOther=0,
         Students=0,
         OtherDependents=0,
         UnderSix=0,
