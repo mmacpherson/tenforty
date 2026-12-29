@@ -122,7 +122,7 @@ can still be calculated for the subsets below.
 | `state_adjustment` | Refused | These state estimates have no adjustments. Leave at zero. |
 | `backend` | Subset | Use auto or graph. OpenTaxSolver has no 2026 return. |
 | `allow_unvalidated` | Refused | Cannot make an unavailable state or year selectable. Either Boolean value leaves the federal scope unchanged. |
-| `on_error` | Accepted | Scalar and batch estimates accept raise, warn and ignore. Unsupported returns raise under all three policies. |
+| `on_error` | Computes | Scalar and batch estimates accept raise, warn and ignore. Unsupported returns raise under all three policies. |
 
 ### Income and investments
 
