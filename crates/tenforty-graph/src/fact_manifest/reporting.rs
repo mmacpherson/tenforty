@@ -44,6 +44,7 @@ struct RawConceptRef {
 #[serde(rename_all = "snake_case", deny_unknown_fields)]
 enum RawReportCondition {
     Always(bool),
+    ForcedItemized(bool),
     All(Vec<RawReportCondition>),
     Any(Vec<RawReportCondition>),
     Not(Box<RawReportCondition>),
@@ -56,6 +57,7 @@ enum RawReportCondition {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) enum ReportCondition {
     Always,
+    ForcedItemized,
     All(Vec<ReportCondition>),
     Any(Vec<ReportCondition>),
     Not(Box<ReportCondition>),
@@ -162,6 +164,13 @@ impl Scope<'_> {
     fn condition(&self, raw: RawReportCondition) -> Result<ReportCondition, ManifestError> {
         Ok(match raw {
             RawReportCondition::Always(true) => ReportCondition::Always,
+            RawReportCondition::ForcedItemized(true) => ReportCondition::ForcedItemized,
+            RawReportCondition::ForcedItemized(false) => {
+                return Err(ManifestError::ConditionError(format!(
+                    "reported_when in {} declares forced_itemized: false",
+                    self.owner
+                )));
+            }
             RawReportCondition::Always(false) => {
                 return Err(ManifestError::ConditionError(format!(
                     "reported_when in {} declares always: false",

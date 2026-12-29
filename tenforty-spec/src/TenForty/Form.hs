@@ -422,6 +422,7 @@ checkObligations form =
     requestConcept c = maybe False ((/= Concepts.Derived) . conceptMeaning) (Map.lookup c catalogue)
     validReportCondition condition = case condition of
       ReportAlways -> True
+      ReportForcedItemized -> True
       ReportAll cs -> not (null cs) && all validReportCondition cs
       ReportAny cs -> not (null cs) && all validReportCondition cs
       ReportNot x -> validReportCondition x

@@ -87,7 +87,7 @@ def _validate_report_condition(
     if not isinstance(condition, dict) or len(condition) != 1:
         raise ValueError("invalid reported_when condition")
     ((kind, operand),) = condition.items()
-    if kind == "always":
+    if kind in ("always", "forced_itemized"):
         valid = operand is True
     elif kind in ("all", "any"):
         valid = isinstance(operand, list) and bool(operand)

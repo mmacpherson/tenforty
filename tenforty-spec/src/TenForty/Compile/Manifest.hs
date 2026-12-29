@@ -244,6 +244,7 @@ inputInvariantEntry req =
 reportConditionEntry :: ReportCondition -> Value
 reportConditionEntry c = case c of
   ReportAlways -> object ["always" .= True]
+  ReportForcedItemized -> object ["forced_itemized" .= True]
   ReportAll cs -> object ["all" .= map reportConditionEntry cs]
   ReportAny cs -> object ["any" .= map reportConditionEntry cs]
   ReportNot x -> object ["not" .= reportConditionEntry x]

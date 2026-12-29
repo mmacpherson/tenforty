@@ -195,7 +195,7 @@ cause. [New York](states/NY.md) has the full list of facts, assumptions and gaps
 | NY whole dollars | Precision | Every NY return | Line 39 and the money lines in whole dollars, as the form requires; OTS keeps cents |
 | NY Schedule 1 income | Our OTS mapping | NY with `schedule_1_income` | Less NY tax when part of it is exempt (Social Security, a state tax refund): graph subtracts the part outside `state_facts.NY(taxable_other_income=...)`; OTS taxes it all |
 | MAP-NY-DEPENDENTS | Our OTS mapping | NY with `num_dependents` | $1,000 less NY taxable income per dependent (line 36), and a household credit that counts dependents. Our OTS map passes neither. In 2025 two exemptions at $223,793 of separate-filer NY AGI switch worksheet 8 to 7 and cut tax by [$430](states/NY.md#differences-from-ots) |
-| VA-EMPTY-ITEMIZED | OTS input limitation | Forced `"Itemized"` with zero expenses | OTS takes the standard deduction. Graph follows the federal election, raising taxable income by up to $8,500 (2024) or $8,750 (2025), double for joint filers. [Pass Virginia Schedule A line 19 explicitly](states/VA.md#forced-itemizing-with-zero-expenses) because graph silently uses zero here if omitted |
+| VA-EMPTY-ITEMIZED | OTS input limitation | Forced `"Itemized"` with zero expenses | OTS takes the standard deduction. Graph follows the federal election, raising taxable income by up to $8,500 (2024) or $8,750 (2025), double for joint filers. [Pass Virginia Schedule A line 19 explicitly](states/VA.md#forced-itemizing-with-zero-expenses) or graph uses zero and reports `va.itemized_deductions.zero_assumed` |
 
 **Outside auto today: `state_adjustment`.** It is deprecated:
 a nonzero value emits a `DeprecationWarning`, and we recommend against new use.

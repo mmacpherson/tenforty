@@ -13,7 +13,7 @@
         "schema_version": 3,
         "year": 2024,
         "sha256": "e6ab6953d906e97877d00ec597796756b78c730c2afcdbceb45523825ed63799",
-        "manifest_sha256": "1b08f61be2ec64899db1b1593ec02cf82bd6a226e7ee61ef78ccbb27bf711b9a"
+        "manifest_sha256": "37e223ecf450d9d00d6cfb7175d3b0c957df786af3aec5d9ca58a0ff4faddd51"
       },
       "2025": {
         "form_id": "resolved",
@@ -21,7 +21,7 @@
         "schema_version": 3,
         "year": 2025,
         "sha256": "7a3b0409ea2a775cc4d9a88e5a8f69197ccd793450ed361425af571868accb86",
-        "manifest_sha256": "7274e5793f33979a3d06f9d3025fbfc97ac7b5ca0d08a32a3f9777f8d4f4479c"
+        "manifest_sha256": "3cae9c32b0e79b20cd7ce7b083274d01e969839a3985414b0a25da6f95199989"
       }
     }
   },
@@ -3579,6 +3579,11 @@
             "id": "va.age_deduction.no_social_security_in_exempt_income",
             "node": "va_760_ReportNoSocialSecurity",
             "text": "The age deduction's income test uses adjusted federal AGI, which excludes taxable Social Security and Tier 1 benefits. None of the exempt part of schedule_1_income is taken to be Social Security, so the test uses the full federal AGI and the deduction may be understated. Pass state_facts.VA(taxable_social_security=...) with the Social Security part."
+          },
+          {
+            "id": "va.itemized_deductions.zero_assumed",
+            "forced_itemized": true,
+            "text": "Virginia follows the federal itemizing election (Form 760 lines 10-11). The federal itemized deductions supplied are zero, so Virginia Schedule A line 19 is taken as zero. Pass state_facts.VA(itemized_deductions=...) to give a different amount."
           }
         ],
         "2025": [
@@ -3631,6 +3636,11 @@
             "id": "va.age_deduction.no_social_security_in_exempt_income",
             "node": "va_760_ReportNoSocialSecurity",
             "text": "The age deduction's income test uses adjusted federal AGI, which excludes taxable Social Security and Tier 1 benefits. None of the exempt part of schedule_1_income is taken to be Social Security, so the test uses the full federal AGI and the deduction may be understated. Pass state_facts.VA(taxable_social_security=...) with the Social Security part."
+          },
+          {
+            "id": "va.itemized_deductions.zero_assumed",
+            "forced_itemized": true,
+            "text": "Virginia follows the federal itemizing election (Form 760 lines 10-11). The federal itemized deductions supplied are zero, so Virginia Schedule A line 19 is taken as zero. Pass state_facts.VA(itemized_deductions=...) to give a different amount."
           }
         ]
       },

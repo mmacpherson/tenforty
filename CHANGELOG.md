@@ -1,5 +1,9 @@
 ## [Unreleased]
 
+- **Virginia, 2024 and 2025.** If you force itemizing with zero federal
+  expenses and omit the Virginia amount, the result now records the zero
+  deduction on Virginia Schedule A line 19. Tax figures stay the same.
+
 ## [2025.16] - 2026-12-29
 
 ### Changes that can affect an existing calculation

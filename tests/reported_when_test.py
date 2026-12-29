@@ -152,6 +152,9 @@ REFUSED = {
     "empty_value": lambda m: _entry(m, "NY", 0).update(value=" "),
     "empty_message": lambda m: _entry(m, "NY", 0).update(message=""),
     "always_false": lambda m: _entry(m, "NY", 0).update(when={"always": False}),
+    "forced_itemized_false": lambda m: _entry(m, "VA", 0).update(
+        when={"forced_itemized": False}
+    ),
     "empty_all": lambda m: _entry(m, "NY", 1).update(when={"all": []}),
     "empty_any": lambda m: _entry(m, "MI", 1)["when"]["all"].__setitem__(
         0, {"any": []}
