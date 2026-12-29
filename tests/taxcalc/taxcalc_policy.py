@@ -334,14 +334,24 @@ def _f19_deduction_choice_rule(
     # deduction displaces only zero-rate gains. The reference-selection check
     # below already refuses those cases; when TaxCalc kept the standard
     # deduction anyway, the tie is the same. Tax is still compared.
-    if _ordinary_income(case) > std:
-        return {}
     if (
         reference is None
         or reference.get("standard_deduction") != std
         or reference.get("itemized_deduction") != 0.0
     ):
         return {}
+    ordinary = _ordinary_income(case)
+    if ordinary > std:
+        # Schedule 1 line 15 reduces ordinary income before line 12.
+        # Extend the tie only when the reference shows zero income tax
+        # and no QBI deduction that could itself change with the election.
+        if (
+            case.get("se", 0.0) <= 0
+            or ordinary - 0.5 * reference.get("se_tax", 0.0) > std
+            or reference.get("income_tax") != 0
+            or reference.get("qbi_deduction") != 0
+        ):
+            return {}
     difference = min(
         case.get("itemized", 0.0) - std,
         max(0.0, reference["taxable_income"]),
