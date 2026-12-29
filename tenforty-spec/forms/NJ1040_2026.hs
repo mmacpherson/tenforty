@@ -8,7 +8,7 @@ import StateTaxTable
 import TenForty
 
 njInputs :: [Text]
-njInputs = map ("nj_1040_" <>) ["Age62", "Partner62", "PartnerPension", "PartnerOther", "Students", "OtherDependents", "UnderSix", "Treasury", "OtherMuni", "Medical", "Property", "Rent", "AgeOnly", "OtherUnearned", "SpecialEligible", "WageAdd", "IraA", "IraB", "ValueA", "ValueB", "BasisA", "BasisB", "Contributed", "Recovered", "Employer", "Expected"]
+njInputs = map ("nj_1040_" <>) ["Age62", "Partner62", "PartnerPension", "EligibleOther", "Students", "OtherDependents", "UnderSix", "Treasury", "OtherMuni", "Medical", "Property", "Rent", "AgeOnly", "OtherUnearned", "SpecialEligible", "WageAdd", "IraA", "IraB", "ValueA", "ValueB", "BasisA", "BasisB", "Contributed", "Recovered", "Employer", "Expected"]
 
 -- Page 63, columns 1/3 and 2/4/5 respectively.
 single, joint :: Table
@@ -33,7 +33,7 @@ nj1040_2026 = form "nj_1040" 2026 $ do
   age <- keyInput "Age62" "primary" "Filer age 62 or older"
   partner <- keyInput "Partner62" "spouse" "Joint spouse age 62 or older"
   other <- keyInput "PartnerPension" "pension" "Joint spouse share of taxable pension"
-  partnerOther <- keyInput "PartnerOther" "other_income" "Joint spouse share of line 27 other than pension"
+  eligibleOther <- keyInput "EligibleOther" "other_income" "Older spouse non-pension income on mixed-age joint returns, own net floored per category"
   students <- keyInput "Students" "college" "Dependent students qualifying for line 12"
   others <- keyInput "OtherDependents" "count" "Dependents on lines 10 and 11 beyond federal CTC children"
   young <- keyInput "UnderSix" "count" "Dependents born in 2021 or later on lines 10 and 11"
@@ -124,7 +124,7 @@ nj1040_2026 = form "nj_1040" 2026 $ do
   maximumD <- interior "D1" "maximum" (chart total)
   unused <- interior "D3" "unused" (maximumD .-. excluded)
   earnings <- interior "D8" "earnings" (wages .+. business)
-  remaining <- interior "Remaining" "eligible_other" (qualifying total (partnerOther .+. other .+. iraB) `subtractNotBelowZero` excluded)
+  remaining <- interior "Remaining" "eligible_other" ((eligibleOther .+. owned) `subtractNotBelowZero` excluded)
   let onlyOne = byStatusE (byStatus zero (ifPos age (ifPos partner zero (dollars 1)) partner) zero zero zero)
       unclaimed = ifPos onlyOne (smallerOf remaining (max0 unused)) (max0 unused)
   d9 <- interior "D9" "unclaimed" (ifGte (dollars 3000) earnings unclaimed zero)
