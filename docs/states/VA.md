@@ -195,9 +195,29 @@ Each appears in `result.assumptions` only where it can change the result.
 | `Head_of_House`, `Widow(er)` | Filing Status 1; used to raise ValueError | Filing Status 1 | Form 760 instructions p. 8 and tax.virginia.gov/filing-status (tenforty-r91.9) |
 | `state_tax_bracket` at exactly $3,000, $5,000 or $17,000 | The next row (3%, 5%, 5.75%) | The schedule row (2%, 3%, 5%) | Rows end at "not over" ([upstream report 26](../upstream-ots-reports.md#26-va-760-reports-the-next-bracket-at-exactly-3000-5000-and-17000-finding-va-ots-bracket-at-knot)); tax unaffected |
 | Below the filing threshold | Taxed | 0 | Instructions p. 34: "Enter $0 as your tax" ([upstream report 7](../upstream-ots-reports.md#7-va-760-tax-is-not-zeroed-below-the-filing-threshold-finding-va-ots-below-threshold)) |
+| Forced `"Itemized"` with zero expenses (VA-EMPTY-ITEMIZED) | Takes the Virginia standard deduction | Uses Virginia Schedule A line 19 and records an assumed zero if omitted | Form 760 lines 10–11 follow the federal election even when the deduction is zero |
 | Line 17 Spouse Tax Adjustment | Not computed | Computed | Needs the spouse's Virginia AGI fact |
 | Line 23 credits | Not computed | Computed | Schedule ADJ lines 10-17 (`tests/va_760_test.py`; parity signature VA-LOW-INCOME-CREDIT-REPRESENTATION, tenforty-h0va) |
 | Age boxes, dependents | Refused (tenforty-r91.16, tenforty-r91.22) | Computed | `tests/ots_state_gaps_test.py` |
+
+### Forced itemizing with zero expenses
+
+If you force `"Itemized"` with all three federal expense inputs zero, pass
+`state_facts.VA(itemized_deductions=...)` with Virginia Schedule A line 19,
+including an explicit zero when appropriate. The graph checks for a missing
+amount only when federal expenses are nonzero. With zero federal expenses,
+omitting the Virginia amount gives you no deduction and adds the record
+`va.itemized_deductions.zero_assumed`.
+
+The [2024](https://www.tax.virginia.gov/sites/default/files/vatax-pdf/2024-760-instructions.pdf#page=17)
+and [2025](https://www.tax.virginia.gov/sites/default/files/vatax-pdf/2025-760-instructions.pdf#page=17)
+Form 760 instructions, printed p. 11, require filers to use Virginia line 10
+when they itemize federally. Our OTS mapping passes filing status and federal
+AGI. The OTS state program uses a zero line 10 to select line 11, with no
+separate election input. With a zero Virginia amount and enough income to use
+the full deduction, graph taxable income is therefore higher by $8,500 in
+2024 or $8,750 in 2025 for Virginia statuses 1 and 3, and by $17,000 or
+$17,500 respectively for joint filers.
 
 ## Decisions
 
