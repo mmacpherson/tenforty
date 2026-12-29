@@ -103,7 +103,7 @@ Mississippi facts: `taxpayer_adjusted_gross_income`,
 | `state_facts.MS(head_of_family_eligible=...)` | Widow(er) (required); Head_of_House (optional, silent baseline True) | Mississippi Head of Family requires "a dependent of yours living in the home with you for the entire year" ([2024 Form 80-100, p. 6, line 4](https://www.dor.ms.gov/sites/default/files/tax-forms/individual/80100241.pdf#page=6); [2025 Form 80-100, p. 6, line 4](https://www.dor.ms.gov/sites/default/files/tax-forms/individual/80100251%202.pdf#page=6)). Federal Head of Household can apply when no dependent lives in the home all year (for example, your only dependent lived with you eight months under split custody, or is a non-resident parent); pass `False` in those cases to compute Single amounts (note: for a filer who is still married, `False` computes Single amounts without establishing lawful Single status) |
 | `state_facts.MS(taxable_other_income=...)` | `schedule_1_income` is nonzero | Mississippi exempts in total Social Security, railroad retirement benefits, and retirement income from federal, state and private retirement systems: pensions, annuities and IRA or 401(k) distributions received on retirement (instructions, Line 46). Mississippi casino winnings reported on Form W-2G are not Mississippi income (instructions, question 7). Give the part Form 80-105 lines 45 to 48 tax: alimony received under an agreement made before 2019, early or excess distributions taxable under Form 5329, unemployment compensation, and Schedule N other income such as non-Mississippi gambling winnings, prizes and awards. Whole dollars; 0 is valid; at most a positive `schedule_1_income` |
 | `state_facts.MS(taxable_exempt_interest=...)` | `tax_exempt_interest` is nonzero | Interest on obligations of other states, their cities and subdivisions, and other countries is taxable; Mississippi and U.S. obligations stay exempt (instructions, Line 43). Give the taxable part; 0 is valid; at most `tax_exempt_interest` |
-| `state_facts.MS(itemized_deductions=...)` | `itemized_deductions`, `federal_itemized` or `state_and_local_taxes` is nonzero | Mississippi itemized deductions (Form 80-108 Schedule A line 8) leave out state income taxes, taxes in lieu of them and Mississippi gaming losses. Line 14 takes the larger of this and the standard deduction; 0 is valid and means the standard deduction |
+| `state_facts.MS(itemized_deductions=...)` | `itemized_deductions`, `federal_itemized` or `state_and_local_taxes` is nonzero | Mississippi itemized deductions (Form 80-108 Schedule A line 8) leave out state income taxes, taxes in lieu of them and Mississippi gaming losses. Line 14 takes the larger deduction unless a separate filer supplies the spouse’s election. With an itemizing spouse, an explicit 0 gives a zero deduction. |
 
 A missing fact raises `UnsupportedInputError` naming the field, the reason
 and that 0 is valid. Social Security, IRA and pension income go on their own
@@ -139,6 +139,14 @@ on Schedule 1 is `schedule_1_income=3_000` with `taxable_other_income=3_000`.
   deduction.
 
 ## Assumptions reported
+
+- `ms.itemized_deductions.zero_assumed` (graph, married filing separately).
+  When the spouse itemizes on a separate MS return
+  (`spouse_claims_itemized_deductions=True`), the standard deduction is
+  unavailable. If you omit your own itemized amount, the estimate uses zero
+  on Form 80-105 line 14. Pass
+  `state_facts.MS(spouse_claims_itemized_deductions=True, itemized_deductions=...)`
+  with your amount. An explicit zero clears the record.
 
 Each appears in `result.assumptions` only where it can change the result.
 

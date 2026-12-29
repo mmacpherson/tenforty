@@ -66,6 +66,14 @@ Each is a field of `state_facts.NY(...)`.
 
 ## Assumptions reported
 
+- `ny.itemized_deductions.zero_assumed` (graph, married filing separately).
+  When the spouse itemizes on a separate NY return
+  (`spouse_claims_itemized_deductions=True`), the standard deduction is
+  unavailable. If you omit your own itemized amount, the estimate uses zero
+  on Form IT-201 line 34. Pass
+  `state_facts.NY(spouse_claims_itemized_deductions=True, itemized_deductions=...)`
+  with your amount. An explicit zero clears the record.
+
 - `ny.itemized_deductions.separate_spouse_consistent` (graph): on a married
   filing separately return without `spouse_claims_itemized_deductions`, the
   larger of the prepared itemized amount and the standard deduction is taken,

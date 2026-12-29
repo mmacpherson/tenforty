@@ -37,7 +37,7 @@ interest.
 | Result field | Form 540 line | After which credits |
 |---|---|---|
 | `state_adjusted_gross_income` | Line 17, California AGI: federal AGI (line 13) less Schedule CA (540) column B subtractions (line 14) plus column C additions (line 16) | not a tax |
-| `state_taxable_income` | Line 19: line 17 less the larger of California itemized deductions and the standard deduction (line 18) | not a tax |
+| `state_taxable_income` | Line 19: line 17 less the deduction on line 18. Separate filers follow the spouse’s election when supplied. Otherwise the larger deduction applies. | not a tax |
 | `state_total_tax` | Line 64: line 48 plus line 61 (alternative minimum tax), line 62 (Mental Health Services Tax, renamed Behavioral Health Services Tax for 2025: 1% of taxable income over $1,000,000) and line 63 | After the exemption credits (line 32), the only nonrefundable credits the inputs determine. Before the special credits and renter's credit (lines 40-46), which are not inputs, and before withholding and the refundable credits (CalEITC, Young Child and Foster Youth tax credits), which are payments |
 
 Line 31 is the published Tax Table row at $100,000 or less and the Tax Rate
@@ -106,6 +106,14 @@ amount tenforty entered in the same column, the result reports
 whenever Schedule P gives a tax.
 
 ## Assumptions reported
+
+- `ca.itemized_deductions.zero_assumed` (graph, married filing separately).
+  When the spouse itemizes on a separate CA return
+  (`spouse_claims_itemized_deductions=True`), the standard deduction is
+  unavailable. If you omit your own itemized amount, the estimate uses zero
+  on Form 540 line 18. Pass
+  `state_facts.CA(spouse_claims_itemized_deductions=True, itemized_deductions=...)`
+  with your amount. An explicit zero clears the record.
 
 Each appears in `result.assumptions` only where it applies.
 

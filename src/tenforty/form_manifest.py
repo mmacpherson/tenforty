@@ -82,7 +82,7 @@ def _nonempty_text(value: object) -> bool:
 
 
 def _validate_report_condition(
-    condition: object, request_concepts: dict[str, str], state_fields: set[str]
+    condition: object, request_concepts: dict[str, str], state_fields: dict[str, str]
 ) -> None:
     if not isinstance(condition, dict) or len(condition) != 1:
         raise ValueError("invalid reported_when condition")
@@ -105,6 +105,8 @@ def _validate_report_condition(
         )
     elif kind == "present":
         valid = isinstance(operand, str) and operand in request_concepts
+    elif kind == "state_true":
+        valid = isinstance(operand, str) and state_fields.get(operand) == "Bool"
     elif kind == "state_present":
         valid = isinstance(operand, str) and operand in state_fields
     else:
@@ -124,7 +126,7 @@ _STATUSES = frozenset(
 def _validate_entries(
     entries: object,
     request_concepts: dict[str, str],
-    state_fields: set[str],
+    state_fields: dict[str, str],
     inputs: set[str],
 ) -> list[str]:
     """Check reported_when entries; ``inputs`` are the paths they may name."""
@@ -212,14 +214,16 @@ def _validate_reported_when(manifest: dict) -> None:
     )
     fields = {concept["field"] for concept in manifest["concepts"]}
     federal_ids = _validate_entries(
-        federal["reported_when"], request_concepts, set(), fields
+        federal["reported_when"], request_concepts, {}, fields
     )
     if len(federal_ids) != len(set(federal_ids)):
         raise ValueError("duplicate reported assumption id")
     _validate_federal_invariants(federal["invariants"], counts)
     for form in manifest["forms"]:
         state_fields = {
-            fact["field"] for fact in form["facts"] if fact["kind"] == "state"
+            fact["field"]: fact["unit"]
+            for fact in form["facts"]
+            if fact["kind"] == "state"
         }
         prefix = f"state_facts.{form['jurisdiction']}."
         ids = [entry["id"] for entry in form["conventions"]]

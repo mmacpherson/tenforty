@@ -18,9 +18,16 @@ deductions"); MS $2,300 both years, Form 80-100 instructions. The checks are
 differences in state taxable income, which equal the deduction the rule sets.
 """
 
+import json
+
 import pytest
 
-from tenforty import evaluate_return, state_facts
+from tenforty import (
+    UnsupportedInputError,
+    evaluate_return,
+    evaluate_returns,
+    state_facts,
+)
 
 pytestmark = pytest.mark.requires_graph
 
@@ -123,3 +130,91 @@ def test_other_statuses_ignore_the_spouse_fact(state, year):
         backend="graph",
     )
     assert _record(state) not in _ids(single)
+
+
+DEDUCTION_LINES = {
+    "AZ": "Form 140 line 43",
+    "CA": "Form 540 line 18",
+    "MS": "Form 80-105 line 14",
+    "NC": "Form D-400 line 11",
+    "NY": "Form IT-201 line 34",
+    "OR": "Form OR-40 line 16",
+}
+
+
+@pytest.mark.parametrize("state", DEDUCTION_LINES)
+@pytest.mark.parametrize("year", [2024, 2025])
+def test_state_zero_deduction_disclosure(state, year):
+    """Only the spouse's election and omission of our amount select this record."""
+    ident = f"{state.lower()}.itemized_deductions.zero_assumed"
+    inputs = dict(
+        year=year, state=state, filing_status="Married/Sep", w2_income=120_000
+    )
+    elections = ["Standard", "Itemized", "Auto"]
+    model = getattr(state_facts, state)
+    cases = [(True, None), (True, 0), (True, 500), (False, None)]
+    if state != "NC":
+        cases.append((None, None))
+    else:
+        for call in (evaluate_return, evaluate_returns):
+            with pytest.raises(
+                UnsupportedInputError, match="spouse_claims_itemized_deductions"
+            ):
+                call(**inputs)
+
+    for spouse, amount in cases:
+        facts = model(
+            spouse_claims_itemized_deductions=spouse, itemized_deductions=amount
+        )
+        batch = evaluate_returns(
+            **inputs, state_facts=facts, standard_or_itemized=elections
+        )
+        for row in batch.iter_rows(named=True):
+            election = row["standard_or_itemized"]
+            result = evaluate_return(
+                **inputs, state_facts=facts, standard_or_itemized=election
+            )
+            assert [json.loads(s) for s in row["assumptions"]] == [
+                record.model_dump() for record in result.assumptions
+            ]
+            figures = result.model_dump(exclude={"assumptions"})
+            assert {k: row[k] for k in figures} == figures
+            records = [record for record in result.assumptions if record.id == ident]
+            if spouse is True and amount is None:
+                (record,) = records
+                assert record.input_path == f"state_facts.{state}.itemized_deductions"
+                assert record.value == 0
+                assert DEDUCTION_LINES[state] in record.text
+                assert (
+                    f"state_facts.{state}(spouse_claims_itemized_deductions=True, itemized_deductions=...)"
+                    in record.text
+                )
+                stated = evaluate_return(
+                    **inputs,
+                    state_facts=model(
+                        spouse_claims_itemized_deductions=True, itemized_deductions=0
+                    ),
+                    standard_or_itemized=election,
+                )
+                assert stated.model_dump(exclude={"assumptions"}) == figures
+            else:
+                assert not records
+
+
+@pytest.mark.parametrize("state", DEDUCTION_LINES)
+@pytest.mark.parametrize("year", [2024, 2025])
+def test_spouse_itemizing_keeps_required_amount(state, year):
+    """Federal expenses still require the state amount under forced itemization."""
+    facts = getattr(state_facts, state)(spouse_claims_itemized_deductions=True)
+    for call in (evaluate_return, evaluate_returns):
+        with pytest.raises(UnsupportedInputError) as refusal:
+            call(
+                year=year,
+                state=state,
+                filing_status="Married/Sep",
+                w2_income=120_000,
+                standard_or_itemized="Itemized",
+                state_and_local_taxes=100,
+                state_facts=facts,
+            )
+        assert refusal.value.identifier == f"state_facts.{state}.itemized_deductions"
