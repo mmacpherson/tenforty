@@ -30,14 +30,18 @@ from tenforty.federal.rates import (
     _planning_runtime,
     _rate,
 )
-from tenforty.federal.refusals import public_errors
+from tenforty.federal.refusals import MISSING, OUTSIDE, PENDING, public_errors
 from tenforty.federal.runtime import (
     DevelopmentRefusalError,
     _evaluate_prepared,
     packaged_year,
 )
 from tenforty.federal.states import with_state
-from tenforty.models import TaxReturnInput, UnsupportedInputError
+from tenforty.models import (
+    TaxReturnInput,
+    UnsupportedInputError,
+    UnsupportedReturnError,
+)
 
 
 @cache
@@ -329,19 +333,27 @@ def scalar_arguments(row, supplied):
     return args
 
 
-def preflight(rows, supplied, indices):
-    """Attach original batch positions to preparation errors."""
-    for index, row in zip(indices, rows, strict=True):
-        with public_errors(index):
-            _prepare_projection(**scalar_arguments(row, supplied))
-
-
-def projected_rows(rows, supplied, indices):
-    """Evaluate in input order and annotate even late worksheet refusals."""
-    for index, row in zip(indices, rows, strict=True):
-        with public_errors(index):
-            result = _project(**scalar_arguments(row, supplied))
-        yield result
+def projected_rows(indexed_rows, supplied):
+    """Run each 2026 row once in caller order, keeping only its first refusal."""
+    results = {}
+    refusals = []
+    first = None
+    for index, row in indexed_rows:
+        try:
+            with public_errors(index):
+                results[index] = _project(**scalar_arguments(row, supplied))
+        except UnsupportedReturnError as error:
+            if error.code not in (MISSING, PENDING, OUTSIDE):
+                raise
+            if first is None:
+                first = error
+            refusals.append(
+                dict(row_index=index, code=error.code, identifier=error.identifier)
+            )
+    if first is not None:
+        first.details["refusals"] = refusals
+        raise first
+    return results
 
 
 @public_errors()
@@ -364,6 +376,5 @@ def federal_batch(state, inputs, statuses, mode, facts, supplied, indices):
         for i, status in enumerate(statuses)
     ]
     indices = range(len(rows)) if indices is None else indices
-    preflight(rows, supplied, indices)
-    results = list(projected_rows(rows, supplied, indices))
+    results = projected_rows(zip(indices, rows, strict=True), supplied).values()
     return {name: [getattr(r, name) for r in results] for name in core._OUTPUT_COLUMNS}

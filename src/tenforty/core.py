@@ -2529,6 +2529,13 @@ def evaluate_returns(
     ``allow_unvalidated`` is as in ``evaluate_return``. Every row is routed
     before any is evaluated, so one refused row refuses the whole batch.
 
+    For 2026 federal estimate refusals, the first error also lists all
+    refusing positions in ``details["refusals"]``, in original order. Each
+    entry has ``row_index`` (zero-based), ``code`` and ``identifier``. For
+    example, in zip mode collect ``{r["row_index"] for r in
+    error.details["refusals"]}`` and correct or omit those rows before
+    retrying. Routing and validation errors remain separate.
+
     Example:
     -------
         >>> evaluate_returns(year=[2021, 2022], filing_status=["Single", "Married/Joint"], w2_income=[50000, 100000])
@@ -2974,33 +2981,47 @@ def _evaluate_returns(
             ]
             for group, indices in zip_groups.items()
         }
+    federal_rows = []
     if mode == "cross":
         row_indices = {}
         offset = 0
         for group in groups:
             size = len(group_params[group])
             row_indices.setdefault(group, range(offset, offset + size))
+            if group[0] == 2026:
+                # A repeated year/state axis contributes a fresh block of positions.
+                federal_rows.extend(enumerate(group_params[group], offset))
             offset += size
     else:
         row_indices = zip_groups
-    validated_groups = _preflight(group_params, engines, models, row_indices, supplied)
+        for group, indices in zip_groups.items():
+            if group[0] == 2026:
+                federal_rows.extend(zip(indices, group_params[group], strict=True))
+        federal_rows.sort(key=lambda pair: pair[0])
 
-    def evaluate_group(group: tuple) -> list[dict]:
+    validated_groups = _preflight(group_params, engines, models, row_indices, supplied)
+    projections = {}
+    if federal_rows:
+        from .federal.projection import projected_rows
+
+        projections = projected_rows(federal_rows, supplied)
+
+    def evaluate_group(group: tuple, start: int | None = None) -> list[dict]:
         rows = group_params[group]
-        validated_rows = validated_groups[group]
         engine = engines[group]
         row_facts = [_row_fact_rows(params, engine) for params in rows]
         evaluated = None
         if group[0] == 2026:
-            from .federal.projection import projected_rows
-
+            positions = (
+                row_indices[group] if start is None else range(start, start + len(rows))
+            )
             evaluated = [
                 params
                 | result.model_dump(exclude={"assumptions"})
                 | {"assumptions": [record.to_json() for record in result.assumptions]}
                 for params, result in zip(
                     rows,
-                    projected_rows(rows, supplied, row_indices[group]),
+                    (projections[i] for i in positions),
                     strict=True,
                 )
             ]
@@ -3035,7 +3056,7 @@ def _evaluate_returns(
                     }
                     for params, validated_input, output, row, facts in zip(
                         rows,
-                        validated_rows,
+                        validated_groups[group],
                         outputs,
                         row_facts,
                         active_facts,
@@ -3050,7 +3071,9 @@ def _evaluate_returns(
         ]
 
     if mode == "cross":
-        results = [row for group in groups for row in evaluate_group(group)]
+        results = []
+        for group in groups:
+            results.extend(evaluate_group(group, len(results)))
     else:
         results_indexed: list[dict | None] = [None] * n
         for group, indices in zip_groups.items():
@@ -3076,20 +3099,11 @@ def _preflight(
     row_indices: dict,
     supplied: frozenset[str] | None = None,
 ) -> dict[tuple, list[TaxReturnInput]]:
-    """Refuse the whole batch before any return is computed.
-
-    Every row is validated first, then each graph group's inputs are checked
-    with the same support rule graph applies when it evaluates, so a refusal in
-    a later group cannot follow, or be masked by, an earlier group's work.
-    """
-    for group, rows in group_params.items():
-        if group[0] == 2026:
-            from .federal.projection import preflight
-
-            preflight(rows, supplied, row_indices[group])
+    """Preflight legacy routes. The 2026 projection validates its own rows."""
     validated = {
         group: [_batch_row(params, supplied) for params in rows]
         for group, rows in group_params.items()
+        if group[0] != 2026
     }
     for group, tax_inputs in validated.items():
         for tax_input in tax_inputs:

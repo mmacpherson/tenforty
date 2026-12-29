@@ -273,6 +273,42 @@ If the remaining possible loss exceeds the limit, preparation refuses
 the signed other income. The calculation cannot add back an excess on
 Schedule 1 line 8p.
 
+## Finding all refused rows
+
+A batch either returns every row or raises an error. For 2026 federal
+estimate refusals, the error describes the first refusing row. Its
+`details["refusals"]` lists the first reason for each refusing row, ordered
+by zero-based position in the requested result, including repeated
+combinations in a cross product. Each entry gives `row_index`, `code` and
+`identifier`. Scalar calls have no row list. Routing errors such as
+`state_year_unavailable` happen before estimation. Invalid inputs, released
+input validation errors and engine failures also remain separate.
+
+For example, inspect all the positions before retrying a zip batch.
+Keep the original positions if you decide to run only the remaining rows.
+
+```python
+import tenforty as tf
+
+wages = [50_000, 700_000, 60_000]
+taxes = [0, 1, 0]
+try:
+    result = tf.evaluate_returns(
+        year=2026, mode="zip", w2_income=wages, state_and_local_taxes=taxes
+    )
+except tf.UnsupportedReturnError as error:
+    if "refusals" not in error.details:
+        raise
+    refused = {row["row_index"] for row in error.details["refusals"]}
+    keep = [i for i in range(len(wages)) if i not in refused]
+    if keep:
+        remaining = tf.evaluate_returns(
+            year=2026, mode="zip",
+            w2_income=[wages[i] for i in keep],
+            state_and_local_taxes=[taxes[i] for i in keep],
+        )
+```
+
 ## Decisions on omitted facts · 2026-12-28
 
 The scalar estimate describes a scenario. Its records do not certify
