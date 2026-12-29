@@ -121,7 +121,7 @@ filer_social_security_wages spouse_social_security_wages rental_income schedule_
 )
 ADDITIONAL = set(
     """business_expenses rental_owner rental_loss_allowed prize_owner
-prize_non_earned allocation dependent_placement""".split()
+prize_non_earned allocation dependent_placement indiana_dependents parent_income""".split()
 )
 
 
@@ -189,6 +189,9 @@ def _placement(state, count, split):
         return None
     choice = state.get("dependent_placement")
     if choice == "minimum":
+        # CT-40 searches at most four basic and five additional pieces.
+        if count > 4 or state["qualifying_children"] + state["first_year"] > 5:
+            _refuse("dependent_placement")
         return None
     units = [1000] * count + [1500] * (
         state["qualifying_children"] + state["first_year"]
@@ -256,39 +259,67 @@ def _allocated(federal, state, bank):
     return total
 
 
-def _scope(federal, state):
-    for facts, fields in ((federal, FEDERAL), (state, RESIDENT)):
-        for field in sorted(facts.keys() ^ fields):
-            if facts is state and field in OWNERSHIP_FIELDS | ADDITIONAL:
-                continue
-            if facts is federal and (
-                field
-                in {"spouse_blind", "state_and_local_taxes", "federal_itemized"}
-                | TRANSFER_FIELDS
-                | ACTIVITY
-            ):
-                continue
+def _family_count(federal, state):
+    """Use separate Indiana claims and Schedule 3 box counts on wage returns."""
+    for field in (
+        "taxable_interest",
+        "tax_exempt_interest",
+        "unemployment_compensation",
+        "social_security_benefits",
+        "filer_65_or_older",
+        "spouse_65_or_older",
+        "filer_blind",
+        "spouse_blind",
+        *sorted(TRANSFER_FIELDS | ACTIVITY),
+    ):
+        if federal.get(field):
             _refuse(field)
-    _transfer_scope(federal)
-    if not 0 <= state["treasury_interest"] <= federal["taxable_interest"]:
-        _refuse("treasury_interest")
-    if not 0 <= state["ohio"] <= federal["tax_exempt_interest"]:
-        _refuse("ohio")
+    for key in ("rent", "property_tax"):
+        if state[key]:
+            _refuse(key)
+    if federal["standard_or_itemized"] != "Standard":
+        _refuse("standard_or_itemized")
+    for key in ("num_dependents", "num_ctc_dependents", "num_eitc_children"):
+        if type(federal[key]) is not int or not 0 <= federal[key] <= 5:
+            _refuse(key)
+    count = state.get("indiana_dependents")
+    if type(count) is not int or not 0 <= count <= 5:
+        _refuse("indiana_dependents")
+    income = state.get("parent_income")
+    if income is not None:
+        if type(income) is not int or income < 0:
+            _refuse("parent_income")
+        if 4400 <= income < 5300:
+            if (
+                federal["num_dependents"] != 1
+                or federal["num_ctc_dependents"]
+                or count > 1
+            ):
+                _refuse("indiana_dependents")
+        elif count != federal["num_dependents"]:
+            _refuse("indiana_dependents")
+    elif count != federal["num_dependents"]:
+        _refuse("parent_income")
+    children = state["qualifying_children"]
+    if type(children) is not int or not 0 <= children <= count:
+        _refuse("qualifying_children")
+    first = state["first_year"]
+    if type(first) is not int or not 0 <= first <= min(3, children):
+        _refuse("first_year")
+    return count
+
+
+def _dependent_count(federal, state):
     children = state["qualifying_children"]
     kind = state["dependent_kind"]
-    if kind not in (None, "child", "student", "relative"):
+    if kind == "family":
+        return _family_count(federal, state)
+    if (
+        "indiana_dependents" in state
+        or "parent_income" in state
+        or kind not in (None, "child", "student", "relative")
+    ):
         _refuse("dependent_kind")
-    if federal["filing_status"] == STATUS["M"]:
-        if federal["lived_with_spouse"] is not True:
-            _refuse("lived_with_spouse")
-        if federal["eitc_eligible"]:
-            _refuse("eitc_eligible")
-    if federal["filing_status"] != STATUS["J"]:
-        for field in ("spouse_blind", "spouse_65_or_older"):
-            if federal.get(field):
-                _refuse(field)
-    if state["perry_ky_credit"] is not False:
-        _refuse("perry_ky_credit")
     count = federal["num_dependents"]
     if type(count) is not int or not 0 <= count <= 4 or bool(count) != bool(kind):
         _refuse("num_dependents")
@@ -308,6 +339,39 @@ def _scope(federal, state):
         _refuse("first_year")
     if state["first_year"] not in (0, 1) or state["first_year"] > children:
         _refuse("first_year")
+    return count
+
+
+def _scope(federal, state):
+    for facts, fields in ((federal, FEDERAL), (state, RESIDENT)):
+        for field in sorted(facts.keys() ^ fields):
+            if facts is state and field in OWNERSHIP_FIELDS | ADDITIONAL:
+                continue
+            if facts is federal and (
+                field
+                in {"spouse_blind", "state_and_local_taxes", "federal_itemized"}
+                | TRANSFER_FIELDS
+                | ACTIVITY
+            ):
+                continue
+            _refuse(field)
+    _transfer_scope(federal)
+    if not 0 <= state["treasury_interest"] <= federal["taxable_interest"]:
+        _refuse("treasury_interest")
+    if not 0 <= state["ohio"] <= federal["tax_exempt_interest"]:
+        _refuse("ohio")
+    count = _dependent_count(federal, state)
+    if federal["filing_status"] == STATUS["M"]:
+        if federal["lived_with_spouse"] is not True:
+            _refuse("lived_with_spouse")
+        if federal["eitc_eligible"]:
+            _refuse("eitc_eligible")
+    if federal["filing_status"] != STATUS["J"]:
+        for field in ("spouse_blind", "spouse_65_or_older"):
+            if federal.get(field):
+                _refuse(field)
+    if state["perry_ky_credit"] is not False:
+        _refuse("perry_ky_credit")
     for field in ("rent", "property_tax"):
         if state[field] < 0:
             _refuse(field)
@@ -322,6 +386,7 @@ def _scope(federal, state):
         _refuse("standard_or_itemized")
     if type(federal["eitc_eligible"]) is not bool:
         _refuse("eitc_eligible")
+    return count
 
 
 def _two_counties(federal, state):
@@ -350,13 +415,13 @@ def _two_counties(federal, state):
 
 def _evaluate(federal, state):
     """Bind the resident controls after the ordinary federal projection."""
-    _scope(federal, state)
+    count = _scope(federal, state)
     joint = federal["filing_status"] == "Married/Joint"
     primary = _county(state["filer_county"], "filer_county")
     spouse = _county(state["spouse_county"], "spouse_county") if joint else primary
     split = state["filer_wages"]
     activity = _activity(federal, state, primary != spouse)
-    placement = _placement(state, federal["num_dependents"], primary != spouse)
+    placement = _placement(state, count, primary != spouse)
     allocated_a, ui_a = _two_counties(federal, state) if primary != spouse else (0, 0)
     if state["ohio"] and type(state["acquired_after_2011"]) is not bool:
         _refuse("acquired_after_2011")
@@ -379,7 +444,7 @@ def _evaluate(federal, state):
         Place=placement is not None,
         UnitsA=placement or 0,
         UiA=ui_a,
-        Dependents=federal["num_dependents"],
+        Dependents=count,
         Children=state["qualifying_children"],
         WageA=split if primary != spouse else 0,
         Transfer=transfer is True,
@@ -404,17 +469,27 @@ def _evaluate(federal, state):
                 _refuse("joint_elders_lived_together")
         elif joint:
             _refuse("unified_elderly_credit")
+    readings = []
+    if state["dependent_kind"] == "family":
+        readings.append("in.schedule3.first_year_count_supplied")
+        if 4400 <= (state.get("parent_income") or 0) < 5300:
+            readings.append(
+                "in.schedule3.conformity_5300" if count else "in.schedule3.booklet_4400"
+            )
     if primary != spouse:
         pieces = 1000 * facts["Dependents"] + 1500 * (
             facts["Children"] + facts["FirstYear"]
         )
-        # Either column could be negative if assigned every exemption.
-        if (
-            transfer is None
-            and not pieces <= values["available_a"] <= values["it40_l7"]
-        ):
+        if placement is None:
+            negative = not pieces <= values["available_a"] <= values["it40_l7"]
+        else:
+            negative = min(values["raw_a"], values["raw_b"]) < 0
+        if negative and transfer is None:
             _refuse("transfer")
-        readings = []
+        if pieces and state.get("dependent_placement") == "minimum":
+            readings.append("in.ct40.minimum_per_box")
+        if transfer and pieces:
+            readings.append("in.ct40.transfer_after_placement")
         if any(federal.get(k) for k in ACTIVITY if k.endswith("income")):
             readings.append("in.ct40." + state["allocation"] + "_activity")
         if any(federal.get(k) for k in TRANSFER_FIELDS):
@@ -433,6 +508,7 @@ def _evaluate(federal, state):
             readings.append("in.ct40.equal_joint_split")
         if federal["filer_blind"] or federal.get("spouse_blind"):
             readings.append("in.ct40.blind_with_owner")
+    if primary != spouse or readings:
         values["readings"] = tuple(readings)
     return values
 
