@@ -13,7 +13,9 @@ from tenforty.models import (
     _PA_PROPERTY_GAINS,
     OTSFilingStatus,
     OTSState,
+    _absent_as_zero,
     _filer_65_box,
+    _filer_blind_box,
     _force_itemize,
     _ma_adjusted_gross_income,
     _ma_filing_status,
@@ -22,6 +24,7 @@ from tenforty.models import (
     _nj_spouse_65_box,
     _pa_filing_status,
     _spouse_65_box,
+    _spouse_blind_box,
     _va_filing_status,
     capital_gains,
 )
@@ -69,6 +72,15 @@ NATURAL_FORM_ENTRIES = [
             "self_employment_income": "S1_3",
             "rental_income": "S1_5",
             "schedule_1_income": "S1_8z",
+            # Form 1040 lines 2a, 4a-6a and Schedule 1 line 7; OTS computes line 6b
+            # and reads line 2a only in its Social Security Benefits Worksheet.
+            "tax_exempt_interest": "L2a",
+            "social_security_benefits": "L6a",
+            "ira_distributions": "L4a",
+            "taxable_ira_distributions": _absent_as_zero("L4b"),
+            "pensions": "L5a",
+            "taxable_pensions": _absent_as_zero("L5b"),
+            "unemployment_compensation": "S1_7",
             "schedule_a_other_deductions": "A6",
             "schedule_a_other_itemized": "A16",
             # Schedule A line 5d is reached through line 5a; OTS sums 5a-5c and
@@ -76,8 +88,12 @@ NATURAL_FORM_ENTRIES = [
             "schedule_a_state_and_local_taxes": "A5a",
             "filer_65_or_older": _filer_65_box,
             "spouse_65_or_older": _spouse_65_box,
+            "filer_blind": _filer_blind_box,
+            "spouse_blind": _spouse_blind_box,
             "standard_or_itemized": _force_itemize,
             "incentive_stock_option_gains": "AMTws3",
+            "collectibles_gain": "Collectibles",
+            "unrecaptured_section_1250_gain": "D19",
         },
         "output_map": {
             "L11": "adjusted_gross_income",
@@ -256,6 +272,15 @@ NATURAL_FORM_ENTRIES = [
             "self_employment_income": "S1_3",
             "rental_income": "S1_5",
             "schedule_1_income": "S1_8z",
+            # Form 1040 lines 2a, 4a-6a and Schedule 1 line 7; OTS computes line 6b
+            # and reads line 2a only in its Social Security Benefits Worksheet.
+            "tax_exempt_interest": "L2a",
+            "social_security_benefits": "L6a",
+            "ira_distributions": "L4a",
+            "taxable_ira_distributions": _absent_as_zero("L4b"),
+            "pensions": "L5a",
+            "taxable_pensions": _absent_as_zero("L5b"),
+            "unemployment_compensation": "S1_7",
             "schedule_a_other_deductions": "A6",
             "schedule_a_other_itemized": "A16",
             # Schedule A line 5d is reached through line 5a; OTS sums 5a-5c and
@@ -271,8 +296,12 @@ NATURAL_FORM_ENTRIES = [
             "vehicle_loan_interest": "S1A_22aiii",
             "filer_65_or_older": _filer_65_box,
             "spouse_65_or_older": _spouse_65_box,
+            "filer_blind": _filer_blind_box,
+            "spouse_blind": _spouse_blind_box,
             "standard_or_itemized": _force_itemize,
             "incentive_stock_option_gains": "AMTws3",
+            "collectibles_gain": "Collectibles",
+            "unrecaptured_section_1250_gain": "D19",
         },
         "output_map": {
             # OTS 2025 output uses L11a/L11b; L11b is AGI after adjustments.

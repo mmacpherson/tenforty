@@ -71,6 +71,7 @@ def _inputs(row, coverage):
         + coverage["households"][0]["inactive_social_security_zero"]
         + coverage["households"][0]["inactive_investment_zero"]
         + coverage["households"][0]["inactive_se_zero"]
+        + coverage["households"][0]["inactive_refund_zero"]
         + coverage["households"][0]["inactive_care_zero"]
         + coverage["households"][0]["inactive_dependents_zero"],
         0,
@@ -91,13 +92,14 @@ def _inputs(row, coverage):
 @pytest.mark.requires_graph
 def test_hsa_households():
     """Check both owner deductions, Schedule 1 and the reasons for withholding tax results."""
-    from tenforty.graphlib import FilingStatus, Graph, Runtime
+    from tenforty.graphlib import FilingStatus
+    from tests.development_runner import DevelopmentGraph
 
     with (FIXTURES / "cases.csv").open(encoding="utf-8") as stream:
         rows = list(csv.DictReader(stream))
     assert [r["id"] for r in rows] == [f"G{i:02}" for i in range(1, 28)]
     requests = json.loads((FIXTURES / "requests.json").read_bytes())
-    graph = Graph.from_json(GRAPH.read_text(encoding="utf-8"))
+    graph = DevelopmentGraph.from_json(GRAPH.read_text(encoding="utf-8"))
     names = [
         n["name"]
         for n in json.loads(GRAPH.read_bytes())["nodes"].values()
@@ -111,8 +113,7 @@ def test_hsa_households():
         assert key == record["id"]
         assert record["inputs"] == _inputs(row, coverage), key
         assert record["inputs"].keys() == bindings.keys()
-        runtime = Runtime(
-            graph,
+        runtime = graph.runtime(
             FilingStatus.single()
             if row["status"] == "single"
             else FilingStatus.married_joint(),
@@ -161,10 +162,11 @@ def test_hsa_households():
 @pytest.mark.requires_graph
 def test_whole_cent_subtraction_preserves_table_boundary():
     """Metamorphic check. Equal wage and contribution changes leave AGI unchanged."""
-    from tenforty.graphlib import FilingStatus, Graph, Runtime
+    from tenforty.graphlib import FilingStatus
+    from tests.development_runner import DevelopmentGraph
 
-    graph = Graph.from_json(GRAPH.read_text(encoding="utf-8"))
-    runtime = Runtime(graph, FilingStatus.single())
+    graph = DevelopmentGraph.from_json(GRAPH.read_text(encoding="utf-8"))
+    runtime = graph.runtime(FilingStatus.single())
     for name in graph.input_names():
         runtime.set(name, 0)
     runtime.set("wages_First", 32750)

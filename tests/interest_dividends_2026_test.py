@@ -172,7 +172,7 @@ def test_investment_inventory():
 @pytest.mark.parametrize("row", CASES, ids=lambda r: r["id"])
 def test_investment_case(row):
     """Verify carries through total tax or the specific scope refusal."""
-    from tenforty.graphlib import FilingStatus, Runtime
+    from tenforty.graphlib import FilingStatus
 
     loaded = load_development_year(2026)
     status = {"single": "Single", "joint": "Married/Joint"}[row["status"]]
@@ -196,8 +196,7 @@ def test_investment_case(row):
     assert evaluate_development_return(loaded, req) == pytest.approx(
         float(row["F1040_L24a"]), abs=1e-8, rel=0
     )
-    runtime = Runtime(
-        loaded.graph,
+    runtime = loaded.graph.runtime(
         FilingStatus.single() if status == "Single" else FilingStatus.married_joint(),
     )
     for name, value in admit_and_prepare(loaded, req).node_inputs.items():

@@ -1,7 +1,10 @@
 # What tenforty computes and what it leaves out
 
-tenforty estimates income tax for individuals filing Form 1040 as full-year
-US residents. It is a calculator: you give it amounts you have already
+tenforty estimates income tax on Form 1040 for individuals who were US
+citizens or resident aliens for the whole year, and state income tax for
+full-year residents of the state. It does not compute Form 1040-NR, a
+dual-status return, or a part-year resident or nonresident state return:
+see [Residency](#residency). It is a calculator: you give it amounts you have already
 totalled, such as wages, net business profit or net capital gains, and it
 works out the return from there. It is not a return preparer: it does not
 read source documents or ask about your situation. It accepts a federal
@@ -18,13 +21,93 @@ estimate can be off by that item's effect, in the direction shown. An item
 does not always move total tax: a return with no taxable income, or a
 credit already limited by something else, can come out the same.
 
+## Residency
+
+tenforty computes resident returns only. There is no input for residency,
+so a return outside this scope is not refused: it is computed as a resident
+return, which is the wrong return. Check residency before anything else;
+the [federal guide](api-reference.md#preparation-guides) asks it first.
+
+- **Federal.** Every return is a Form 1040 for a filer who was a US citizen
+  or resident alien for the whole year and, on a joint return, a spouse who
+  was too. A resident alien meets the green card test or the substantial
+  presence test (Publication 519, p. 4). A green card holder who claims
+  foreign residency under a tax treaty's tie-breaker rule is treated as a
+  nonresident for figuring tax (same page). A couple who chose to be treated
+  as US residents for the entire year counts as residents (Publication 519,
+  "Choosing Resident Alien Status", p. 11, and "Nonresident Spouse Treated
+  as a Resident", p. 13). The 2026 development path's `ResidentAllYear`
+  confirmation deliberately does not yet admit a couple relying on a
+  section 6013(g) or (h) election: that is a conservative admission rule
+  until the election, its effective year and worldwide-income coverage are
+  separately confirmed, not a statement that electing couples are
+  ineligible.
+  - A **nonresident alien** files Form 1040-NR, which cannot use married
+    filing jointly or head of household (Form 1040-NR instructions, p. 2).
+    Nonresident aliens cannot claim the standard deduction, except students
+    and business apprentices eligible for Article 21(2) of the US–India tax
+    treaty (Publication 519, p. 39; Form 1040-NR instructions, line 12,
+    pp. 20–21). They are taxed only on US-source income and certain income
+    connected with a US trade or business, and not every item of US-source
+    income is taxable (Publication 519, p. 15). Income effectively
+    connected with a US trade or business is taxed at the graduated rates
+    (Publication 519, p. 26). Certain US-source income that is not
+    effectively connected with a US trade or business is taxed at a flat
+    30% or a lower treaty rate (Publication 519, p. 30). A treaty can also
+    exempt income (Publication 519, p. 65).
+  - A **dual-status alien**, resident for only part of the year, cannot take
+    the standard deduction, even for the resident part, cannot use head of
+    household, and cannot file jointly without choosing resident status for
+    the whole year (Publication 519, p. 46; Form 1040-NR instructions,
+    p. 14; Form 1040 instructions, line 12c, p. 34).
+  - **Effect:** either direction. Tax can be understated, because the
+    resident return gives a standard deduction and the joint or head of
+    household rates. It can be overstated, because it taxes income a
+    nonresident return leaves out, and taxes at the graduated rates income
+    that a nonresident return taxes at a flat 30%, at a lower treaty rate or
+    not at all.
+- **States.** Every state return is the state's resident return for a
+  person who was a full-year resident of that state for its income tax, as
+  each [state page](../README.md#what-is-covered) says. Part-year resident and nonresident state returns are not computed.
+  `tenforty.state_facts.DEFAULT_INVENTORY` records this as the
+  `full_year_resident` baseline.
+
+Sources, retrieved 2026-12-24 (PDF page numbers; the 2024 editions carry
+the same rules):
+
+- [Publication 519 (2025)](https://www.irs.gov/pub/irs-prior/p519--2025.pdf),
+  US Tax Guide for Aliens: pp. 4, 11, 13, 15, 26, 30, 39, 46, 65. In the
+  [2024 edition](https://www.irs.gov/pub/irs-prior/p519--2024.pdf): pp. 4,
+  12, 13, 15, 27, 31, 41, 47, 68.
+- [Form 1040-NR instructions (2025)](https://www.irs.gov/pub/irs-prior/i1040nr--2025.pdf):
+  pp. 2, 14, 20–21. [2024](https://www.irs.gov/pub/irs-prior/i1040nr--2024.pdf):
+  pp. 2, 13, 19.
+- [Form 1040 instructions (2025)](https://www.irs.gov/pub/irs-prior/i1040gi--2025.pdf):
+  line 12c, p. 34. [2024](https://www.irs.gov/pub/irs-prior/i1040gi--2024.pdf):
+  Exception 3, p. 33.
+
 ## What it computes
 
 For 2024 and 2025, tenforty's own engine computes these federal forms from
 the [inputs](api-reference.md#arguments):
 
 - **Form 1040** through line 24 (total tax), with the standard deduction for
-  your filing status and the additional amount for age 65 or older.
+  your filing status and the additional amounts for age 65 or older and for
+  blindness (`filer_blind`, `spouse_blind`), and the Standard Deduction
+  Worksheet for Dependents for a filer someone can claim as a dependent
+  (`filer_claimable_as_dependent`, `spouse_claimable_as_dependent`).
+- **Retirement income and unemployment** (Form 1040 lines 4a-6b, Schedule 1
+  line 7): IRA distributions and pensions as the taxable amounts you give
+  (`taxable_ira_distributions`, `taxable_pensions`), unemployment
+  compensation, and taxable Social Security benefits from the Social Security
+  Benefits Worksheet, worked line by line from box 5
+  (`social_security_benefits`), the rest of the return, tax-exempt interest
+  and the Schedule 1 adjustments the worksheet names. A married-filing-
+  separately filer with benefits must say whether they lived with the spouse
+  at any time in the year (`lived_with_spouse`).
+- **Schedule R**: the credit for the elderly for a filer or spouse 65 or older
+  (boxes 1, 3, 7 and 8), limited by the Credit Limit Worksheet, to Schedule 3
+  line 6d.
 - **Schedule 1**: the business, rental and other income you supply, and the
   deductible half of self-employment tax.
 - **Schedule 1-A** (2025): tips, overtime, car loan interest and the senior
@@ -32,13 +115,20 @@ the [inputs](api-reference.md#arguments):
 - **Schedule A**: the state and local tax cap. Your other itemized deductions
   are a total you supply.
 - **Schedule D**: netting of your short- and long-term totals, the $3,000
-  ($1,500 married filing separately) loss limit, and the qualified dividends
-  and capital gain tax worksheet.
-- **Schedule SE**: self-employment tax for one person.
+  ($1,500 married filing separately) loss limit, the qualified dividends
+  and capital gain tax worksheet, and the Schedule D Tax Worksheet for
+  28% rate gain (`collectibles_gain`) and unrecaptured section 1250 gain
+  (`unrecaptured_section_1250_gain`), with Form 6251 Part III taxing them
+  the same way.
+- **Schedule SE**: self-employment tax for one person, or on a 2024–2025
+  joint return given each spouse's business income, one Schedule SE for each
+  spouse.
 - **Form 8995 or 8995-A**: the qualified business income deduction for one
   business, or one aggregation of businesses.
 - **Schedule 8812**: the child tax credit and the credit for other
-  dependents, as far as they reduce tax (the nonrefundable part).
+  dependents, as far as they reduce the tax left after the Schedule 3
+  credits taken first (Credit Limit Worksheet A; lines 5b, 6l and 6m have no
+  input and count as 0), the nonrefundable part.
 - **Form 6251**: the alternative minimum tax.
 - **Forms 8959 and 8960**: Additional Medicare Tax and the net investment
   income tax.
@@ -65,9 +155,16 @@ you arrived at it.
   income. It is never treated as qualified business income, so a rental that
   qualifies under section 199A gets no deduction for it.
 - **Capital gains** (`short_term_capital_gains`, `long_term_capital_gains`):
-  net totals by holding period. There is no separate input for a capital
+  net totals by holding period. `collectibles_gain` (28% rate gain,
+  Schedule D line 18) and `unrecaptured_section_1250_gain` (Schedule D line
+  19) are the parts of `long_term_capital_gains` taxed at those rates; they
+  never add to it, and together they may not exceed it. There is no separate input for a capital
   loss carryover; net it into the matching total. Federally that gives the
-  same Schedule D result for the gain categories tenforty has. New Jersey
+  same Schedule D result only when no special-rate gain is involved. A
+  carryover can also reduce lines 18 and 19 (through the 28% Rate Gain
+  Worksheet and the Unrecaptured Section 1250 Gain Worksheet), so with either
+  amount positive, netting into the total alone is not enough: pass lines 18
+  and 19 as those worksheets give them, after the carryover. New Jersey
   and Pennsylvania allow no carryover and take the federal totals as given,
   so a netted carryover can understate their tax where it offsets gains
   they would tax; their pages report this.
@@ -84,38 +181,53 @@ you arrived at it.
 tenforty has no input for these items. A return that has one is computed
 without it.
 
-### Retirement income and unemployment compensation
+### Retirement income: what is not computed
 
-Social Security benefits, IRA distributions, pensions and annuities, the
-10% additional tax on early distributions, and unemployment compensation.
+Social Security, IRA, pension and unemployment income is computed for
+2024 and 2025 (see [What it computes](#what-it-computes)); 2018-2023 refuse
+these inputs. These parts of it are not computed:
 
-- **Effect:** adjusted gross income is understated when any of the income
-  is taxable, and tax can be. The 2025 senior deduction is phased out on adjusted
-  gross income, so it can be overstated too. The 10% additional tax is never
-  added.
-- **Workaround, federal only, 2024 and 2025:** add the *taxable* amount you
-  have worked out to `schedule_1_income`. For taxable IRA distributions
-  (Form 1040 line 4b), taxable pensions and annuities from employer plans
-  (line 5b), taxable Social Security benefits from the IRS worksheet
-  (line 6b) and unemployment compensation (Schedule 1 line 7), the federal
-  result is the same as if the amount were on its own line. You must work
-  out the taxable amount yourself, including the Social Security worksheet.
-  This holds for those four taxable amounts only, not for an amount that
-  belongs with wages, such as employer disability pay before minimum
-  retirement age.
-  This does not add the 10% additional tax. It is not exact for an annuity
-  from a nonqualified plan, which counts toward the net investment income
-  tax.
-- **States treat these items differently.** On 2024–2025 returns for a
-  state with an income tax, computed by tenforty's own engine, a nonzero
-  `schedule_1_income` needs the state's `taxable_other_income` fact: the
-  part the state taxes. Most of
-  these states exempt Social Security, and many exclude some pension income;
-  each state page lists what it subtracts and its known gaps, such as New
-  York's pension exclusion. Open Tax Solver (2018–2023) does not take that
-  fact: for example, Arizona, California, New York and
-  Virginia tax `schedule_1_income` in full there, and Massachusetts ignores
-  it. [State facts](state-facts.md) has the table.
+- **The 10% additional tax on early distributions** (Form 5329), the excise
+  tax on a missed required minimum distribution, and Form 4972 lump-sum
+  averaging. A positive taxable IRA or pension amount records
+  `federal.retirement_distributions.no_additional_tax`.
+  **Effect:** total tax is understated by the tax.
+- **How much of a distribution is taxable.** Form 8606 basis, the Simplified
+  Method, Roth distributions, conversions, rollovers and qualified charitable
+  distributions all change the taxable amount; give the amount you worked
+  out. tenforty never takes a distribution as fully taxable.
+- **Social Security cases that change the worksheet:** a lump-sum payment for
+  an earlier year (the Pub. 915 election), repayments larger than the year's
+  benefits (box 5 below zero is refused), and returns filing Form 2555, 4563
+  or 8815 or excluding employer adoption benefits or Puerto Rico income.
+  **Effect:** taxable benefits can be overstated.
+- **A traditional IRA deduction while covered by a workplace plan** (Pub.
+  590-A): there is no IRA deduction input, and the deduction and the
+  Social Security worksheet depend on each other.
+- **Schedule R:** the under-65 disability route (boxes 2, 4, 5, 6 and 9);
+  line 13b, nontaxable veterans' and other non-Code pensions, which is taken
+  as 0 (it is not the untaxed part of a Form 1099-R distribution, and is not
+  inferred from gross less taxable); and a filer someone can claim as a
+  dependent, whose smaller standard deduction can make the credit usable.
+  **Effect:** total tax can be overstated for the disability route. Where
+  line 13b applies, leaving it out can overstate the credit and understate
+  total tax (a binding tax limit or another credit can absorb the
+  difference).
+- **State retirement provisions.** State returns take this income as
+  federally taxed: no state's own Social Security, pension, IRA or
+  unemployment exclusion, subtraction, credit or different taxable amount is
+  applied, except that Ohio's retirement income credit applies when
+  `state_facts.OH(retirement_income=...)` is given, New York subtracts the federally taxable benefits
+  (IT-201 line 27) and Massachusetts, Mississippi and New Jersey have no
+  Social Security line. The untaxed part of a gross distribution never
+  reaches a state return. Each served state with an income tax records
+  `state.retirement_income.not_applied`; **state tax can be overstated or
+  understated, and state figures with retirement income are provisional**. New Jersey
+  refuses positive taxable IRA or pension amounts, and Mississippi refuses
+  unemployment compensation, which their returns would otherwise leave out.
+  [State facts](state-facts.md) has the table.
+- **Do not also put this income in `schedule_1_income`:** it would count
+  twice.
 
 ### Adjustments to income
 
@@ -155,16 +267,58 @@ taxes on Schedule 2.
 
 ### Situations
 
-- **Blind filer or spouse.** There is no input for the blind boxes, so the
-  additional standard deduction for blindness is missing. Tax can be
-  overstated.
-- **Someone can claim you as a dependent.** There is no input for it. The
-  full standard deduction is given instead of the limited one, and the tax on
-  a child's unearned income (Form 8615) is not computed. Tax can be
-  understated.
-- **Nonresident or dual-status alien.** The return is computed as a full-year
-  resident's Form 1040. Out of scope.
-- **Married filing jointly with self-employment income.** `w2_income` and
+- **Blind filer or spouse: state provisions.** `filer_blind` and
+  `spouse_blind` give the federal additional standard deduction for
+  blindness, in every year 2018-2025. Maine (2024-2025) counts them as the
+  blind boxes of its own standard deduction. Any other state's own blindness
+  exemption, deduction or credit is not applied, so state tax can be
+  overstated. Where tenforty knows the state has such a provision, the
+  return records it in
+  `result.assumptions` as not applied. Montana and Utah, and Iowa and New
+  Mexico for the federal part, take the federal amount through a federal
+  figure their return reads. Where the state's provisions for that year were
+  not researched, it would record
+  `state.blindness.provision_not_researched` instead, which says only that
+  nothing was checked; no served state-year does now. In HI, IN, MD, NJ and, for 2024, LA a
+  `dependent_exemptions` total that includes the blind exemption applies it.
+  See [State facts](state-facts.md#blindness).
+- **Someone can claim you as a dependent.** `filer_claimable_as_dependent`
+  (and `spouse_claimable_as_dependent` on a joint return) applies the
+  Standard Deduction Worksheet for Dependents on the graph (2024-2025): the
+  basic standard deduction is limited to earned income plus an add-on, with a
+  minimum, and the `"Auto"` itemizing choice compares against that limited
+  amount. Such a filer cannot claim dependents, so `num_dependents` above 0
+  is refused. What remains:
+  - **Form 8615** (tax for certain children who have unearned income) is not
+    computed. From 2020 it taxes part of the unearned income at the parent's
+    rate and can limit the child's AMT exemption; for 2018 and 2019 it used
+    the rates for estates and trusts, or the parent's rate by election, and
+    the AMT limit was suspended. `federal.form_8615.not_applied` is recorded
+    when the unearned-income inputs are over the year's threshold, unless
+    `filer_65_or_older=True`. Tax can be understated.
+  - **OTS years (2018-2023)** have no such worksheet. Where it would lower the
+    deduction, the OTS return is refused with `UnsupportedInputError`; where
+    earned income is high enough that it gives the full amount, the return
+    is computed.
+  - **State rules** for a dependent filer are not applied. A state that reads
+    federal taxable income or the federal deduction takes the federal limit
+    with it; every taxing state records
+    `state.claimable_dependent.follows_federal_figure` or
+    `state.claimable_dependent.provision_not_researched`. See
+    [State facts](state-facts.md#dependent-filers).
+  - **Joint returns** with tax: neither spouse can normally be claimed then,
+    and `federal.dependent_filer.joint_return_with_tax` says so.
+- **Nonresident or dual-status alien, or a part-year or nonresident state
+  return.** The return is computed as a full-year resident's return. Out of
+  scope; see [Residency](#residency).
+- **Married filing jointly with self-employment income.** For 2024–2025,
+  pass `filer_self_employment_income` and `spouse_self_employment_income`,
+  and with wages `filer_social_security_wages` and
+  `spouse_social_security_wages` (W-2 box 3 plus box 7), to get a Schedule SE
+  for each spouse; none of what follows applies then. A return with a
+  business for each spouse over the Form 8995 limit is refused, and a net
+  qualified business loss across the two records that its carryforward is
+  not tracked. Otherwise `w2_income` and
   `self_employment_income` are household totals, and Schedule SE is computed
   once, for one person, with none of the household's wages counted toward
   the Social Security wage base. Self-employment tax can be overstated when
@@ -181,16 +335,39 @@ taxes on Schedule 2.
   Below that point (a household total under $433.14, zero or negative) no
   record appears, but a loss in one spouse's business can still hide the
   other spouse's profit, whose self-employment tax is then left out, so tax
-  can be understated with no record. There are no per-spouse inputs yet. See [State facts](state-facts.md) for
-  the exact trigger.
+  can be understated with no record. Before 2024 there are no per-spouse
+  inputs. See [State facts](state-facts.md) for the exact trigger.
 - **W-2 boxes 3 and 5.** `w2_income` is box 1. On a return that is not
   joint, Schedule SE takes it as the Social Security wages (box 3) that
-  count toward the wage base. Form 8959 takes it as Medicare wages (box 5)
+  count toward the wage base; on a joint return split by spouse, each
+  spouse's own box 3 is an input. Form 8959 takes it as Medicare wages (box 5)
   and reports that in `result.assumptions`. Either can be off when
   retirement deferrals or other pre-tax amounts make the boxes differ.
-- **28%-rate gain and unrecaptured section 1250 gain.** There is no input for
-  either. All net long-term gain is taxed at the 0%, 15% and 20% rates, so
-  tax can be understated.
+- **28% rate gain and unrecaptured section 1250 gain: what is not
+  modeled.** The two inputs are the amounts on Schedule D lines 18 and 19,
+  taken as given; every graph return with either positive records
+  `federal.schedule_d.lines_18_19.final_amounts_as_supplied` to say so. That
+  record is generic: it does not mean tenforty found any particular source or
+  loss, and it detects none of those listed below. tenforty does not work the 28% Rate Gain Worksheet or the
+  Unrecaptured Section 1250 Gain Worksheet, so it refuses either input
+  (`UnsupportedInputError`, code `special_rate_gain_with_loss`) when
+  `short_term_capital_gains` is negative, because those worksheets would
+  reduce the gain by the loss. Not modeled, with no input, so the tax can be
+  understated or overstated with no record: the section 1202 exclusion
+  (which adds to line 18 and is an AMT item); capital gain distributions in
+  1099-DIV boxes 2b and 2d, Schedule K-1 and Form 2439 amounts, installment
+  sales and Form 4797 property, except as part of the totals you supply;
+  losses and carryovers netted against the 28% and section 1250 groups;
+  Form 4952 investment interest elected on line 4g; and Form 2555.
+- **28% rate gain and unrecaptured section 1250 gain: states.** No state
+  applies its own treatment of these gains. Oregon and Missouri allow a
+  deduction or subtraction for federal tax, so the higher federal tax these
+  gains produce can increase that deduction and lower their state tax. Massachusetts (Schedule B collectibles) and Montana (Form 2 line 2)
+  record what they leave out in `result.assumptions`. Missouri's 2025
+  capital gain subtraction is not computed for any gain. Vermont's capital
+  gain exclusion leaves these two groups out of the gain it excludes, but
+  tenforty's Vermont return takes its subtractions as one supplied amount,
+  so a return mixing them with other gains can differ.
 - **Other qualified business income.** Section 199A REIT dividends,
   publicly traded partnership income, a second unaggregated business and a
   prior-year qualified business loss carryforward have no input.
@@ -215,6 +392,10 @@ and in addition:
 - **Self-employment income is refused.** A nonzero `self_employment_income`
   raises `UnsupportedInputError`, because self-employment tax and the
   qualified business income deduction would be left out.
+- **Retirement income and unemployment are refused.** A positive
+  `social_security_benefits`, `ira_distributions`, `pensions` or
+  `unemployment_compensation` raises `UnsupportedInputError` naming the year
+  and engine. The credit for the elderly (Schedule R) is not computed.
 - **2018–2022: dependents get no credit.** `num_dependents` is accepted, but
   neither the child tax credit nor the credit for other dependents is
   applied, and `federal_child_tax_credit` is 0. A return with
@@ -231,6 +412,13 @@ and in addition:
 - **2018–2019: incentive stock option gains are refused.** A nonzero
   `incentive_stock_option_gains` raises `UnsupportedInputError`; it is
   accepted from 2020.
+- **28% rate gain and unrecaptured section 1250 gain are refused.** A
+  positive `collectibles_gain` or `unrecaptured_section_1250_gain` raises
+  `UnsupportedInputError` (code `ots_special_rate_gain`) in every OTS year.
+  The year's Schedule D Tax Worksheet or Form 6251 Part III miscomputes
+  them ([upstream report 30](upstream-ots-reports.md)), except
+  `collectibles_gain` in 2020 and 2021: no defect is known there, and it
+  has not been enabled. No backend computes them for 2018–2023.
 - **No net investment income tax or Additional Medicare Tax.** Both are
   reported as zero. A return where either can apply records
   `federal.form_8960.niit_not_computed_ots_pre_2024` or

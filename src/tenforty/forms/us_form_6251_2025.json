@@ -42,6 +42,36 @@
         },
         {
             "form": "us_1040",
+            "line": "UsesScheduleDTaxWorksheet",
+            "year": 2025
+        },
+        {
+            "form": "us_1040",
+            "line": "sdtw_13",
+            "year": 2025
+        },
+        {
+            "form": "us_schedule_d",
+            "line": "L19",
+            "year": 2025
+        },
+        {
+            "form": "us_1040",
+            "line": "sdtw_10",
+            "year": 2025
+        },
+        {
+            "form": "us_1040",
+            "line": "sdtw_14",
+            "year": 2025
+        },
+        {
+            "form": "us_1040",
+            "line": "sdtw_21",
+            "year": 2025
+        },
+        {
+            "form": "us_1040",
             "line": "L16",
             "year": 2025
         }
@@ -723,84 +753,84 @@
         },
         "161": {
             "id": 161,
+            "name": "P3_uses_sdtw",
             "op": {
-                "left": 160,
-                "right": 111,
-                "type": "min"
+                "form": "us_1040",
+                "line": "UsesScheduleDTaxWorksheet",
+                "type": "import",
+                "year": 2025
             }
         },
         "162": {
             "id": 162,
-            "name": "L7_tentative_min_tax_before_cg",
+            "name": "P3sd_13",
             "op": {
-                "cond": 112,
-                "otherwise": 111,
-                "then": 161,
-                "type": "if_positive"
+                "form": "us_1040",
+                "line": "sdtw_13",
+                "type": "import",
+                "year": 2025
             }
         },
         "163": {
             "id": 163,
+            "name": "P3sd_14",
             "op": {
-                "type": "literal",
-                "value": {
-                    "d": "1",
-                    "n": "0"
-                }
+                "form": "us_schedule_d",
+                "line": "L19",
+                "type": "import",
+                "year": 2025
             }
         },
         "164": {
             "id": 164,
             "op": {
                 "left": 162,
-                "right": 21,
-                "type": "sub"
+                "right": 163,
+                "type": "add"
             }
         },
         "165": {
             "id": 165,
-            "name": "L9_tentative_min_tax",
-            "op": {
-                "left": 163,
-                "right": 164,
-                "type": "max"
-            }
-        },
-        "166": {
-            "id": 166,
-            "name": "L10_regular_tax",
             "op": {
                 "form": "us_1040",
-                "line": "L16",
+                "line": "sdtw_10",
                 "type": "import",
                 "year": 2025
             }
         },
+        "166": {
+            "id": 166,
+            "name": "P3sd_15",
+            "op": {
+                "left": 164,
+                "right": 165,
+                "type": "min"
+            }
+        },
         "167": {
             "id": 167,
+            "name": "P3sd_16",
             "op": {
-                "type": "literal",
-                "value": {
-                    "d": "1",
-                    "n": "0"
-                }
+                "left": 96,
+                "right": 166,
+                "type": "min"
             }
         },
         "168": {
             "id": 168,
+            "name": "P3sd_17",
             "op": {
-                "left": 165,
-                "right": 166,
+                "left": 96,
+                "right": 167,
                 "type": "sub"
             }
         },
         "169": {
             "id": 169,
-            "name": "L11_amt",
             "op": {
-                "left": 167,
-                "right": 168,
-                "type": "max"
+                "left": 168,
+                "right": 102,
+                "type": "min"
             }
         },
         "17": {
@@ -810,6 +840,97 @@
                 "type": "input"
             }
         },
+        "170": {
+            "id": 170,
+            "op": {
+                "type": "literal",
+                "value": {
+                    "d": "50",
+                    "n": "13"
+                }
+            }
+        },
+        "171": {
+            "id": 171,
+            "op": {
+                "left": 169,
+                "right": 170,
+                "type": "mul"
+            }
+        },
+        "172": {
+            "id": 172,
+            "op": {
+                "type": "literal",
+                "value": {
+                    "d": "1",
+                    "n": "0"
+                }
+            }
+        },
+        "173": {
+            "id": 173,
+            "op": {
+                "left": 168,
+                "right": 102,
+                "type": "sub"
+            }
+        },
+        "174": {
+            "id": 174,
+            "op": {
+                "left": 172,
+                "right": 173,
+                "type": "max"
+            }
+        },
+        "175": {
+            "id": 175,
+            "op": {
+                "type": "literal",
+                "value": {
+                    "d": "25",
+                    "n": "7"
+                }
+            }
+        },
+        "176": {
+            "id": 176,
+            "op": {
+                "left": 174,
+                "right": 175,
+                "type": "mul"
+            }
+        },
+        "177": {
+            "id": 177,
+            "name": "P3sd_18",
+            "op": {
+                "left": 171,
+                "right": 176,
+                "type": "add"
+            }
+        },
+        "178": {
+            "id": 178,
+            "op": {
+                "type": "literal",
+                "value": {
+                    "d": "1",
+                    "n": "48350"
+                }
+            }
+        },
+        "179": {
+            "id": 179,
+            "op": {
+                "type": "literal",
+                "value": {
+                    "d": "1",
+                    "n": "96700"
+                }
+            }
+        },
         "18": {
             "id": 18,
             "name": "L2t_research_costs",
@@ -817,11 +938,212 @@
                 "type": "input"
             }
         },
+        "180": {
+            "id": 180,
+            "op": {
+                "type": "literal",
+                "value": {
+                    "d": "1",
+                    "n": "48350"
+                }
+            }
+        },
+        "181": {
+            "id": 181,
+            "op": {
+                "type": "literal",
+                "value": {
+                    "d": "1",
+                    "n": "64750"
+                }
+            }
+        },
+        "182": {
+            "id": 182,
+            "op": {
+                "type": "literal",
+                "value": {
+                    "d": "1",
+                    "n": "96700"
+                }
+            }
+        },
+        "183": {
+            "id": 183,
+            "name": "P3sd_19",
+            "op": {
+                "type": "by_status",
+                "values": {
+                    "head_of_household": 181,
+                    "married_joint": 179,
+                    "married_separate": 180,
+                    "qualifying_widow": 182,
+                    "single": 178
+                }
+            }
+        },
+        "184": {
+            "id": 184,
+            "name": "P3sd_20",
+            "op": {
+                "form": "us_1040",
+                "line": "sdtw_14",
+                "type": "import",
+                "year": 2025
+            }
+        },
+        "185": {
+            "id": 185,
+            "op": {
+                "type": "literal",
+                "value": {
+                    "d": "1",
+                    "n": "0"
+                }
+            }
+        },
+        "186": {
+            "id": 186,
+            "op": {
+                "left": 183,
+                "right": 184,
+                "type": "sub"
+            }
+        },
+        "187": {
+            "id": 187,
+            "name": "P3sd_21",
+            "op": {
+                "left": 185,
+                "right": 186,
+                "type": "max"
+            }
+        },
+        "188": {
+            "id": 188,
+            "name": "P3sd_22",
+            "op": {
+                "left": 96,
+                "right": 162,
+                "type": "min"
+            }
+        },
+        "189": {
+            "id": 189,
+            "name": "P3sd_23",
+            "op": {
+                "left": 187,
+                "right": 188,
+                "type": "min"
+            }
+        },
         "19": {
             "id": 19,
             "name": "L3_other_adjustments",
             "op": {
                 "type": "input"
+            }
+        },
+        "190": {
+            "id": 190,
+            "name": "P3sd_24",
+            "op": {
+                "left": 188,
+                "right": 189,
+                "type": "sub"
+            }
+        },
+        "191": {
+            "id": 191,
+            "op": {
+                "type": "literal",
+                "value": {
+                    "d": "1",
+                    "n": "533400"
+                }
+            }
+        },
+        "192": {
+            "id": 192,
+            "op": {
+                "type": "literal",
+                "value": {
+                    "d": "1",
+                    "n": "600050"
+                }
+            }
+        },
+        "193": {
+            "id": 193,
+            "op": {
+                "type": "literal",
+                "value": {
+                    "d": "1",
+                    "n": "300000"
+                }
+            }
+        },
+        "194": {
+            "id": 194,
+            "op": {
+                "type": "literal",
+                "value": {
+                    "d": "1",
+                    "n": "566700"
+                }
+            }
+        },
+        "195": {
+            "id": 195,
+            "op": {
+                "type": "literal",
+                "value": {
+                    "d": "1",
+                    "n": "600050"
+                }
+            }
+        },
+        "196": {
+            "id": 196,
+            "name": "P3sd_25",
+            "op": {
+                "type": "by_status",
+                "values": {
+                    "head_of_household": 194,
+                    "married_joint": 192,
+                    "married_separate": 193,
+                    "qualifying_widow": 195,
+                    "single": 191
+                }
+            }
+        },
+        "197": {
+            "id": 197,
+            "name": "P3sd_27",
+            "op": {
+                "form": "us_1040",
+                "line": "sdtw_21",
+                "type": "import",
+                "year": 2025
+            }
+        },
+        "198": {
+            "id": 198,
+            "name": "P3sd_28",
+            "op": {
+                "left": 187,
+                "right": 197,
+                "type": "add"
+            }
+        },
+        "199": {
+            "id": 199,
+            "op": {
+                "type": "literal",
+                "value": {
+                    "d": "1",
+                    "n": "0"
+                }
             }
         },
         "2": {
@@ -838,11 +1160,191 @@
                 "type": "input"
             }
         },
+        "200": {
+            "id": 200,
+            "op": {
+                "left": 196,
+                "right": 198,
+                "type": "sub"
+            }
+        },
+        "201": {
+            "id": 201,
+            "name": "P3sd_29",
+            "op": {
+                "left": 199,
+                "right": 200,
+                "type": "max"
+            }
+        },
+        "202": {
+            "id": 202,
+            "name": "P3sd_30",
+            "op": {
+                "left": 190,
+                "right": 201,
+                "type": "min"
+            }
+        },
+        "203": {
+            "id": 203,
+            "op": {
+                "type": "literal",
+                "value": {
+                    "d": "20",
+                    "n": "3"
+                }
+            }
+        },
+        "204": {
+            "id": 204,
+            "name": "P3sd_31",
+            "op": {
+                "left": 202,
+                "right": 203,
+                "type": "mul"
+            }
+        },
+        "205": {
+            "id": 205,
+            "name": "P3sd_32",
+            "op": {
+                "left": 189,
+                "right": 202,
+                "type": "add"
+            }
+        },
+        "206": {
+            "id": 206,
+            "op": {
+                "left": 96,
+                "right": 205,
+                "type": "sub"
+            }
+        },
+        "207": {
+            "id": 207,
+            "op": {
+                "left": 188,
+                "right": 205,
+                "type": "sub"
+            }
+        },
+        "208": {
+            "id": 208,
+            "op": {
+                "type": "literal",
+                "value": {
+                    "d": "1",
+                    "n": "0"
+                }
+            }
+        },
+        "209": {
+            "id": 209,
+            "name": "P3sd_33",
+            "op": {
+                "cond": 206,
+                "otherwise": 208,
+                "then": 207,
+                "type": "if_positive"
+            }
+        },
         "21": {
             "id": 21,
             "name": "L8_amt_ftc",
             "op": {
                 "type": "input"
+            }
+        },
+        "210": {
+            "id": 210,
+            "op": {
+                "type": "literal",
+                "value": {
+                    "d": "5",
+                    "n": "1"
+                }
+            }
+        },
+        "211": {
+            "id": 211,
+            "name": "P3sd_34",
+            "op": {
+                "left": 209,
+                "right": 210,
+                "type": "mul"
+            }
+        },
+        "212": {
+            "id": 212,
+            "op": {
+                "left": 96,
+                "right": 205,
+                "type": "sub"
+            }
+        },
+        "213": {
+            "id": 213,
+            "op": {
+                "type": "literal",
+                "value": {
+                    "d": "1",
+                    "n": "0"
+                }
+            }
+        },
+        "214": {
+            "id": 214,
+            "op": {
+                "cond": 163,
+                "otherwise": 213,
+                "then": 212,
+                "type": "if_positive"
+            }
+        },
+        "215": {
+            "id": 215,
+            "op": {
+                "left": 205,
+                "right": 209,
+                "type": "add"
+            }
+        },
+        "216": {
+            "id": 216,
+            "op": {
+                "left": 168,
+                "right": 215,
+                "type": "add"
+            }
+        },
+        "217": {
+            "id": 217,
+            "op": {
+                "type": "literal",
+                "value": {
+                    "d": "1",
+                    "n": "0"
+                }
+            }
+        },
+        "218": {
+            "id": 218,
+            "name": "P3sd_35",
+            "op": {
+                "cond": 214,
+                "otherwise": 217,
+                "then": 216,
+                "type": "if_positive"
+            }
+        },
+        "219": {
+            "id": 219,
+            "op": {
+                "left": 96,
+                "right": 205,
+                "type": "sub"
             }
         },
         "22": {
@@ -854,6 +1356,97 @@
                 "year": 2025
             }
         },
+        "220": {
+            "id": 220,
+            "op": {
+                "type": "literal",
+                "value": {
+                    "d": "1",
+                    "n": "0"
+                }
+            }
+        },
+        "221": {
+            "id": 221,
+            "op": {
+                "cond": 163,
+                "otherwise": 220,
+                "then": 219,
+                "type": "if_positive"
+            }
+        },
+        "222": {
+            "id": 222,
+            "op": {
+                "left": 96,
+                "right": 218,
+                "type": "sub"
+            }
+        },
+        "223": {
+            "id": 223,
+            "op": {
+                "type": "literal",
+                "value": {
+                    "d": "1",
+                    "n": "0"
+                }
+            }
+        },
+        "224": {
+            "id": 224,
+            "name": "P3sd_36",
+            "op": {
+                "cond": 221,
+                "otherwise": 223,
+                "then": 222,
+                "type": "if_positive"
+            }
+        },
+        "225": {
+            "id": 225,
+            "op": {
+                "type": "literal",
+                "value": {
+                    "d": "4",
+                    "n": "1"
+                }
+            }
+        },
+        "226": {
+            "id": 226,
+            "name": "P3sd_37",
+            "op": {
+                "left": 224,
+                "right": 225,
+                "type": "mul"
+            }
+        },
+        "227": {
+            "id": 227,
+            "op": {
+                "left": 211,
+                "right": 226,
+                "type": "add"
+            }
+        },
+        "228": {
+            "id": 228,
+            "op": {
+                "left": 204,
+                "right": 227,
+                "type": "add"
+            }
+        },
+        "229": {
+            "id": 229,
+            "name": "P3sd_38",
+            "op": {
+                "left": 177,
+                "right": 228,
+                "type": "add"
+            }
+        },
         "23": {
             "id": 23,
             "op": {
@@ -863,6 +1456,94 @@
                 "year": 2025
             }
         },
+        "230": {
+            "id": 230,
+            "op": {
+                "left": 96,
+                "right": 102,
+                "type": "min"
+            }
+        },
+        "231": {
+            "id": 231,
+            "op": {
+                "type": "literal",
+                "value": {
+                    "d": "50",
+                    "n": "13"
+                }
+            }
+        },
+        "232": {
+            "id": 232,
+            "op": {
+                "left": 230,
+                "right": 231,
+                "type": "mul"
+            }
+        },
+        "233": {
+            "id": 233,
+            "op": {
+                "type": "literal",
+                "value": {
+                    "d": "1",
+                    "n": "0"
+                }
+            }
+        },
+        "234": {
+            "id": 234,
+            "op": {
+                "left": 96,
+                "right": 102,
+                "type": "sub"
+            }
+        },
+        "235": {
+            "id": 235,
+            "op": {
+                "left": 233,
+                "right": 234,
+                "type": "max"
+            }
+        },
+        "236": {
+            "id": 236,
+            "op": {
+                "type": "literal",
+                "value": {
+                    "d": "25",
+                    "n": "7"
+                }
+            }
+        },
+        "237": {
+            "id": 237,
+            "op": {
+                "left": 235,
+                "right": 236,
+                "type": "mul"
+            }
+        },
+        "238": {
+            "id": 238,
+            "name": "P3sd_39",
+            "op": {
+                "left": 232,
+                "right": 237,
+                "type": "add"
+            }
+        },
+        "239": {
+            "id": 239,
+            "name": "P3sd_40",
+            "op": {
+                "left": 229,
+                "right": 238,
+                "type": "min"
+            }
+        },
         "24": {
             "id": 24,
             "name": "L1a_deductions_less_senior",
@@ -870,6 +1551,97 @@
                 "left": 22,
                 "right": 23,
                 "type": "sub"
+            }
+        },
+        "240": {
+            "id": 240,
+            "op": {
+                "left": 160,
+                "right": 111,
+                "type": "min"
+            }
+        },
+        "241": {
+            "id": 241,
+            "op": {
+                "cond": 112,
+                "otherwise": 111,
+                "then": 240,
+                "type": "if_positive"
+            }
+        },
+        "242": {
+            "id": 242,
+            "name": "L7_tentative_min_tax_before_cg",
+            "op": {
+                "cond": 161,
+                "otherwise": 241,
+                "then": 239,
+                "type": "if_positive"
+            }
+        },
+        "243": {
+            "id": 243,
+            "op": {
+                "type": "literal",
+                "value": {
+                    "d": "1",
+                    "n": "0"
+                }
+            }
+        },
+        "244": {
+            "id": 244,
+            "op": {
+                "left": 242,
+                "right": 21,
+                "type": "sub"
+            }
+        },
+        "245": {
+            "id": 245,
+            "name": "L9_tentative_min_tax",
+            "op": {
+                "left": 243,
+                "right": 244,
+                "type": "max"
+            }
+        },
+        "246": {
+            "id": 246,
+            "name": "L10_regular_tax",
+            "op": {
+                "form": "us_1040",
+                "line": "L16",
+                "type": "import",
+                "year": 2025
+            }
+        },
+        "247": {
+            "id": 247,
+            "op": {
+                "type": "literal",
+                "value": {
+                    "d": "1",
+                    "n": "0"
+                }
+            }
+        },
+        "248": {
+            "id": 248,
+            "op": {
+                "left": 245,
+                "right": 246,
+                "type": "sub"
+            }
+        },
+        "249": {
+            "id": 249,
+            "name": "L11_amt",
+            "op": {
+                "left": 247,
+                "right": 248,
+                "type": "max"
             }
         },
         "25": {
@@ -1626,12 +2398,12 @@
         }
     },
     "outputs": [
-        169,
+        249,
         73,
         93,
         96,
-        162,
-        165
+        242,
+        245
     ],
     "tables": {}
 }

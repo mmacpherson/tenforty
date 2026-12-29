@@ -74,6 +74,7 @@ fn run_request(request: Request) -> Result<Outcome, Failure> {
         runtime.inputs.insert(node, normalized);
     }
     let config = Config {
+        coordinates: Coordinates::Binary64,
         seed: decode_bits(&request.seed_bits)?,
         lower: request.lower_bits.as_deref().map(decode_bits).transpose()?,
         upper: request.upper_bits.as_deref().map(decode_bits).transpose()?,
@@ -202,6 +203,7 @@ fn exact_depth_limit_evaluates_and_solves_on_a_small_stack() {
                     assert_eq!(value.tangent.unwrap().wire().n, sign.to_string());
                 }
                 let result = solve(&runtime, &[511], &[0], Config {
+                    coordinates: Coordinates::Binary64,
                     seed: 1.0,
                     lower: None,
                     upper: None,
@@ -309,6 +311,7 @@ fn exact_solver_trial_overrides_do_not_change_snapshot() {
     let mut runtime = ExactRuntime::new(&graph, FilingStatus::Single);
     runtime.set_f64("x", 7.0).unwrap();
     let config = |work| Config {
+        coordinates: Coordinates::Binary64,
         seed: 0.0,
         lower: None,
         upper: None,

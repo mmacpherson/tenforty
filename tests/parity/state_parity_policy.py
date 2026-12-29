@@ -1078,6 +1078,137 @@ SIGNATURES = [
 ]
 
 
+# --- Raw-form signatures ------------------------------------------------------
+# A raw-form signature describes an OTS defect that the typed parity cases
+# cannot reach, because tenforty's OTS input map does not pass the fact the
+# defect depends on. It applies only to OTS line values from
+# ``tenforty.core.evaluate_form`` and grants nothing to a typed return: it is
+# kept out of SIGNATURES, so ``parity_residuals`` never sees it.
+
+
+@dataclass(frozen=True)
+class RawFormKnownDefect:
+    """An OTS defect on raw form lines: OTS's value minus the printed one.
+
+    ``signature`` maps a raw case to the exact delta, OTS minus the form, for
+    the lines the defect changes; an empty model means the form and OTS agree
+    there. ``witness`` is a raw case the signature covers.
+    """
+
+    finding_id: str
+    tracking: str
+    signature: ParitySignature
+    witness: dict
+
+
+# IT-201-I p.12, New York State household credit table 3 (Married filing
+# separate return), identical in every IT-201-I from 2018 through 2025, with
+# p.13 notes 3 and 5: each row's ceiling ("but not over"), columns 1-7 and the
+# amount for each individual over 7. Transcription and sources:
+# docs/validation/derivations/ny-household-credit-table-3.md.
+NY_HOUSEHOLD_CREDIT_TABLE_3 = (
+    (5_000.0, (45, 53, 60, 68, 75, 83, 90), 8),
+    (6_000.0, (38, 45, 53, 60, 68, 75, 83), 8),
+    (7_000.0, (33, 40, 48, 55, 63, 70, 78), 8),
+    (20_000.0, (30, 38, 45, 53, 60, 68, 75), 8),
+    (22_000.0, (30, 35, 40, 45, 50, 55, 60), 5),
+    (25_000.0, (25, 30, 35, 40, 45, 50, 55), 5),
+    (28_000.0, (20, 23, 25, 28, 30, 33, 35), 3),
+    (32_000.0, (10, 13, 15, 18, 20, 23, 25), 3),
+)
+# OTS's expression for the same rows, transcribed from the married filing
+# separately branch of NY_IT201's line 40 block (taxsolve_NY_IT201_2025.c
+# lines 1560-1567, the same text in every release 2018-2025):
+# ``L[40] = base + step * (Exemptions-1)``.
+NY_OTS_TABLE_3_EXPRESSION = (
+    (5_000.0, 45.0, 8.0),
+    (6_000.0, 37.5, 8.0),
+    (7_000.0, 32.5, 8.0),
+    (20_000.0, 30.0, 8.0),
+    (22_000.0, 30.0, 5.0),
+    (25_000.0, 25.0, 5.0),
+    (28_000.0, 20.0, 3.0),
+    (32_000.0, 10.0, 3.0),
+)
+
+
+def _ny_table_3_row(federal_agi: float) -> int | None:
+    """Index of the row strictly inside which federal AGI falls, else None.
+
+    AGI on a row ceiling is left out: there OTS's ``<`` moves to the next row
+    (NY-OTS-HOUSEHOLD-CREDIT-BOUNDARY, report 28), a separate finding.
+    """
+    lower = -math.inf
+    for index, (ceiling, _, _) in enumerate(NY_HOUSEHOLD_CREDIT_TABLE_3):
+        if lower < federal_agi < ceiling:
+            return index
+        lower = ceiling
+    return None
+
+
+def ny_table_3_printed_credit(federal_agi: float, household: int) -> float:
+    """Return the printed table 3 cell, with note 3 for households over seven."""
+    index = _ny_table_3_row(federal_agi)
+    if index is None:
+        raise ValueError(f"federal AGI {federal_agi} is not inside a table 3 row")
+    _, columns, over_seven = NY_HOUSEHOLD_CREDIT_TABLE_3[index]
+    if household <= 7:
+        return float(columns[household - 1])
+    return float(columns[6] + over_seven * (household - 7))
+
+
+def ny_table_3_ots_credit(federal_agi: float, household: int) -> float:
+    """Return OTS's source expression for the same cell, ``Exemptions`` = household."""
+    index = _ny_table_3_row(federal_agi)
+    if index is None:
+        raise ValueError(f"federal AGI {federal_agi} is not inside a table 3 row")
+    _, base, step = NY_OTS_TABLE_3_EXPRESSION[index]
+    return base + step * (household - 1)
+
+
+def _ny_ots_household_credit_table_3(case: dict) -> DeltaModel:
+    """OTS's table 3 credit minus the printed cell, on raw IT-201 line 40.
+
+    Case keys: ``form`` "NY_IT201", ``year`` 2018-2025, ``status``
+    "Married/Sep", ``federal_agi`` strictly inside a row, ``household`` (OTS's
+    ``Exemptions``, the table 3 column) of 2 or more. The printed cells are
+    table 2 halved and rounded one by one; OTS adds the rounded over-7 step to
+    column 1 for every person and keeps $37.50 and $32.50 (upstream report 29).
+    Outside that domain, or where the two agree, the model is empty.
+    """
+    if (
+        case.get("form") != "NY_IT201"
+        or case.get("status") != "Married/Sep"
+        or case.get("year") not in range(2018, 2026)
+        or case.get("household", 0) < 2
+        or _ny_table_3_row(case["federal_agi"]) is None
+    ):
+        return {}
+    delta = ny_table_3_ots_credit(
+        case["federal_agi"], case["household"]
+    ) - ny_table_3_printed_credit(case["federal_agi"], case["household"])
+    if delta == 0.0:
+        return {}
+    return {"L40": DeltaRange.exact(delta)}
+
+
+RAW_FORM_SIGNATURES = [
+    RawFormKnownDefect(
+        "NY-OTS-HOUSEHOLD-CREDIT-TABLE-3",
+        "upstream report 29",
+        _ny_ots_household_credit_table_3,
+        # Household of five at $13,000: OTS $62, table 3 $60.
+        {
+            "form": "NY_IT201",
+            "year": 2025,
+            "status": "Married/Sep",
+            "federal_agi": 13_000,
+            "household": 5,
+        },
+    ),
+]
+
+
 def modeled_parity_deltas(
     case: dict,
     exclude: str | None = None,

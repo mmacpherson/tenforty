@@ -10,12 +10,17 @@ import math
 import pathlib
 import struct
 import sys
-from collections.abc import Callable, Iterable, Mapping
+from collections.abc import Callable, Iterable, Mapping, Sequence
 from fractions import Fraction
 from functools import lru_cache
 
 from .. import state_facts as _facts
-from ..errors import GraphInputError, GraphSolverError
+from ..errors import (
+    GraphDirectionalError,
+    GraphInputError,
+    GraphResourceError,
+    GraphSolverError,
+)
 from ..form_manifest import (
     by_jurisdiction,
     concept_fields,
@@ -41,15 +46,20 @@ from ..mappings import (
 from ..models import (
     DEDUCTION_CHOICE_ENCODING,
     OTS_INPUT_CARRIERS,
+    SE_OWNER_INPUTS,
+    SE_OWNER_WAGE_INPUTS,
+    SPECIAL_RATE_GAIN_INPUTS,
     STATE_TO_FORM,
     FederalItemized,
     InterpretedTaxReturn,
     OTSDeductionType,
+    OTSFilingStatus,
     OTSState,
     SolveResult,
     TaxReturnInput,
     UnsupportedInputError,
     UnsupportedReturnError,
+    require_modeled_special_rate_gains,
     with_fields_set,
 )
 from ..routing import select_backend
@@ -67,7 +77,21 @@ _CARRIED_BY_DERIVED_FIELDS = {
     "num_ctc_dependents",
     "num_eitc_children",
     "eitc_eligible",
+    # The filer's per-spouse amounts reach the filer's Schedule SE through
+    # schedule_se_filer_profit and schedule_se_ss_wages.
+    "filer_self_employment_income",
+    "filer_social_security_wages",
 }
+# Per-spouse inputs written to the spouse's own Schedule SE; None (the pair not
+# supplied) lowers to an unset node, which reads 0.
+_OPTIONAL_SPOUSE_NATURALS = (
+    "spouse_self_employment_income",
+    "spouse_social_security_wages",
+)
+# Indicators of how other inputs were given, not amounts: a return whose forms
+# do not read one loses nothing. schedule_se_split says each spouse's covered
+# wages are known, which only Massachusetts Form 1 line 11 reads.
+_INDICATOR_NATURALS = {"schedule_se_split"}
 # Computed fields that exist only to fill an OTS form line the graph derives in
 # its own spec from the same naturals: Massachusetts lines 11a and 20 come
 # from the income naturals on both backends. Ohio's exemption count is likewise
@@ -100,6 +124,9 @@ def _natural_values(tax_input: TaxReturnInput) -> dict[str, object]:
     values["standard_or_itemized"] = DEDUCTION_CHOICE_ENCODING[
         tax_input.standard_or_itemized
     ]
+    for name in (*_OPTIONAL_SPOUSE_NATURALS, *_ABSENT_READS_AS_ZERO):
+        if values.get(name) is None:
+            values[name] = 0.0
     model = tax_input.federal_itemized
     values["itemized_amt_difference"] = 0.0
     if model is not None:
@@ -108,6 +135,115 @@ def _natural_values(tax_input: TaxReturnInput) -> dict[str, object]:
         # sets the node itself from the two amounts (_set_exact_differences).
         values["itemized_amt_difference"] = model.regular_tax - model.amt
     return values
+
+
+_ABSENT_READS_AS_ZERO = (
+    "taxable_ira_distributions",
+    "taxable_pensions",
+    "lived_with_spouse",
+)
+"""Optional inputs whose absence the graph reads as 0. The input model already
+refuses an absent taxable amount beside a positive gross one, and
+_require_retirement_facts an absent lived_with_spouse where it matters."""
+
+SCHEDULE_R_CREDIT_NODE = "us_schedule_r_L22_elderly_disabled_credit"
+_SCHEDULE_R_COLUMN = "__schedule_r_credit__"
+
+
+def _lived_with_spouse_error(
+    detail: str, row_index: int | None
+) -> UnsupportedInputError:
+    row = "" if row_index is None else f"Row {row_index}: "
+    return UnsupportedInputError(
+        f"{row}{detail} Pass lived_with_spouse=True if the filer lived with the "
+        "spouse at any time during the year, or False if they lived apart all "
+        "year. It has no default.",
+        code="required_fact",
+        identifier="lived_with_spouse",
+        details={"row_index": row_index},
+    )
+
+
+def _require_retirement_facts(
+    tax_input: TaxReturnInput, row_index: int | None = None
+) -> None:
+    """Require lived_with_spouse on a Married/Sep return with Social Security benefits."""
+    if (
+        tax_input.filing_status == OTSFilingStatus.MARRIED_SEPARATE
+        and tax_input.social_security_benefits > 0
+        and tax_input.lived_with_spouse is None
+    ):
+        raise _lived_with_spouse_error(
+            "A Married/Sep return with social_security_benefits needs "
+            "lived_with_spouse: the Social Security Benefits Worksheet's base "
+            "amount is $25,000 if the filer lived apart from the spouse all year "
+            "and $0 if they lived together at any time.",
+            row_index,
+        )
+
+
+def _require_state_retirement_inputs(
+    tax_input: TaxReturnInput, row_index: int | None = None
+) -> None:
+    """Refuse retirement income a graph state return would drop or count twice."""
+    state = (
+        tax_input.state.value
+        if tax_input.state and tax_input.state != OTSState.NONE
+        else None
+    )
+    inputs = tax_input.model_dump()
+    reason = _facts.state_retirement_income_refusal(
+        state, tax_input.year.value, inputs
+    ) or _facts.va_social_security_conflict(state, inputs, tax_input._state_facts)
+    if reason is None:
+        return
+    row = "" if row_index is None else f"Row {row_index}: "
+    raise UnsupportedInputError(f"{row}{reason}", details={"row_index": row_index})
+
+
+def _schedule_r_needs_lived_with_spouse(tax_input: TaxReturnInput) -> bool:
+    """Whether the computed credit for the elderly assumed a lived-apart filer."""
+    return (
+        tax_input.filing_status == OTSFilingStatus.MARRIED_SEPARATE
+        and tax_input.filer_65_or_older
+        and tax_input.lived_with_spouse is None
+    )
+
+
+def _require_schedule_r_fact(
+    tax_input: TaxReturnInput, credit: float, row_index: int | None = None
+) -> None:
+    """Refuse a Married/Sep 65+ return whose credit depends on lived_with_spouse."""
+    if credit > 0 and _schedule_r_needs_lived_with_spouse(tax_input):
+        raise _lived_with_spouse_error(
+            "A Married/Sep return with filer_65_or_older has a credit for the "
+            f"elderly (Schedule R) of {credit:.2f} if the filer lived apart from "
+            "the spouse all year and none if they lived together at any time, "
+            "so it needs lived_with_spouse.",
+            row_index,
+        )
+
+
+SCHEDULE_R_TENTATIVE_NODE = "us_schedule_r_L20_tentative_credit"
+
+
+def _require_schedule_r_planning_fact(tax_input: TaxReturnInput, evaluator) -> None:
+    """Refuse a marginal rate whose Schedule R slope depends on lived_with_spouse.
+
+    The credit can be 0 at the return only because the tax limit (line 21) is
+    0; its slope still follows line 20, so a positive line 20 is enough.
+    """
+    if not _schedule_r_needs_lived_with_spouse(tax_input):
+        return
+    tentative = evaluator.eval(SCHEDULE_R_TENTATIVE_NODE)
+    if tentative > 0:
+        raise _lived_with_spouse_error(
+            "A Married/Sep return with filer_65_or_older has a tentative credit "
+            f"for the elderly (Schedule R line 20) of {tentative:.2f} if the filer "
+            "lived apart from the spouse all year and none if they lived together "
+            "at any time, so its marginal rates need lived_with_spouse.",
+            None,
+        )
 
 
 _EXACT_DIFFERENCES = {"itemized_amt_difference"}
@@ -142,7 +278,9 @@ FEDERAL_OUTPUT_NODES: dict[str, str] = {
     "us_form_8995_L16_qbi_deduction": "federal_qbi_deduction",
     "us_1040_L24_total_tax": "federal_total_tax",
     "us_form_6251_L11_amt": "federal_amt",
-    "us_schedule_se_L10_se_tax": "federal_se_tax",
+    # Schedule 2 line 4: the combined self-employment tax of both spouses'
+    # Schedules SE, which is the one Schedule SE's line 12 without a split.
+    "us_schedule_2_L4_self_employment_tax": "federal_se_tax",
     "us_form_8960_L17_niit": "federal_niit",
     "us_form_8959_L18_total_additional_medicare": "federal_additional_medicare_tax",
     "us_form_8812_L14_ctc_odc": "federal_child_tax_credit",
@@ -150,6 +288,11 @@ FEDERAL_OUTPUT_NODES: dict[str, str] = {
     "us_schedule_eic_EITC": "federal_earned_income_credit",
 }
 FEDERAL_BRACKET_RATE_NODE = "us_1040_L15BracketRate_ordinary_bracket_rate"
+PRE_QBI_TAXABLE_INCOME_NODE = "us_1040_L15_pre_qbi"
+NET_QBI_NODE = "us_form_8995_L5_total_qbi"
+NET_QBI = "net_qbi"
+"""Internal batch column: Form 8995's net QBI on a return split by spouse."""
+_PRE_QBI = "__pre_qbi__"
 USES_ITEMIZED_NODE = "us_1040_UsesItemized"
 FEDERAL_ITEMIZES = "federal_itemizes"
 REPORTED_LINES = "reported_lines"
@@ -207,9 +350,7 @@ def _federal_carriers(natural_name: str) -> list[str]:
     if natural_name in NATURAL_TO_NODES:
         return [natural_name]
     return [
-        derived
-        for derived, source in DERIVED_NATURAL_SOURCES.items()
-        if source == natural_name
+        derived for derived, source in DERIVED_NATURAL_SOURCES if source == natural_name
     ]
 
 
@@ -312,7 +453,12 @@ def unsupported_inputs(
         state, year = tax_input.state, tax_input.year.value
         for natural_name, value in _natural_values(tax_input).items():
             key = (state, year, natural_name)
-            if key in found or value == 0 or value is None:
+            if (
+                key in found
+                or value == 0
+                or value is None
+                or natural_name in _INDICATOR_NATURALS
+            ):
                 continue
             if key not in reads:
                 reads[key] = _declared_rejection(
@@ -388,6 +534,101 @@ assumption where it can matter (Virginia Schedule ADJ lines 14-16b, the Ohio
 earned income credit on Schedule of Credits line 13). Derivatives
 still refuse an undetermined credit; a solve counts it as 0 and refuses only
 if the output at its answer depends on the facts."""
+
+
+_HOUSEHOLD_SUMS = frozenset({"self_employment_income"})
+"""Derived naturals that are a household total of per-spouse inputs. Every
+reader of the total, state returns included, moves with either spouse's amount."""
+
+
+def _require_owner_axis(tax_input: TaxReturnInput, var: str) -> None:
+    """Vary self-employment income the way the return states it.
+
+    A return split by owner changes one spouse's business at a time; a return
+    without the split has only the household total.
+    """
+    if tax_input.splits_self_employment and var == "self_employment_income":
+        message = (
+            "This return splits self-employment income by spouse: vary "
+            "filer_self_employment_income or spouse_self_employment_income, not "
+            "self_employment_income."
+        )
+    elif not tax_input.splits_self_employment and var in SE_OWNER_INPUTS:
+        message = (
+            f"{var} applies only to a Married/Joint return that passes "
+            "filer_self_employment_income and spouse_self_employment_income."
+        )
+    else:
+        return
+    raise UnsupportedInputError(
+        message, code="invalid_axis", identifier=var, details={"input": var}
+    )
+
+
+def _require_self_employment_split(
+    tax_input: TaxReturnInput, row_index: int | None = None
+) -> None:
+    """Refuse a split whose covered wages could matter but were not given.
+
+    Rule: with the pair supplied and any W-2 wages on the return (w2_income
+    nonzero), both filer_social_security_wages and spouse_social_security_wages
+    are required, zero allowed. Household box 1 cannot say whose wages they are
+    or how much of them is box 3, so neither owner's line 8a is inferred.
+    """
+    if not tax_input.splits_self_employment or not tax_input.w2_income:
+        return
+    missing = [
+        name for name in SE_OWNER_WAGE_INPUTS if getattr(tax_input, name) is None
+    ]
+    if not missing:
+        return
+    row = "" if row_index is None else f"Row {row_index}: "
+    raise UnsupportedInputError(
+        f"{row}This joint return splits self-employment income by spouse and has "
+        f"w2_income={tax_input.w2_income!r}, so each spouse's own Social Security "
+        "wages (W-2 box 3 plus box 7) set how much of their wage base is left for "
+        "self-employment earnings (Schedule SE line 8a). tenforty does not infer "
+        f"them from w2_income. Pass {' and '.join(missing)}, zero allowed.",
+        code="required_fact",
+        identifier=missing[0],
+        details={"missing": missing, "row_index": row_index},
+    )
+
+
+def require_form_8995(
+    tax_input: TaxReturnInput, pre_qbi_taxable_income: float, row_index: int | None
+) -> None:
+    """Refuse two businesses that need Form 8995-A.
+
+    Over the joint threshold Form 8995-A figures each business's deduction
+    from that business's own W-2 wages, UBIA and SSTB status. The public QBI
+    inputs describe one business or a valid aggregation, so a return whose
+    spouses each have a business is refused there. Exactly at the threshold
+    Form 8995 still applies.
+    """
+    if not tax_input.splits_self_employment:
+        return
+    filer = tax_input.filer_self_employment_income
+    spouse = tax_input.spouse_self_employment_income
+    if not filer or not spouse:
+        return
+    threshold = _facts.QBI_JOINT_THRESHOLD[tax_input.year.value]
+    if pre_qbi_taxable_income <= threshold:
+        return
+    row = "" if row_index is None else f"Row {row_index}: "
+    raise UnsupportedInputError(
+        f"{row}This {tax_input.year.value} joint return has two businesses, one "
+        f"for each spouse (filer_self_employment_income={filer!r}, "
+        f"spouse_self_employment_income={spouse!r}), and taxable income before "
+        f"the qualified business income deduction of {pre_qbi_taxable_income:,.2f}, "
+        f"over the ${threshold:,} Form 8995 limit for Married/Joint. Form 8995-A "
+        "then figures each business's deduction from its own W-2 wages, UBIA and "
+        "SSTB status, which qbi_w2_wages, qbi_ubia and qbi_is_sstb describe for one "
+        "business only. tenforty does not compute this return.",
+        code="unsupported_input",
+        identifier="federal.form_8995a.two_businesses",
+        details={"row_index": row_index, "threshold": threshold},
+    )
 
 
 def _require_eic_facts(tax_input: TaxReturnInput) -> None:
@@ -473,6 +714,17 @@ def _required_input_fields(
             yield condition, concept_fields(tax_input.year.value)[concept][0]
 
 
+def _special_gain_axes_with_loss(tax_input: TaxReturnInput) -> set[str]:
+    """Identify inputs whose increase requires short-term loss netting."""
+    if tax_input.short_term_capital_gains >= 0:
+        return set()
+    return {
+        node
+        for field in SPECIAL_RATE_GAIN_INPUTS
+        for node in _lowered_input_nodes(field, tax_input.state, tax_input.year.value)
+    }
+
+
 def _missing_marginal_facts(
     tax_input: TaxReturnInput, output_nodes: list[str]
 ) -> Iterable[tuple[list[str], str, dict, str]]:
@@ -516,7 +768,11 @@ def _require_supported_inputs_before_invariants(
     returns = tuple(tax_inputs)
     indices = (None,) * len(returns) if row_indices is None else row_indices
     for tax_input, row_index in zip(returns, indices, strict=True):
+        require_modeled_special_rate_gains(tax_input)
         _require_eic_facts(tax_input)
+        _require_self_employment_split(tax_input, row_index)
+        _require_retirement_facts(tax_input, row_index)
+        _require_state_retirement_inputs(tax_input, row_index)
         _facts.require_facts_for(
             _facts.fact_row(
                 tax_input.year, tax_input.state, tax_input.filing_status, "graph"
@@ -744,9 +1000,7 @@ def _require_declared_perturbation_ownership(
             name for concept in requirement["concepts"] for name in concepts[concept]
         }
         naturals.update(
-            derived
-            for derived, source in DERIVED_NATURAL_SOURCES.items()
-            if source in naturals
+            derived for derived, source in DERIVED_NATURAL_SOURCES if source in naturals
         )
         owned_nodes = {
             node
@@ -900,7 +1154,7 @@ def _load_resolved_graph_snapshot(year: int):
 
 
 def _load_resolved_graph(year: int):
-    """Return the float graph (gradients and the solver) for the year."""
+    """Return the float graph used by the legacy solver."""
     graph, _ = _load_resolved_graph_snapshot(year)
     return graph
 
@@ -917,13 +1171,13 @@ def _load_exact_graph(year: int):
 def _input_runtime(tax_input: TaxReturnInput, *, exact: bool = True):
     """Populate a runtime from the normalized natural inputs and supplied facts.
 
-    Evaluation uses the exact runtime. ``exact=False`` gives the float runtime
-    that gradients and the legacy solver need; it is never used for a value
-    a public evaluate call returns.
+    Values and planning rates use the exact runtime. The legacy solver
+    requests the float runtime with ``exact=False``.
     """
     from ..graphlib import FilingStatus, Runtime
     from ..graphlib import graphlib as native
 
+    require_modeled_special_rate_gains(tax_input)
     inputs_dict = _natural_values(tax_input)
     year = tax_input.year.value
     graph = _load_resolved_graph(year)
@@ -1154,6 +1408,90 @@ def _held_fact_refusal(
     )
 
 
+_SPECIAL_GAIN_PARTNER = {
+    "collectibles_gain": "unrecaptured_section_1250_gain",
+    "unrecaptured_section_1250_gain": "collectibles_gain",
+}
+
+
+def _exact(value: float) -> Fraction:
+    """Read a float amount as the input model reads it: its shortest decimal."""
+    return Fraction(str(value))
+
+
+def _largest_within(bound: Fraction) -> float:
+    """Return the largest float the model reads as no more than ``bound``."""
+    value = float(bound)
+    while _exact(value) > bound:
+        value = math.nextafter(value, -math.inf)
+    return value
+
+
+def _smallest_within(bound: Fraction) -> float:
+    """Return the smallest float the model reads as no less than ``bound``."""
+    value = float(bound)
+    while _exact(value) < bound:
+        value = math.nextafter(value, math.inf)
+    return value
+
+
+def _solve_domain(
+    tax_input: TaxReturnInput, var: str, seed: float
+) -> tuple[float, float]:
+    """Return the exact solve's search interval for ``var``: values the model accepts.
+
+    Every amount axis is searched in [0, max(2**50, seed)]. The special-rate
+    gains are parts of the long-term gain, so collectibles_gain and
+    unrecaptured_section_1250_gain stop at the long-term gain less the other
+    part (rounded inward, read as the model reads decimals), and at 0 when the
+    short-term total is a loss, which the model refuses beside either part.
+    long_term_capital_gains starts at their sum.
+    """
+    upper = max(_SOLVE_DOMAIN_UPPER, seed)
+    if var in _SPECIAL_GAIN_PARTNER:
+        if tax_input.short_term_capital_gains < 0:
+            return (0.0, 0.0)
+        room = _exact(tax_input.long_term_capital_gains) - _exact(
+            getattr(tax_input, _SPECIAL_GAIN_PARTNER[var])
+        )
+        return (0.0, max(0.0, _largest_within(room)))
+    if var == "long_term_capital_gains":
+        special = _exact(tax_input.collectibles_gain) + _exact(
+            tax_input.unrecaptured_section_1250_gain
+        )
+        if special > 0:
+            return (_smallest_within(special), upper)
+    return (0.0, upper)
+
+
+def _require_float_solve_bounded(
+    tax_input: TaxReturnInput, var: str, input_nodes: list[str]
+) -> None:
+    """Refuse a float-solver axis whose legal range the float solver cannot hold.
+
+    The float solver has no domain: on a special-rate gain, or on a capital
+    gain total beside a positive special-rate gain, it can answer with an
+    amount the input model refuses.
+    """
+    special = tax_input.collectibles_gain > 0 or (
+        tax_input.unrecaptured_section_1250_gain > 0
+    )
+    names = {*_SPECIAL_GAIN_PARTNER}
+    if special:
+        names |= {"long_term_capital_gains", "short_term_capital_gains"}
+    nodes = {node for name in names for node in NATURAL_TO_NODES.get(name, ())}
+    if var in names or nodes & set(input_nodes):
+        raise GraphInputError(
+            f"{var} cannot be solved for on this return: it uses the float "
+            "solver (a line alias or graph node as the input, or a state outside "
+            "graph scope), which cannot keep collectibles_gain and "
+            "unrecaptured_section_1250_gain within long_term_capital_gains.",
+            code="invalid_axis",
+            stage="prepare",
+            details={"input": var},
+        )
+
+
 def _float_solve_exception(tax_input: TaxReturnInput, var: str) -> bool:
     """Report whether the float solver serves this solve; all others are exact.
 
@@ -1377,7 +1715,7 @@ class GraphBackend:
         return self._available
 
     def _create_evaluator(self, tax_input: TaxReturnInput, *, exact: bool = True):
-        """Create an evaluator: exact for values, float for slopes and solves."""
+        """Create an exact evaluator unless the solver requests float arithmetic."""
         require_supported_inputs([tax_input])
         return _input_runtime(tax_input, exact=exact)
 
@@ -1395,7 +1733,12 @@ class GraphBackend:
                     f"Graph backend does not support state returns for {tax_input.state.value}"
                 )
 
-        evaluator, _graph = self._create_evaluator(tax_input)
+        evaluator, _ = self._create_evaluator(tax_input)
+        return self._evaluate_point(tax_input, evaluator)
+
+    def _evaluate_point(
+        self, tax_input: TaxReturnInput, evaluator
+    ) -> InterpretedTaxReturn:
         if tax_input.state:
             _require_declared_outputs(
                 tax_input.state,
@@ -1412,6 +1755,7 @@ class GraphBackend:
             field: evaluator.eval(node) for node, field in FEDERAL_OUTPUT_NODES.items()
         }
         itemizes = evaluator.eval(USES_ITEMIZED_NODE) > 0
+        _require_schedule_r_fact(tax_input, evaluator.eval(SCHEDULE_R_CREDIT_NODE))
 
         if not tax_input.eitc_determined:
             result["federal_earned_income_credit"] = None
@@ -1431,6 +1775,11 @@ class GraphBackend:
 
         interpreted = InterpretedTaxReturn(**result)
         interpreted._federal_itemizes = itemizes
+        if tax_input.splits_self_employment:
+            require_form_8995(
+                tax_input, evaluator.eval(PRE_QBI_TAXABLE_INCOME_NODE), None
+            )
+            interpreted._net_qbi = evaluator.eval(NET_QBI_NODE)
         interpreted._reported_lines = tuple(
             convention["id"]
             for convention in _line_conventions(tax_input.state, tax_input.year.value)
@@ -1449,6 +1798,7 @@ class GraphBackend:
         *,
         allow_unvalidated: bool = False,
         supplied: frozenset[str] | None = None,
+        row_indices: Sequence[int] | None = None,
     ) -> dict[str, list[float | None]]:
         """Evaluate multiple scenarios efficiently using graph batch API.
 
@@ -1457,6 +1807,7 @@ class GraphBackend:
         ``facts`` (zip only) gives each row's active state facts.
         ``supplied`` names the fields the public caller passed: each row's
         ``model_fields_set``, so an omitted default is not an explicit value.
+        ``row_indices`` numbers the rows in a refusal (default: batch order).
         """
         if facts is not None and mode != "zip":
             raise ValueError("Per-row state facts need mode='zip'")
@@ -1572,6 +1923,9 @@ class GraphBackend:
         output_pairs: list[tuple[str, str]] = list(FEDERAL_OUTPUT_NODES.items())
         output_pairs.append((FEDERAL_BRACKET_RATE_NODE, "federal_tax_bracket"))
         output_pairs.append((USES_ITEMIZED_NODE, FEDERAL_ITEMIZES))
+        output_pairs.append((PRE_QBI_TAXABLE_INCOME_NODE, _PRE_QBI))
+        output_pairs.append((NET_QBI_NODE, NET_QBI))
+        output_pairs.append((SCHEDULE_R_CREDIT_NODE, _SCHEDULE_R_COLUMN))
         if state and state != OTSState.NONE:
             state_form = STATE_FORM_NAMES.get(state)
             if state_form:
@@ -1639,6 +1993,15 @@ class GraphBackend:
         for node_name, field in output_pairs:
             final_results[field] = output_cols[node_name]
 
+        positions = range(len(tax_inputs)) if row_indices is None else row_indices
+        for row_index, tax_input, credit in zip(
+            positions,
+            tax_inputs,
+            final_results.pop(_SCHEDULE_R_COLUMN),
+            strict=True,
+        ):
+            _require_schedule_r_fact(tax_input, credit, row_index)
+
         count = len(status_col)
         final_results["federal_earned_income_credit"] = [
             credit if tax_input.eitc_determined else None
@@ -1648,6 +2011,15 @@ class GraphBackend:
         ]
         final_results[FEDERAL_ITEMIZES] = [
             value > 0 for value in final_results[FEDERAL_ITEMIZES]
+        ]
+        indices = range(count) if row_indices is None else row_indices
+        for tax_input, pre_qbi, index in zip(
+            tax_inputs, final_results.pop(_PRE_QBI), indices, strict=True
+        ):
+            require_form_8995(tax_input, pre_qbi, index)
+        final_results[NET_QBI] = [
+            net if tax_input.splits_self_employment else None
+            for net, tax_input in zip(final_results[NET_QBI], tax_inputs, strict=True)
         ]
         flags = {
             convention["id"]: final_results.pop(f"{_LINE_PREFIX}{convention['id']}")
@@ -1752,6 +2124,7 @@ class GraphBackend:
         if isinstance(var, str) and var.startswith(_ALL_KNOWN_PREFIXES):
             return [var]
 
+        _require_owner_axis(tax_input, var)
         nodes = _lowered_input_nodes(var, tax_input.state, tax_input.year.value)
         if var in _FEDERAL_LAW_NATURALS and not _reads_nonzero(var, nodes):
             raise NotImplementedError(
@@ -1760,11 +2133,19 @@ class GraphBackend:
                 "effect."
             )
 
-        for derived, source in DERIVED_NATURAL_SOURCES.items():
-            if (
-                source == var
-                and derived_chain_factor(tax_input, derived, source) == 1.0
-            ):
+        for derived, source in DERIVED_NATURAL_SOURCES:
+            if source != var:
+                continue
+            if derived in _HOUSEHOLD_SUMS:
+                # The household total is the pair's sum, so it moves dollar for
+                # dollar with either spouse's amount.
+                if tax_input.splits_self_employment:
+                    nodes.extend(
+                        _lowered_input_nodes(
+                            derived, tax_input.state, tax_input.year.value
+                        )
+                    )
+            elif derived_chain_factor(tax_input, derived, source) == 1.0:
                 nodes.extend(NATURAL_TO_NODES.get(derived, []))
 
         if nodes:
@@ -1838,7 +2219,8 @@ class GraphBackend:
             return None
         _require_validated(tax_input.year, tax_input.state, allow_unvalidated)
 
-        evaluator, _ = self._create_evaluator(tax_input, exact=False)
+        evaluator, _ = self._create_evaluator(tax_input)
+        _require_schedule_r_planning_fact(tax_input, evaluator)
         output_nodes = self._output_nodes(tax_input, output)
         _require_federal_planning_output(tax_input, output, output_nodes)
         input_nodes = self._input_nodes(tax_input, wrt, output_nodes[0])
@@ -1847,6 +2229,15 @@ class GraphBackend:
         _require_declared_perturbation_ownership(tax_input, output_nodes, input_nodes)
         _require_planning_facts(tax_input, output_nodes)
 
+        if not _special_gain_axes_with_loss(tax_input).isdisjoint(input_nodes):
+            raise UnsupportedInputError(
+                f"Increasing {wrt} requires netting the loss in "
+                "short_term_capital_gains against special-rate gains. "
+                "That calculation is unsupported.",
+                code="special_rate_gain_with_loss",
+                identifier="short_term_capital_gains",
+            )
+
         for nodes, fact, condition, field in _missing_marginal_facts(
             tax_input, output_nodes
         ):
@@ -1854,37 +2245,67 @@ class GraphBackend:
                 raise _required_fact_error(
                     tax_input.state.value, fact, condition, field, None
                 )
-        return evaluator.gradient_multi_output(output_nodes, input_nodes)
+        try:
+            return evaluator._planning_rate(output_nodes, input_nodes)
+        except (ValueError, OverflowError) as error:
+            raise GraphDirectionalError(
+                f"Cannot determine the marginal rate of {output} with respect to {wrt}: {error}",
+                code="planning_rate_unavailable",
+                stage="directional",
+                field=wrt,
+                identifier=output,
+            ) from error
+
+    def _check_rate_point(self, tax_input, evaluator, output_nodes):
+        """Separate an invalid output from an unavailable planning direction."""
+        try:
+            for node in output_nodes:
+                evaluator.eval(node)
+        except GraphResourceError:
+            # A cold root can exceed one operation budget even when the
+            # return fits by sharing work across its earlier outputs. Replay
+            # that exact order, then check any additional raw lines too.
+            fresh, _ = self._create_evaluator(tax_input)
+            self._evaluate_point(tax_input, fresh)
+            for node in output_nodes:
+                fresh.eval(node)
 
     def gradients(
         self, tax_input: TaxReturnInput, output: str, *, allow_unvalidated: bool = False
     ) -> dict[str, float | None] | None:
         """Compute gradients for every continuous public input.
 
-        Smooth inputs share one reverse traversal per resolved output. At an
-        active piecewise boundary, each affected input retains the scalar API's
-        composed right-hand derivative convention. Table-dependent outputs
-        instead compose scoped planning tangents and directional tie rules.
+        Each axis uses the scalar planning rule on the same exact inputs.
+        A missing fact or unavailable direction leaves that entry unset.
         """
         if not self.is_available():
             return None
         _require_validated(tax_input.year, tax_input.state, allow_unvalidated)
 
-        evaluator, _ = self._create_evaluator(tax_input, exact=False)
+        evaluator, _ = self._create_evaluator(tax_input)
+        _require_schedule_r_planning_fact(tax_input, evaluator)
         output_nodes = self._output_nodes(tax_input, output)
         _require_federal_planning_output(tax_input, output, output_nodes)
         _require_declared_perturbation_ownership(tax_input, output_nodes, None)
         _require_planning_facts(tax_input, output_nodes)
         state_mapping = state_natural_to_node(tax_input.state, tax_input.year.value)
         year = tax_input.year.value
+        split = tax_input.splits_self_employment
         natural_names = [
             name
             for name, field in TaxReturnInput.model_fields.items()
-            if field.annotation is float
-            and (federal_nodes_for(name, year) or name in state_mapping)
+            if (
+                (
+                    field.annotation in (float, float | None)
+                    and name not in SE_OWNER_INPUTS
+                    and (federal_nodes_for(name, year) or name in state_mapping)
+                )
+                or (split and name in SE_OWNER_INPUTS)
+            )
             and not (
                 name == "itemized_deductions" and tax_input.federal_itemized is not None
             )
+            and not (split and name == "self_employment_income")
         ]
         input_groups = [
             self._input_nodes(tax_input, name, output_nodes[0])
@@ -1895,14 +2316,15 @@ class GraphBackend:
             for nodes, *_ in _missing_marginal_facts(tax_input, output_nodes)
             for node in nodes
         }
+        blocked.update(_special_gain_axes_with_loss(tax_input))
         available = {
             name: nodes
             for name, nodes in zip(natural_names, input_groups, strict=True)
             if blocked.isdisjoint(nodes)
         }
-        values = evaluator.gradients_multi_output(
-            output_nodes, list(available.values())
-        )
+        values = evaluator._planning_rates(output_nodes, list(available.values()))
+        if None in values:
+            self._check_rate_point(tax_input, evaluator, output_nodes)
         rates = dict(zip(available, values, strict=True))
         return {name: rates.get(name) for name in natural_names}
 
@@ -1974,6 +2396,7 @@ class GraphBackend:
 
         _require_planning_facts(tax_input, output_nodes)
         if _float_solve_exception(tax_input, var):
+            _require_float_solve_bounded(tax_input, var, input_nodes)
             if eic_open:
                 _require_eic_determined_for(tax_input, output_nodes, output)
             if on_step != "raise":
@@ -1993,7 +2416,10 @@ class GraphBackend:
                 tax_input, output_nodes, var, input_nodes, [answer]
             )
             return answer
-        if TaxReturnInput.model_fields[var].annotation is not float:
+        if (
+            TaxReturnInput.model_fields[var].annotation is not float
+            and var not in SE_OWNER_INPUTS
+        ):
             raise GraphInputError(
                 f"{var} is not a dollar amount; the solve varies dollar amounts only.",
                 code="invalid_axis",
@@ -2147,7 +2573,7 @@ class GraphBackend:
             # the graph's input for a filer who cannot claim it. The answer is
             # replayed on the caller's own return and checked for every fact.
             tax_input = _with_eic_facts(tax_input, False)
-        domain = (0.0, max(_SOLVE_DOMAIN_UPPER, seed))
+        domain = _solve_domain(tax_input, var, seed)
         row = functools.partial(
             solve_row,
             tax_input,

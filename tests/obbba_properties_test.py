@@ -102,8 +102,14 @@ def test_age_65_boxes_never_raise_tax(year, filing_status, w2_income, iso, spous
         incentive_stock_option_gains=iso,
     )
     young = _graph(**common)
+    # A separate filer 65 or older can have a Schedule R credit, which depends
+    # on whether they lived apart from the spouse.
+    lived = {"lived_with_spouse": False} if filing_status == "Married/Sep" else {}
     old = _graph(
-        **common, filer_65_or_older=True, spouse_65_or_older=spouse and married
+        **common,
+        filer_65_or_older=True,
+        spouse_65_or_older=spouse and married,
+        **lived,
     )
 
     assert old.federal_adjusted_gross_income == young.federal_adjusted_gross_income

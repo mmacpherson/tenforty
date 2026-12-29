@@ -127,6 +127,10 @@ Each appears in `result.assumptions` only where it can change the result.
 
 ## Known gaps
 
+- **Filer someone can claim as a dependent**: the state's own rule for
+  such a filer was not researched and is not applied.
+  `filer_claimable_as_dependent`, or `spouse_claimable_as_dependent` on a
+  joint return, records `state.claimable_dependent.provision_not_researched`.
 - **U.S. obligation interest** (line 28; tenforty-s48h.91). Treasury and
   savings-bond interest in `taxable_interest` is taxed; Arizona subtracts it.
   Tax is too high by 2.5% of that interest ($25 per $1,000). Reported as
@@ -138,6 +142,8 @@ Each appears in `result.assumptions` only where it can change the result.
 - **Exemptions and the charitable increase** (tenforty-s48h.88), raw inputs
   only:
   - blind, line 39: $1,500 each, about $38 of tax per blind filer or spouse;
+    `filer_blind` or `spouse_blind` does not set it, and the return records
+    `az.form_140.line_39.blind_exemption_not_applied`;
   - other exemptions, line 40: $2,300 each, about $58;
   - qualifying parents and grandparents, line 41: $10,000 each, $250 of tax;
     a parent counted in `num_dependents` instead gets the $25 box 10b credit,

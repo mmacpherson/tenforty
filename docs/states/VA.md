@@ -54,6 +54,32 @@ payment, so it is not subtracted in `state_total_tax`. Nobody on a return
 that claims the age deduction or the 65-or-over exemption may take any of
 them.
 
+### Joint age deduction rounding
+
+For 2024 and 2025, page 9 of the [2024 instructions](https://www.tax.virginia.gov/sites/default/files/vatax-pdf/2024-760-instructions.pdf)
+and [2025 instructions](https://www.tax.virginia.gov/sites/default/files/vatax-pdf/2025-760-instructions.pdf)
+says “All amounts entered on your return must be rounded to the nearest dollar.”
+On page 10, worksheet line 15 says “Divide Line 14 by 2.” Form 760 line 4
+has a whole-dollar box for each spouse. The worksheet leaves rounding
+implicit. The two boxes support rounding each half up at 50 cents before
+summing. An odd joint allowance therefore increases the deduction by $1.
+Only five of the 122 independent cases change schedule net tax by $1.
+
+The Spouse Tax Adjustment worksheet gives no separate rounding rule.
+Tenforty keeps the half on worksheet line 7 exact and rounds each of
+the two schedule taxes on lines 8 and 9. This convention is unchanged.
+
+## Retirement income
+
+Form 760 starts from federal adjusted gross income, and its line 5
+subtraction reads only `state_facts.VA(taxable_social_security=...)`, the
+Social Security part of `schedule_1_income`. Taxable benefits from
+`social_security_benefits` stay in Virginia income: the line 5 subtraction
+and the age deduction's income test are not applied to them, and the return
+records `state.retirement_income.not_applied`; the Virginia figure is
+provisional. Giving `social_security_benefits` together with a positive
+`taxable_social_security` is refused, since it carries the benefits twice.
+
 ## Required facts
 
 | Fact | When | Why |
@@ -135,6 +161,13 @@ Each appears in `result.assumptions` only where it can change the result.
 
 ## Known gaps
 
+- **Filer someone can claim as a dependent**: the state's own rule for such
+  a filer was not researched and is not applied.
+  `filer_claimable_as_dependent`, or `spouse_claimable_as_dependent` on a
+  joint return, records
+  `state.claimable_dependent.provision_not_researched`. On the graph the
+  federal limit reaches this return only through whether the federal return
+  itemizes.
 - Income from U.S. obligations, Schedule ADJ line 4 (tenforty-s48h.91):
   Treasury and savings-bond interest, and fund dividends from them, are
   taxed; this overstates tax by up to 5.75% of that income. Reported as
@@ -143,6 +176,8 @@ Each appears in `result.assumptions` only where it can change the result.
 - Credit for tax paid to other states (tenforty-s48h.93): not computed; for
   income taxed elsewhere, up to the Virginia tax on it.
 - Blindness: the $800 exemption is not taken (about $46 of tax).
+  `filer_blind` or `spouse_blind` records
+  `va.form_760.line_12.blind_exemption_not_applied` (OTS years too).
 - Disability income and military pay subtractions: not taken; up to 5.75% of
   the amount subtracted.
 - Dependent filers: a filer claimed on another return gets the full standard

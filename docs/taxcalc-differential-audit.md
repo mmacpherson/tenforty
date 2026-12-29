@@ -50,6 +50,7 @@ signature, and update this table in the same PR.
 | F33 | OTS 2025 skips Schedule 1-A Parts II-V for MFS, denying MFS car loan interest | upstream OpenTaxSolver | open (upstream report 13 pending) — not patched locally | OBBBA implementation, source reading |
 | F34 | OTS 2025 Form 6251 line 1a omits the senior-deduction add-back | upstream OpenTaxSolver | open (upstream report 14 pending) — not patched locally | OBBBA implementation, source reading |
 | F36 | OTS Schedule A priced off a negative AGI: medical floor (every year) and, in 2025, the charity limits | upstream OpenTaxSolver | open (upstream report 19 pending; tenforty-k3ns) — not patched locally | randomized zero-taxable-income ISO differential |
+| F37 | 2024 joint 37% bracket starts \$731,201, not \$731,200 | upstream OpenTaxSolver | open (upstream report 31 drafted, not sent) — not patched locally | special-rate gains fixture control row |
 | F35 | TaxCalc 6.9.0 phases tips, overtime and car loan interest continuously, not per \$1,000 | taxcalc harness (adapter omits `exact_calculations=True`) | explained, not upstream; adapter change tracked as tenforty-253f | OBBBA golden witnesses |
 
 ## Method
@@ -873,6 +874,18 @@ only to the extent they exceed 7.5% of AGI, so the deduction cannot exceed
 line 1; TaxCalc applies the percentage to AGI floored at zero. The graph now
 does the same. A passing test pins the 2025 qualifying-surviving-spouse witness
 at the derived $15,618.46 AMT.
+
+### F37. NEW, ADJUDICATED — OTS 2024 joint 37% bracket starts at \$731,201
+
+OTS 2024 (`taxsolve_US_1040_2024.c:82`) lists \$731,201 as the married filing
+jointly breakpoint between 35% and 37%; qualifying surviving spouse uses the
+same row. The 2024 Form 1040 instructions (p. 76, Tax Computation Worksheet
+section B) start 37% at \$731,200, so OTS taxes one dollar at 35% instead of
+37% and every joint tax on more than \$731,200 is \$0.02 low. Witness: 2024
+married filing jointly, wages \$1,000,000: taxable income \$970,800, tax
+970,800 x 0.37 - 73,874.50 = \$285,321.50; OTS gives \$285,321.48. Inside the
+\$2 component tolerance, so the differential never flagged it; the special-rate
+gains fixture, compared to the cent, did. Upstream report 31 (draft).
 
 ### F36. NEW, ADJUDICATED — OTS prices Schedule A off a negative AGI
 

@@ -4,6 +4,11 @@
             "form": "us_schedule_se",
             "line": "L4c_taxable",
             "year": 2024
+        },
+        {
+            "form": "us_schedule_se_b",
+            "line": "L4c_taxable",
+            "year": 2024
         }
     ],
     "inputs": [
@@ -128,7 +133,6 @@
         },
         "19": {
             "id": 19,
-            "name": "L8_se_income",
             "op": {
                 "form": "us_schedule_se",
                 "line": "L4c_taxable",
@@ -146,21 +150,19 @@
         "20": {
             "id": 20,
             "op": {
-                "type": "literal",
-                "value": {
-                    "d": "1",
-                    "n": "200000"
-                }
+                "form": "us_schedule_se_b",
+                "line": "L4c_taxable",
+                "type": "import",
+                "year": 2024
             }
         },
         "21": {
             "id": 21,
+            "name": "L8_se_income",
             "op": {
-                "type": "literal",
-                "value": {
-                    "d": "1",
-                    "n": "250000"
-                }
+                "left": 19,
+                "right": 20,
+                "type": "add"
             }
         },
         "22": {
@@ -169,7 +171,7 @@
                 "type": "literal",
                 "value": {
                     "d": "1",
-                    "n": "125000"
+                    "n": "200000"
                 }
             }
         },
@@ -179,7 +181,7 @@
                 "type": "literal",
                 "value": {
                     "d": "1",
-                    "n": "200000"
+                    "n": "250000"
                 }
             }
         },
@@ -189,21 +191,17 @@
                 "type": "literal",
                 "value": {
                     "d": "1",
-                    "n": "200000"
+                    "n": "125000"
                 }
             }
         },
         "25": {
             "id": 25,
-            "name": "L9_threshold_se",
             "op": {
-                "type": "by_status",
-                "values": {
-                    "head_of_household": 23,
-                    "married_joint": 21,
-                    "married_separate": 22,
-                    "qualifying_widow": 24,
-                    "single": 20
+                "type": "literal",
+                "value": {
+                    "d": "1",
+                    "n": "200000"
                 }
             }
         },
@@ -213,35 +211,40 @@
                 "type": "literal",
                 "value": {
                     "d": "1",
-                    "n": "0"
+                    "n": "200000"
                 }
             }
         },
         "27": {
             "id": 27,
+            "name": "L9_threshold_se",
             "op": {
-                "left": 25,
-                "right": 7,
-                "type": "sub"
+                "type": "by_status",
+                "values": {
+                    "head_of_household": 25,
+                    "married_joint": 23,
+                    "married_separate": 24,
+                    "qualifying_widow": 26,
+                    "single": 22
+                }
             }
         },
         "28": {
             "id": 28,
-            "name": "L11_remaining_threshold",
-            "op": {
-                "left": 26,
-                "right": 27,
-                "type": "max"
-            }
-        },
-        "29": {
-            "id": 29,
             "op": {
                 "type": "literal",
                 "value": {
                     "d": "1",
                     "n": "0"
                 }
+            }
+        },
+        "29": {
+            "id": 29,
+            "op": {
+                "left": 27,
+                "right": 7,
+                "type": "sub"
             }
         },
         "3": {
@@ -253,23 +256,42 @@
         },
         "30": {
             "id": 30,
+            "name": "L11_remaining_threshold",
             "op": {
-                "left": 19,
-                "right": 28,
-                "type": "sub"
+                "left": 28,
+                "right": 29,
+                "type": "max"
             }
         },
         "31": {
             "id": 31,
-            "name": "L12_se_subject_to_tax",
             "op": {
-                "left": 29,
-                "right": 30,
-                "type": "max"
+                "type": "literal",
+                "value": {
+                    "d": "1",
+                    "n": "0"
+                }
             }
         },
         "32": {
             "id": 32,
+            "op": {
+                "left": 21,
+                "right": 30,
+                "type": "sub"
+            }
+        },
+        "33": {
+            "id": 33,
+            "name": "L12_se_subject_to_tax",
+            "op": {
+                "left": 31,
+                "right": 32,
+                "type": "max"
+            }
+        },
+        "34": {
+            "id": 34,
             "op": {
                 "type": "literal",
                 "value": {
@@ -278,33 +300,13 @@
                 }
             }
         },
-        "33": {
-            "id": 33,
-            "name": "L13_additional_medicare_se",
-            "op": {
-                "left": 31,
-                "right": 32,
-                "type": "mul"
-            }
-        },
-        "34": {
-            "id": 34,
-            "op": {
-                "type": "literal",
-                "value": {
-                    "d": "1",
-                    "n": "200000"
-                }
-            }
-        },
         "35": {
             "id": 35,
+            "name": "L13_additional_medicare_se",
             "op": {
-                "type": "literal",
-                "value": {
-                    "d": "1",
-                    "n": "250000"
-                }
+                "left": 33,
+                "right": 34,
+                "type": "mul"
             }
         },
         "36": {
@@ -313,7 +315,7 @@
                 "type": "literal",
                 "value": {
                     "d": "1",
-                    "n": "125000"
+                    "n": "200000"
                 }
             }
         },
@@ -323,7 +325,7 @@
                 "type": "literal",
                 "value": {
                     "d": "1",
-                    "n": "200000"
+                    "n": "250000"
                 }
             }
         },
@@ -333,21 +335,17 @@
                 "type": "literal",
                 "value": {
                     "d": "1",
-                    "n": "200000"
+                    "n": "125000"
                 }
             }
         },
         "39": {
             "id": 39,
-            "name": "L15_threshold_rrta",
             "op": {
-                "type": "by_status",
-                "values": {
-                    "head_of_household": 37,
-                    "married_joint": 35,
-                    "married_separate": 36,
-                    "qualifying_widow": 38,
-                    "single": 34
+                "type": "literal",
+                "value": {
+                    "d": "1",
+                    "n": "200000"
                 }
             }
         },
@@ -364,29 +362,53 @@
                 "type": "literal",
                 "value": {
                     "d": "1",
-                    "n": "0"
+                    "n": "200000"
                 }
             }
         },
         "41": {
             "id": 41,
+            "name": "L15_threshold_rrta",
             "op": {
-                "left": 3,
-                "right": 39,
-                "type": "sub"
+                "type": "by_status",
+                "values": {
+                    "head_of_household": 39,
+                    "married_joint": 37,
+                    "married_separate": 38,
+                    "qualifying_widow": 40,
+                    "single": 36
+                }
             }
         },
         "42": {
             "id": 42,
-            "name": "L16_excess_rrta",
             "op": {
-                "left": 40,
-                "right": 41,
-                "type": "max"
+                "type": "literal",
+                "value": {
+                    "d": "1",
+                    "n": "0"
+                }
             }
         },
         "43": {
             "id": 43,
+            "op": {
+                "left": 3,
+                "right": 41,
+                "type": "sub"
+            }
+        },
+        "44": {
+            "id": 44,
+            "name": "L16_excess_rrta",
+            "op": {
+                "left": 42,
+                "right": 43,
+                "type": "max"
+            }
+        },
+        "45": {
+            "id": 45,
             "op": {
                 "type": "literal",
                 "value": {
@@ -395,49 +417,30 @@
                 }
             }
         },
-        "44": {
-            "id": 44,
-            "name": "L17_additional_medicare_rrta",
-            "op": {
-                "left": 42,
-                "right": 43,
-                "type": "mul"
-            }
-        },
-        "45": {
-            "id": 45,
-            "op": {
-                "left": 18,
-                "right": 33,
-                "type": "add"
-            }
-        },
         "46": {
             "id": 46,
-            "name": "L18_total_additional_medicare",
+            "name": "L17_additional_medicare_rrta",
             "op": {
-                "left": 45,
-                "right": 44,
-                "type": "add"
+                "left": 44,
+                "right": 45,
+                "type": "mul"
             }
         },
         "47": {
             "id": 47,
             "op": {
-                "type": "literal",
-                "value": {
-                    "d": "2000",
-                    "n": "29"
-                }
+                "left": 18,
+                "right": 35,
+                "type": "add"
             }
         },
         "48": {
             "id": 48,
-            "name": "L20_regular_medicare",
+            "name": "L18_total_additional_medicare",
             "op": {
-                "left": 0,
-                "right": 47,
-                "type": "mul"
+                "left": 47,
+                "right": 46,
+                "type": "add"
             }
         },
         "49": {
@@ -445,8 +448,8 @@
             "op": {
                 "type": "literal",
                 "value": {
-                    "d": "1",
-                    "n": "0"
+                    "d": "2000",
+                    "n": "29"
                 }
             }
         },
@@ -459,26 +462,45 @@
         },
         "50": {
             "id": 50,
+            "name": "L20_regular_medicare",
             "op": {
-                "left": 4,
-                "right": 48,
-                "type": "sub"
+                "left": 0,
+                "right": 49,
+                "type": "mul"
             }
         },
         "51": {
             "id": 51,
-            "name": "L21_additional_withheld",
             "op": {
-                "left": 49,
-                "right": 50,
-                "type": "max"
+                "type": "literal",
+                "value": {
+                    "d": "1",
+                    "n": "0"
+                }
             }
         },
         "52": {
             "id": 52,
-            "name": "L23_total_withheld",
+            "op": {
+                "left": 4,
+                "right": 50,
+                "type": "sub"
+            }
+        },
+        "53": {
+            "id": 53,
+            "name": "L21_additional_withheld",
             "op": {
                 "left": 51,
+                "right": 52,
+                "type": "max"
+            }
+        },
+        "54": {
+            "id": 54,
+            "name": "L23_total_withheld",
+            "op": {
+                "left": 53,
                 "right": 5,
                 "type": "add"
             }
@@ -522,12 +544,12 @@
         }
     },
     "outputs": [
-        31,
         33,
-        44,
+        35,
         46,
-        51,
-        52,
+        48,
+        53,
+        54,
         7,
         18
     ],

@@ -116,6 +116,10 @@ scalar and batch evaluations alike.
 
 ## Known gaps
 
+- **Filer someone can claim as a dependent**: the state's own rule for
+  such a filer was not researched and is not applied.
+  `filer_claimable_as_dependent`, or `spouse_claimable_as_dependent` on a
+  joint return, records `state.claimable_dependent.provision_not_researched`.
 - Credit for tax paid to other states, Schedule 6 line 5
   (tenforty-s48h.93): not computed; for income taxed elsewhere, up to the
   Indiana state and county tax on it.
@@ -127,10 +131,12 @@ scalar and batch evaluations alike.
   two rates, up to 2.5% of that share (tenforty-s48h.100).
 - Perry County residents taxed by three Kentucky localities (CT-40 lines 5-6):
   the 1.4% offset is not taken (tenforty-s48h.101).
-- Blind (Schedule 3 line 4) and adopted-child (line 6) exemptions: no input;
-  $1,000 or $1,500 to $3,000 of exemption, about $30 to $90 of state tax plus
-  county tax. Pass the whole Schedule 3 total as `dependent_exemptions` to
-  include them (tenforty-s48h.101).
+- Blind (Schedule 3 line 4) and adopted-child (line 6) exemptions: not
+  applied; $1,000 or $1,500 to $3,000 of exemption, about $30 to $90 of state
+  tax plus county tax. Pass the whole Schedule 3 total as
+  `dependent_exemptions` to include them (tenforty-s48h.101). `filer_blind`,
+  or `spouse_blind` on a joint return, records
+  `in.it40.schedule_3_line_4.blind_exemption_not_applied`.
 - Military pay (Schedule 2 line 7, the full active-duty pay in federal AGI),
   military retirement, civil service annuities and other Schedule 2 line 11
   deductions: no input; each overstates tax by the state plus county rate on

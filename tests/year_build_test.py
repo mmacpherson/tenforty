@@ -72,12 +72,83 @@ def test_development_2026_wage_contract():
         "se_scope_Minimum",
         "se_scope_Mismatch",
         "wages_OverNIIT",
+        "us_form_8995_Over",
+        "us_schedule_a_Over",
+        "us_form_6251_SeparateAdjustment",
     ]
     assert set(coverage["require_zero"]) <= {
         node.get("name") for node in graph["nodes"].values()
     }
     inputs = coverage["input_nodes"]
-    assert len(inputs) == len(graph["inputs"]) == 48
+    indiana = {key for key in inputs if key.startswith("in_it40_")}
+    assert indiana == {
+        "in_it40_" + k
+        for k in "After2011 AllocatedA EqualBusiness Place UnitsA Children CountyA CountyB Dependents FirstYear Ohio UiA Property Rent Transfer Treasury WageA".split()
+    }
+    assert indiana <= set(coverage["excluded_inputs_zero"])
+    va = {name for name in inputs if name.startswith("va_760_")}
+    assert va == {
+        "va_760_" + key
+        for key in [
+            "Treasury",
+            "OtherMuni",
+            "FlatA",
+            "FlatB",
+            "PartnerWages",
+            "PartnerInterest",
+            "PartnerPension",
+            "PartnerUI",
+            "ForgoAge",
+            "SeparateAfagi",
+            "PartnerInvestments",
+            "PartnerOther",
+            "PartnerBenefits",
+            "PartnerAddition",
+            "PartnerTreasury",
+            "SeparateVagi",
+            "AdditionalClaims",
+            "DependentVagi",
+            "CreditOption",
+            "StatePaid",
+            "Property",
+            "Mortgage",
+        ]
+    }
+    assert va <= set(coverage["excluded_inputs_zero"])
+    nj = {name for name in inputs if name.startswith("nj_1040_")}
+    assert nj == {
+        "nj_1040_" + key
+        for key in (
+            "WageAdd",
+            "IraA",
+            "IraB",
+            "ValueA",
+            "ValueB",
+            "BasisA",
+            "BasisB",
+            "Contributed",
+            "Recovered",
+            "Employer",
+            "Expected",
+            "Age62",
+            "Partner62",
+            "PartnerPension",
+            "EligibleOther",
+            "SpecialEligible",
+            "OtherUnearned",
+            "Students",
+            "OtherDependents",
+            "UnderSix",
+            "Treasury",
+            "OtherMuni",
+            "Medical",
+            "Property",
+            "Rent",
+            "AgeOnly",
+        )
+    }
+    assert nj <= set(coverage["excluded_inputs_zero"])
+    assert len(inputs) == len(graph["inputs"]) == 90 + len(nj) + len(indiana) + len(va)
     assert set(inputs.values()) == {
         graph["nodes"][str(i)]["name"] for i in graph["inputs"]
     }
@@ -91,21 +162,67 @@ def test_development_2026_wage_contract():
     }
     primary = ["wages_First", "wages_FirstMed"]
     both = [*primary, "wages_Second", "wages_SecondMed"]
+    ordinary = coverage["ordinary_income"]
+    gains = coverage["preferential_income"]
+    assert (
+        {"refunds_Barred", "us_form_8812_AutoLimit"}
+        <= set(coverage["investment_eic"]["inputs"])
+        <= set(gains["zero_inputs"])
+    )
+    assert set(ordinary["zero_inputs"]) - set(gains["zero_inputs"]) == {
+        "wages_L3a",
+        "us_schedule_d_L7",
+        "us_schedule_d_L15",
+        "us_schedule_d_L18",
+        "us_schedule_d_L19",
+    }
+    assert set(gains["zero_inputs"]) < set(ordinary["zero_inputs"])
+    assert set(ordinary["allow_nonzero"]) == {
+        "us_form_6251_A11",
+        "wages_OverNIIT",
+        coverage["eic_floor_guard"],
+        coverage["wage_medicare_guard"],
+        "us_form_6251_OverBand",
+    }
+    assert inputs.keys() - set(ordinary["zero_inputs"]) == {
+        "us_schedule_r_Apart",
+        "us_schedule_1_NetOther",
+        "us_form_6251_A2i",
+        *both,
+        "us_schedule_b_L1",
+        "us_schedule_b_L5",
+        "us_schedule_1_L5",
+        "us_schedule_1_L8z",
+        "wages_L2a",
+        "wages_FilerBlind",
+        "wages_SpouseBlind",
+        "us_schedule_1a_L4a",
+        "us_schedule_1a_L16a",
+        "us_schedule_1a_L28a",
+        "us_schedule_1a_Filer65",
+        "us_schedule_1a_Spouse65",
+    }
     assert set(coverage["excluded_inputs_zero"]) == inputs.keys() - set(both) - set(
         coverage["households"][0]["inactive_saver_zero"]
         + coverage["households"][0]["inactive_hsa_zero"]
         + coverage["households"][0]["inactive_social_security_zero"]
         + coverage["households"][0]["inactive_investment_zero"]
         + coverage["households"][0]["inactive_se_zero"]
+        + coverage["households"][0]["inactive_refund_zero"]
         + coverage["households"][0]["inactive_care_zero"]
         + coverage["households"][0]["inactive_dependents_zero"]
     )
     single, joint, head, separate, survivor = coverage["households"]
     assert survivor["filing_status"] == "Widow(er)"
-    assert survivor["required_variant"] == ["dependents"]
+    assert survivor["required_variant"] == ["dependents", "eic_children", "eic_three"]
     assert separate["filing_status"] == "Married/Sep"
     assert head["filing_status"] == "Head_of_House"
-    assert head["required_variant"] == ["dependents", "care"]
+    assert head["required_variant"] == [
+        "dependents",
+        "care",
+        "eic_children",
+        "eic_three",
+    ]
     for policy, status, boxes, low, high in [
         (single, "Single", primary, 19_540, 200_000),
         (joint, "Married/Joint", both, 26_820, 250_000),

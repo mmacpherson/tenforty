@@ -45,6 +45,21 @@ dollars, rounded half up, as the form requires; income lines and the Schedule B
 and D amounts are rounded before the No Tax Status and Limited Income Credit
 tests, so wages of $8,000.40 for a single filer are $8,000 and qualify.
 
+## Retirement income
+
+Form 1 has no line for Social Security, so `social_security_benefits` does
+not reach Massachusetts income, and No Tax Status and the limited income
+credit leave it out. `taxable_pensions` enters Form 1 line 4,
+`taxable_ira_distributions` Schedule X line 2 (so Form 1 line 9, outside the
+`taxable_other_income` bound), and `unemployment_compensation` line 8a, each
+at its federal taxable amount and rounded to whole dollars on its own line
+(2024 instructions pp. 9 and 19, 2025 pp. 10 and 20). Massachusetts's own treatment (contributory and
+Massachusetts public pensions, and a different taxable amount or basis) is
+not applied, so Massachusetts tax may be overstated or understated; the
+return records `state.retirement_income.not_applied`. The part of a gross
+distribution that is not federally taxable does not reach Massachusetts
+income, and is recorded the same way. The Massachusetts figure with them is provisional.
+
 ## Required facts
 
 | Fact | When | Why |
@@ -67,11 +82,24 @@ Income Credit caps what they owe at 10% of the excess, deductions or not.
 
 ## Assumptions reported
 
-- `ma.form_1.line_11.one_earner`: on a joint return, line 11 (Social
-  Security, Medicare and self-employment tax, capped at $2,000 per person)
-  treats all wages as one spouse's. For two earners the household could
-  deduct up to $2,000 more, $100 of tax. Both backends use this convention. A
-  per-spouse input is tracked as tenforty-r6ap.
+- `ma.form_1.line_11.one_earner` (value `all_wages_to_filer`): on a joint
+  return that does not split self-employment income by spouse, line 11
+  (Social Security, Medicare and self-employment tax, capped at $2,000 per
+  person) is figured on one line from `w2_income` (box 1) and the household's
+  self-employment tax. Where both spouses paid, the deduction can be
+  understated; box 1 can also differ from the covered wages the contributions
+  are paid on. Both backends use this convention. A per-spouse wage input
+  without self-employment income is tracked as tenforty-r6ap.
+- With `filer_self_employment_income` and `spouse_self_employment_income`
+  (graph, 2024-2025), each spouse's line (11a, 11b) is their own: 6.2% of
+  their covered wages (`filer_social_security_wages`,
+  `spouse_social_security_wages`, W-2 box 3 plus box 7) up to the wage base,
+  1.45% Medicare and their own self-employment tax, each capped at $2,000 and
+  rounded to whole dollars before they are added. `one_earner` is not
+  recorded. No input carries W-2 box 5, so Medicare is taken on the covered
+  wages; `ma.form_1.line_11.covered_wages_as_medicare_wages` reports it when
+  the return has wages (`w2_income` or either covered-wage amount) and either
+  line is under the cap, where a larger box 5 could raise the deduction.
 - `ma.form_1.line_3.federal_wages`: line 3 is `w2_income` (box 1) while
   `state_wages` is absent; tax is understated by 5% of any public pension
   contributions. OTS reports it on every MA return with wages.
@@ -87,6 +115,12 @@ Income Credit caps what they owe at 10% of the excess, deductions or not.
   U.S. obligations; tax is overstated by 5% of any such interest, which also
   counts toward No Tax Status and the credit limit (tenforty-s48h.91). There is
   no input yet. Both backends report it on 2024-2025 returns with interest.
+- `ma.schedule_b.line_11.collectibles_not_separated` (graph): a positive
+  `collectibles_gain` stays in the Schedule D long-term gain and is taxed at
+  5%. The Form 1 instructions put long-term collectibles gain on Schedule B
+  line 11, with its own deduction (line 27) and rate; that treatment is not
+  computed, so Massachusetts tax can differ. There is no Massachusetts input
+  yet.
 
 ## Inputs refused or not read
 
@@ -104,7 +138,7 @@ Income Credit caps what they owe at 10% of the excess, deductions or not.
 - `incentive_stock_option_gains` affects only the federal AMT.
 - Income the inputs cannot place exactly turns No Tax Status and the Limited
   Income Credit off rather than granting them. This covers Schedule D lines
-  other than 1a and 8a, pensions, Form 4797 and federal adjustments. Turning
+  other than 1a and 8a, Form 4797 and federal adjustments. Turning
   them off means more tax, never less.
 
 ## Differences from OTS
@@ -127,8 +161,17 @@ Income Credit caps what they owe at 10% of the excess, deductions or not.
 
 Each is silent unless listed under assumptions above; sizes are rough.
 
-- **Blindness exemption** (line 2d, $2,200 per blind filer or spouse): no
-  input. A blind filer's tax is overstated by $110 per person.
+- **Filer someone can claim as a dependent**: the state's own rule for such
+  a filer was not researched and is not applied.
+  `filer_claimable_as_dependent`, or `spouse_claimable_as_dependent` on a
+  joint return, records
+  `state.claimable_dependent.provision_not_researched`. On the graph the
+  federal limit reaches this return only through whether the federal return
+  itemizes.
+- **Blindness exemption** (line 2d, $2,200 per blind filer or spouse): not
+  applied. `filer_blind`, or `spouse_blind` on a joint return, records
+  `ma.form_1.line_2d.blindness_exemption_not_applied` (OTS years too). A
+  blind filer's tax is overstated by $110 per person.
 - **Massachusetts capital loss carryovers** (Schedule B and D): no input; the
   federal net gain is used as given. A carryover would lower tax by 5% to
   8.5% of the loss it absorbs.
@@ -165,8 +208,8 @@ Each is silent unless listed under assumptions above; sizes are rough.
    per dependent; married filing separately is not eligible.
 4. **Medical expenses inside an itemized aggregate** are a documented gap
    (2026-12-16, tenforty-xune).
-5. **Joint line 11 uses the one-earner convention** and reports it (accepted
-   2026-12-16; see above).
+5. **Joint line 11 uses the one-earner convention** without the per-spouse
+   split and reports it (accepted 2026-12-16; see above).
 6. **Widow(er) is refused** (2026-12-16). Massachusetts has no such status,
    and OTS refuses it too.
 7. **Other income, state wages, rent and charity** (review decision,

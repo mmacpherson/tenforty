@@ -99,6 +99,16 @@ Two Schedule 1 additions are computed from the inputs:
   other-state bond interest untaxed, the second taxed Social Security and
   Michigan refunds in full.
 
+## Retirement income
+
+The MI-1040 starts from federal adjusted gross income. The Schedule 1
+subtraction of taxable Social Security (line 14) and the retirement and
+pension deduction (lines 25-27) are not applied to `social_security_benefits`,
+`taxable_ira_distributions` or `taxable_pensions`; they and
+`unemployment_compensation` record `state.retirement_income.not_applied`, and
+the Michigan figure is provisional. Give such amounts on their own inputs,
+not in `schedule_1_income`.
+
 ## Required facts
 
 | Fact | When | Why |
@@ -167,6 +177,10 @@ Each appears in `result.assumptions` only where it can change the result.
 
 Sizes are rough.
 
+- **Filer someone can claim as a dependent**: the state's own rule for
+  such a filer was not researched and is not applied.
+  `filer_claimable_as_dependent`, or `spouse_claimable_as_dependent` on a
+  joint return, records `state.claimable_dependent.provision_not_researched`.
 - **Credit for income tax imposed by government units outside Michigan**
   (line 18; tenforty-s48h.93). Not computed; worth up to the Michigan tax on
   the income taxed elsewhere (4.25% of it).
@@ -175,7 +189,8 @@ Sizes are rough.
 - **Special exemptions** (lines 9b-9e; tenforty-s48h.99):
   - deaf, blind, hemiplegic, paraplegic, quadriplegic or totally and
     permanently disabled: $3,300 (2024) or $3,400 (2025) each, worth $140 to
-    $145 of tax;
+    $145 of tax; `filer_blind` or `spouse_blind` records
+    `mi.mi_1040.line_9b.special_exemption_not_applied`;
   - qualified disabled veteran: $500, worth $21;
   - stillbirth: $5,600 or $5,800, worth $238 to $247.
 

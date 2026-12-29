@@ -9,6 +9,9 @@ use directional::QueryError;
 use std::cmp::Ordering;
 use std::collections::HashSet;
 
+mod coordinates;
+#[cfg(feature = "python")]
+pub(crate) mod development;
 mod federal;
 mod ms_natural;
 mod natural;
@@ -18,9 +21,13 @@ mod natural_direction;
 mod protocol;
 #[cfg(feature = "python")]
 mod qa;
+mod special_gain_domain;
 mod state_recipe;
+use coordinates::Coordinates;
 #[cfg(feature = "python")]
 pub(crate) use qa::{run_federal, run_ms_prepared};
+#[cfg(feature = "python")]
+use special_gain_domain::check_special_gain_domain;
 
 #[derive(Clone, Copy, serde::Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -48,6 +55,7 @@ enum Amount {
 }
 
 struct Config {
+    coordinates: Coordinates,
     seed: f64,
     lower: Option<f64>,
     upper: Option<f64>,
@@ -188,6 +196,8 @@ struct Solver<'a, 'g> {
     stats: Stats,
     #[cfg(test)]
     visited: HashSet<u64>,
+    #[cfg(feature = "python")]
+    development: Option<development::Row>,
     natural: Option<&'a natural::NaturalRow<'a>>,
 }
 
@@ -238,6 +248,8 @@ fn solve_with_meter(
         #[cfg(test)]
         visited: HashSet::new(),
         natural,
+        #[cfg(feature = "python")]
+        development: None,
     };
     let result = solver.run();
     Outcome {
@@ -329,6 +341,7 @@ impl Solver<'_, '_> {
         if tolerance.lt(&Exact::zero(), site)? {
             return Err(invalid("invalid_config"));
         }
+        self.config.coordinates.validate(&self.config)?;
         let normalize = |value| candidate(value, site, self.meter);
         let lower = self.config.lower.map(normalize).transpose()?;
         let upper = self.config.upper.map(normalize).transpose()?;
@@ -374,7 +387,7 @@ impl Solver<'_, '_> {
                 graph.validate_set(id, coordinate)?;
             }
         }
-        Ok(ExactRuntime {
+        let snapshot = ExactRuntime {
             graph: self.runtime.graph,
             status: self.runtime.status,
             limits: self.runtime.limits,
@@ -385,7 +398,12 @@ impl Solver<'_, '_> {
                 .map(|(&id, value)| (id, value.clone()))
                 .chain(self.axes.iter().map(|&id| (id, coordinate.clone())))
                 .collect(),
-        })
+        };
+        #[cfg(feature = "python")]
+        if let Some(row) = &self.development {
+            return row.prepare(snapshot, coordinate, self.meter);
+        }
+        Ok(snapshot)
     }
 
     fn evaluate(&self, value: f64, problem: &Problem) -> Result<Trial, Failure> {
@@ -418,6 +436,13 @@ impl Solver<'_, '_> {
                 .natural
                 .and_then(|row| row.state)
                 .map_or(&[][..], |state| state.conditional.as_slice());
+            #[cfg(feature = "python")]
+            let sum = if let Some(row) = &self.development {
+                row.evaluate(snapshot, self.outputs[0], self.meter)?
+            } else {
+                evaluate_prepared(snapshot, self.outputs, require, conditional, self.meter)?
+            };
+            #[cfg(not(feature = "python"))]
             let sum = evaluate_prepared(snapshot, self.outputs, require, conditional, self.meter)?;
             let residual = sum.sub(&problem.target, site)?;
             let sign = residual
@@ -580,6 +605,15 @@ impl Solver<'_, '_> {
         if origin.accepted {
             return self.replay(origin, problem);
         }
+        #[cfg(feature = "python")]
+        if let Some(row) = &self.development {
+            if let Some(proposal) = row.proposal(self, &origin, lower, upper)? {
+                let trial = self.trial(proposal, problem)?;
+                if trial.accepted {
+                    return self.replay(trial, problem);
+                }
+            }
+        }
         let toward = if origin.sign.is_gt() { -1.0 } else { 1.0 };
         let mut sides = [(toward, Some(origin.clone())), (-toward, Some(origin))];
         let mut step = 1.0_f64;
@@ -592,7 +626,10 @@ impl Solver<'_, '_> {
                 let Some(prior) = previous.take() else {
                     continue;
                 };
-                let value = (seed + *direction * step).clamp(lower, upper) + 0.0;
+                let value = self
+                    .config
+                    .coordinates
+                    .probe((seed + *direction * step).clamp(lower, upper) + 0.0);
                 if value == prior.candidate() {
                     // A step below the seed's float spacing moves nothing yet;
                     // only the domain edge closes a side.
@@ -695,8 +732,7 @@ impl Solver<'_, '_> {
                 .ok_or_else(|| self.site(self.outputs[0]).limit())?;
             let lower = low.candidate();
             let upper = high.candidate();
-            let adjacent = lower.next_up();
-            if adjacent >= upper {
+            let Some(value) = self.config.coordinates.interior(lower, upper) else {
                 for endpoint in [&low, &high] {
                     for value in [&endpoint.coordinate, &endpoint.residual] {
                         self.meter
@@ -705,12 +741,6 @@ impl Solver<'_, '_> {
                     }
                 }
                 return Err(Failure::BracketExhausted(Box::new([low, high])));
-            }
-            let midpoint = lower.midpoint(upper);
-            let value = if midpoint > lower && midpoint < upper {
-                midpoint
-            } else {
-                adjacent
             };
             let trial = self.trial(value, problem)?;
             if trial.accepted {

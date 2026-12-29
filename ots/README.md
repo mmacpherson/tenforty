@@ -71,6 +71,13 @@ templates and module-to-years map are `src/tenforty/_ots_form_models.py` and
 `tests/fixtures/ots_reference/_ots_modules.py`. `tenforty._ots_extension` sends
 each call to the shipped module that holds its year.
 
+Each OTS program expects a process to itself, so its file-scope variables
+are only ever set by their initializers. `amalgamate.py` lists them
+(`file_scope_variables`), and each `ots.pyx` copies them when its module is
+imported and copies them back before every native call
+(`_restore_fresh_process_state`). The OTS source is not changed for this; see
+[docs/ots-patches.md](../docs/ots-patches.md#fresh-process-state-is-restored-in-the-binding-not-patched).
+
 Beyond that restructuring, every change to OTS source is a registered
 portability or memory-safety patch: see `ots_patches.py` and
 [docs/ots-patches.md](../docs/ots-patches.md). `amalgamate.py` applies only

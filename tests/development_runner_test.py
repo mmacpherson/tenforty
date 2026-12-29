@@ -84,6 +84,50 @@ def _read_csv(relative: str) -> list[dict[str, str]]:
         return list(csv.DictReader(stream))
 
 
+def _confirmation_names(value):
+    if isinstance(value, list):
+        for child in value:
+            yield from _confirmation_names(child)
+    elif isinstance(value, dict):
+        for key, child in value.items():
+            if key == "confirmation_descriptions":
+                continue
+            if key.endswith(("confirmation", "confirmations", "_true", "_false")):
+                yield from [child] if isinstance(child, str) else child
+            else:
+                yield from _confirmation_names(child)
+
+
+@pytest.mark.requires_graph
+def test_all_development_confirmations_have_words():
+    """Walk the household variants as well as the combined policies."""
+    coverage = load_development_year(2026).coverage
+    names = set(_confirmation_names(coverage))
+    assert {
+        "ResidentAllYear",
+        "NoIncome",
+        "EligibleSaversNoDistributions",
+        "ClaimableStatusVerified",
+        "Box5EqualsBox1CoveredWagesCappedAnnualFICA",
+    } <= names
+    # These conditional flags are selected by preparation at the point of use.
+    names.update(
+        {
+            "CoveredWagesEqualCappedBox1",
+            "SignedLine9Verified",
+            "RentalNotBusiness461",
+            "EICDisallowedOnly",
+            "SpouseItemizes",
+            "SpouseNotItemizing",
+            "SpouseNoGrossIncomeNotFilingNotClaimable",
+        }
+    )
+    descriptions = coverage["confirmation_descriptions"]
+    assert names <= descriptions.keys()
+    for name in names:
+        assert isinstance(descriptions[name], str) and descriptions[name].strip(), name
+
+
 @pytest.mark.requires_graph
 def test_full_year_residency_per_filer():
     """Every base or variant must reject a missing or non-true answer by name."""
@@ -594,7 +638,7 @@ def test_loader_refuses_corrupted_development_artifacts(
 @pytest.mark.requires_graph
 def test_evaluator_refuses_nonzero_require_zero_guard():
     """S01 stipulates line 16 so AMT (us_form_6251_A11) > 0; runner must refuse."""
-    from tenforty.graphlib import Graph
+    from tests.development_runner import DevelopmentGraph
 
     loaded = load_development_year(2026)
     (control,) = _read_csv("form6251-2026/synthetic.csv")
@@ -607,7 +651,7 @@ def test_evaluator_refuses_nonzero_require_zero_guard():
     regular["op"] = {"type": "literal", "value": {"n": control["L16"], "d": "1"}}
     mutated = LoadedDevelopmentYear(
         year=loaded.year,
-        graph=Graph.from_json(json.dumps(raw)),
+        graph=DevelopmentGraph.from_json(json.dumps(raw)),
         manifest=loaded.manifest,
         coverage=loaded.coverage,
         graph_sha256=loaded.graph_sha256,
@@ -1183,3 +1227,12 @@ def test_public_entry_points_still_refuse_2026(backend):
             filing_status="Single",
             backend=backend,
         )
+
+
+def test_decimal_transport_refuses_lost_digits():
+    """A decimal amount must survive the native reader's round trip."""
+    from tests.development_runner import _parse_amount
+
+    with pytest.raises(DevelopmentRefusalError, match="round-trip") as error:
+        _parse_amount(Decimal("40000.00000000000001"), field="box1")
+    assert error.value.field == "box1"

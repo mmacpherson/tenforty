@@ -55,7 +55,7 @@ def test_federal_facts_reach_the_nodes_python_maps(year):
     manifest = manifest_for(year)
     facts = manifest["federal"]["facts"]
     nodes = [fact["node"] for fact in facts]
-    assert len(nodes) == len(set(nodes)) == (34 if year == 2025 else 31)
+    assert len(nodes) == len(set(nodes)) == (50 if year == 2025 else 47)
     assert nodes == sorted(nodes)
     assert manifest["federal"]["write"] == "nonzero"
 
@@ -182,15 +182,46 @@ def federal_returns(draw):
         "incentive_stock_option_gains",
     ):
         maybe(name, _signed_cents)
+    for name in ("social_security_benefits", "unemployment_compensation"):
+        maybe(name, _cents)
+    for gross, taxable in (
+        ("ira_distributions", "taxable_ira_distributions"),
+        ("pensions", "taxable_pensions"),
+    ):
+        if draw(st.booleans()):
+            amount = draw(_cents)
+            naturals[gross] = amount
+            if amount > 0 or draw(st.booleans()):
+                naturals[taxable] = draw(
+                    st.sampled_from([0.0, amount, round(amount / 2, 2)])
+                )
+    if status == "Married/Sep" and naturals.get("social_security_benefits"):
+        naturals["lived_with_spouse"] = draw(st.booleans())
+    elif status == "Married/Sep" and draw(st.booleans()):
+        naturals["lived_with_spouse"] = draw(st.booleans())
     if year >= 2025:
         for name in ("qualified_tips", "qualified_overtime", "vehicle_loan_interest"):
             maybe(name, _cents)
+    long_term = naturals.get("long_term_capital_gains", 0)
+    # A positive part beside a short-term loss is refused (special_rate_gain_with_loss).
+    short_term = naturals.get("short_term_capital_gains", 0)
+    if long_term > 0 and short_term >= 0 and draw(st.booleans()):
+        cents = round(long_term * 100)
+        collectibles = draw(st.integers(min_value=0, max_value=cents))
+        naturals["collectibles_gain"] = collectibles / 100
+        naturals["unrecaptured_section_1250_gain"] = (
+            draw(st.integers(min_value=0, max_value=cents - collectibles)) / 100
+        )
     if draw(st.booleans()):
         naturals["qbi_is_sstb"] = draw(st.booleans())
     if draw(st.booleans()):
         naturals["filer_65_or_older"] = draw(st.booleans())
     if status in ("Married/Joint", "Married/Sep") and draw(st.booleans()):
         naturals["spouse_65_or_older"] = draw(st.booleans())
+    if draw(st.booleans()):
+        naturals["filer_blind"] = draw(st.booleans())
+    if status in ("Married/Joint", "Married/Sep") and draw(st.booleans()):
+        naturals["spouse_blind"] = draw(st.booleans())
     itemized = draw(st.sampled_from(["none", "legacy", "object"]))
     if itemized == "legacy":
         naturals["itemized_deductions"] = draw(_cents)
@@ -209,6 +240,13 @@ def federal_returns(draw):
         naturals["num_eitc_children"] = draw(st.integers(min_value=0, max_value=4))
     if draw(st.booleans()):
         naturals["eitc_eligible"] = draw(st.booleans())
+    no_dependents = not naturals.get("num_dependents") and not (
+        naturals.get("eitc_eligible") is True and naturals.get("num_eitc_children") == 0
+    )
+    if no_dependents and status != "Widow(er)" and draw(st.booleans()):
+        naturals["filer_claimable_as_dependent"] = draw(st.booleans())
+    if no_dependents and status == "Married/Joint" and draw(st.booleans()):
+        naturals["spouse_claimable_as_dependent"] = draw(st.booleans())
     return year, status, choice, naturals
 
 
@@ -241,7 +279,11 @@ def test_python_and_manifest_lower_the_same_federal_inputs(case):
 @pytest.mark.requires_graph
 @pytest.mark.parametrize("year", RELEASED_YEARS)
 def test_manifest_lowering_refuses_more_ctc_children_than_dependents(year):
-    """A negative derived count refuses with the derivation id; it is never written."""
+    """The federal.invariants bound refuses the request before any derivation.
+
+    It is a request validation error with no field, as Python's model
+    validator refuses the same input.
+    """
     rust = _rust_federal_inputs(
         year,
         "Married/Joint",
@@ -250,8 +292,8 @@ def test_manifest_lowering_refuses_more_ctc_children_than_dependents(year):
     )
     assert rust["outcome"] == "error"
     assert (rust["error"]["kind"], rust["error"]["field"]) == (
-        "invariant_failed",
-        "ctc-other-dependents",
+        "validation_error",
+        None,
     )
 
 

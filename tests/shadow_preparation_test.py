@@ -4,6 +4,7 @@ Compares today's Python graph preparation against the private manifest-driven
 Rust shadow preparer (`graphlib._qa_shadow_prepare`) on a focused sample across
 2024 and 2025:
   - Federal child counts (omitted, explicit zero, active, refusal)
+  - Federal retirement income (explicit zeros, active amounts)
   - Ohio joint qualifying-income boolean (omitted, explicit False, active True, refusal)
   - Indiana required county (omitted, explicit 0, active 29, out-of-range invariant refusal)
   - New York notices & conventions (omitted, explicit 0, active, MFS conventions, refusal)
@@ -136,6 +137,29 @@ def build_shadow_cases() -> list[dict[str, Any]]:
         )
 
     for year in (2024, 2025):
+        # 0. Joint self-employment: split by spouse, and the household total
+        add(
+            f"fed_se_split_{year}",
+            "federal_self_employment",
+            year,
+            "US",
+            "Married/Joint",
+            {
+                "w2_income": 150_000,
+                "filer_self_employment_income": 150_000,
+                "spouse_self_employment_income": 20_000.25,
+                "filer_social_security_wages": 150_000,
+                "spouse_social_security_wages": 0,
+            },
+        )
+        add(
+            f"fed_se_household_{year}",
+            "federal_self_employment",
+            year,
+            "US",
+            "Married/Joint",
+            {"w2_income": 150_000, "self_employment_income": 170_000.25},
+        )
         # 1. Federal child counts: omitted, explicit zero, active, refusal
         add(
             f"fed_ctc_omitted_{year}",
@@ -168,6 +192,55 @@ def build_shadow_cases() -> list[dict[str, Any]]:
             "US",
             "Married/Joint",
             {"w2_income": 100_000, "num_dependents": 1, "num_ctc_dependents": 2},
+        )
+        # Special-rate gains: Schedule D lines 18 and 19, parts of line 8a.
+        add(
+            f"fed_special_gains_{year}",
+            "federal_special_gains",
+            year,
+            "US",
+            "Single",
+            {
+                "w2_income": 100_000,
+                "long_term_capital_gains": 50_000,
+                "collectibles_gain": 20_000,
+                "unrecaptured_section_1250_gain": 10_000,
+            },
+        )
+
+        # 1b. Federal retirement income: explicit zeros, active amounts
+        add(
+            f"fed_retirement_zero_{year}",
+            "federal_retirement_income",
+            year,
+            "US",
+            "Single",
+            {
+                "w2_income": 30_000,
+                "social_security_benefits": 0,
+                "ira_distributions": 0,
+                "taxable_ira_distributions": 0,
+                "pensions": 0,
+                "taxable_pensions": 0,
+                "unemployment_compensation": 0,
+            },
+        )
+        add(
+            f"fed_retirement_active_{year}",
+            "federal_retirement_income",
+            year,
+            "US",
+            "Married/Sep",
+            {
+                "w2_income": 30_000,
+                "social_security_benefits": 18_000,
+                "ira_distributions": 10_000,
+                "taxable_ira_distributions": 6_000,
+                "pensions": 12_000,
+                "taxable_pensions": 12_000,
+                "unemployment_compensation": 3_000,
+                "lived_with_spouse": False,
+            },
         )
 
         # 2. Ohio joint qualifying-income boolean: omitted (refusal), False, True, inapplicable refusal
@@ -729,12 +802,12 @@ def test_live_shadow_preparation_sample() -> None:
     rs_rows = run_rust_shadow(cases)
 
     report = compare_shadow_runs(cases, py_rows, rs_rows)
-    assert report["total_cases"] == 48
-    assert report["paired_ok"] == 34
+    assert report["total_cases"] == 58
+    assert report["paired_ok"] == 44
     assert report["paired_error"] == 14
 
     # 1. State-declared normalized_inputs and presence_flags captured from Python's
-    # real _ExactRuntime.set() calls must match Rust 34/34 (0 diffs).
+    # real _ExactRuntime.set() calls must match Rust 44/44 (0 diffs).
     state_input_and_presence_diffs = [
         d
         for d in report["binding_diffs"]
@@ -756,7 +829,7 @@ def test_live_shadow_preparation_sample() -> None:
         assert py_by_id[f"ny_omitted_{year}"]["bound_facts"] == {}
 
     # Federal inputs (`us_*` nodes): the manifest's `federal` lowering reaches the
-    # same nodes with the same values as Python's mapping on all 34 successes.
+    # same nodes with the same values as Python's mapping on all 44 successes.
     # The agreement is not vacuous: the child counts, the W-2 fan-out and
     # interest each reach their nodes on both sides.
     fed_binding_diffs = [
@@ -764,6 +837,12 @@ def test_live_shadow_preparation_sample() -> None:
     ]
     assert fed_binding_diffs == [], fed_binding_diffs
     rs_by_id = {row["case_id"]: row for row in rs_rows}
+    for year in (2024, 2025):
+        retirement_fed = rs_by_id[f"fed_retirement_active_{year}"]["federal_inputs"]
+        assert retirement_fed["us_1040_L6a_social_security_gross"] == "18000"
+        assert retirement_fed["us_1040_L4b_ira_distributions_taxable"] == "6000"
+        assert retirement_fed["us_1040_L5b_pensions_taxable"] == "12000"
+        assert retirement_fed["us_schedule_1_L7_unemployment"] == "3000"
     for year in (2024, 2025):
         omitted_fed = rs_by_id[f"fed_ctc_omitted_{year}"]["federal_inputs"]
         zero_fed = rs_by_id[f"fed_ctc_zero_{year}"]["federal_inputs"]
@@ -779,99 +858,103 @@ def test_live_shadow_preparation_sample() -> None:
         assert omitted_fed["us_form_8959_L1_medicare_wages"] == "100000"
         assert interest_fed["us_1040_L2b_taxable_interest"] == "5000"
         assert interest_fed["us_form_8960_L1_taxable_interest"] == "5000"
+        split_fed = rs_by_id[f"fed_se_split_{year}"]["federal_inputs"]
+        household_fed = rs_by_id[f"fed_se_household_{year}"]["federal_inputs"]
+        assert split_fed["us_schedule_1_L3_business_income"] == "680001/4"
+        assert split_fed["us_schedule_se_L2_business_profit"] == "150000"
+        assert split_fed["us_form_8995_L1_qbi_business_1"] == "150000"
+        assert split_fed["us_schedule_se_b_L2_business_profit"] == "80001/4"
+        assert split_fed["us_form_8995_L2_qbi_business_2"] == "80001/4"
+        assert split_fed["us_schedule_se_L5_w2_ss_wages"] == "150000"
+        assert household_fed["us_schedule_1_L3_business_income"] == "680001/4"
+        assert household_fed["us_schedule_se_L2_business_profit"] == "680001/4"
+        assert "us_schedule_se_b_L2_business_profit" not in household_fed
+        special_fed = rs_by_id[f"fed_special_gains_{year}"]["federal_inputs"]
+        assert special_fed["us_schedule_d_L8a_long_term_totals"] == "50000"
+        assert special_fed["us_schedule_d_L18_collectibles_28_rate_gain"] == "20000"
+        assert (
+            special_fed["us_schedule_d_L19_unrecaptured_section_1250_gain"] == "10000"
+        )
+        assert "us_schedule_d_L18_collectibles_28_rate_gain" not in omitted_fed
 
-    # 2. Structured error comparison (no message-text inference):
-    # - All 12 paired state refusals match on all 3 structured fields
-    #   (kind, stage, field): the 8 required_fact refusals, both IN invariant
-    #   refusals (`in_county_code_on_chart`) and both
-    #   `oh_joint_inapplicable_{2024,2025}` refusals.
-    # - `fed_ctc_refusal_{2024,2025}`: both refuse num_ctc_dependents above
-    #   num_dependents. Python's model ValidationError has no structured field;
-    #   the manifest lowering refuses the negative derived count with the
-    #   derivation id.
-    expected_error_diffs = {
-        f"fed_ctc_refusal_{y}": (
-            "validation_error",
-            None,
-            "invariant_failed",
-            "ctc-other-dependents",
-        )
-        for y in (2024, 2025)
-    }
-    observed_error_diffs = {
-        d["case_id"]: (
-            d["python_error"]["kind"],
-            d["python_error"]["field"],
-            d["rust_error"]["kind"],
-            d["rust_error"]["field"],
-        )
-        for d in report["error_diffs"]
-    }
-    assert observed_error_diffs == expected_error_diffs
+    # 2. Structured error comparison (no message-text inference): all 14
+    # paired refusals match on (kind, stage, field). Both federal child-count
+    # refusals are request validation errors with no field: Python's model
+    # validator and the manifest's federal.invariants bound.
+    assert report["error_diffs"] == []
+    for row in (*py_rows, *rs_rows):
+        if row["case_id"].startswith("fed_ctc_refusal_"):
+            error = row["error"]
+            assert (error["kind"], error["stage"], error["field"]) == (
+                "validation_error",
+                "prepare",
+                None,
+            )
 
     # 3. No outcome differences: both sides refuse the federal child-count case.
     assert report["outcome_diffs"] == []
 
-    # 4. Pin the exact per-case assumption differences in BOTH directions so any
-    # unexpected Python-only or Rust-only change (e.g. dropping
-    # ny.household_credit.separate_spouse_not_supplied on Rust) fails immediately.
+    # 4. One assumption difference: the joint one-Schedule-SE record is
+    # Python's alone, not a manifest declaration. Every other federal and state
+    # assumption is a manifest declaration both readers evaluate.
+    joint_se = "federal.schedule_se.joint_one_schedule_se"
+    assert {
+        d["case_id"]: (d["python_only"], d["rust_only"])
+        for d in report["assumption_diffs"]
+    } == {f"fed_se_household_{y}": ([joint_se], []) for y in (2024, 2025)}
     f8959 = "federal.form_8959.line_1.w2_box_1_used_as_box_5"
     ctc_all = "federal.schedule_8812.line_4.all_dependents_qualifying_children"
+    retirement = "federal.retirement_distributions.no_additional_tax"
+    ok_ids = [row["case_id"] for row in py_rows if row["outcome"] == "ok"]
+    assert len(ok_ids) == 44
+    for rows in (py_rows, rs_rows):
+        for row in rows:
+            if row["outcome"] != "ok":
+                continue
+            federal = {f8959, ctc_all, retirement} & set(row["assumptions"])
+            expected = (
+                {f8959}
+                | (
+                    {ctc_all}
+                    if row["case_id"].startswith("fed_ctc_omitted_")
+                    else set()
+                )
+                | (
+                    {retirement}
+                    if row["case_id"].startswith("fed_retirement_active_")
+                    else set()
+                )
+            )
+            assert federal == expected, row["case_id"]
+
+    # The agreement on the declared state assumptions is not vacuous: each is
+    # on both sides exactly where its condition holds.
     ny_city = "ny.it201.city_resident_tax_not_included"
     ny_414h = "ny.it201.line_21.no_414h_contributions"
     mi_city = "mi.city_income_tax_not_included"
     mi_us_int = "mi.schedule_1.line_10.us_obligation_interest_taxed"
     pa_wages = "pa.pa_40.line_1a.federal_wages"
-
-    expected_assumption_diffs: dict[str, tuple[list[str], list[str]]] = {}
-    for y in (2024, 2025):
-        expected_assumption_diffs[f"fed_ctc_omitted_{y}"] = (
-            sorted([f8959, ctc_all]),
-            [],
-        )
-        expected_assumption_diffs[f"fed_ctc_zero_{y}"] = ([f8959], [])
-        expected_assumption_diffs[f"fed_ctc_active_{y}"] = ([f8959], [])
-        expected_assumption_diffs[f"oh_joint_false_{y}"] = ([f8959], [])
-        expected_assumption_diffs[f"oh_joint_true_{y}"] = ([f8959], [])
-        expected_assumption_diffs[f"in_county_zero_{y}"] = ([f8959], [])
-        expected_assumption_diffs[f"in_county_active_{y}"] = ([f8959], [])
-        expected_assumption_diffs[f"ny_omitted_{y}"] = (
-            sorted([f8959, ny_city, ny_414h]),
-            [],
-        )
-        expected_assumption_diffs[f"ny_414h_zero_{y}"] = (sorted([f8959, ny_city]), [])
-        expected_assumption_diffs[f"ny_414h_active_{y}"] = (
-            sorted([f8959, ny_city]),
-            [],
-        )
-        expected_assumption_diffs[f"ny_mfs_conventions_{y}"] = (
-            sorted([f8959, ny_city, ny_414h]),
-            [],
-        )
-        expected_assumption_diffs[f"mi_omitted_{y}"] = (sorted([f8959, mi_city]), [])
-        expected_assumption_diffs[f"mi_interest_zero_{y}"] = (
-            sorted([f8959, mi_city]),
-            [],
-        )
-        expected_assumption_diffs[f"mi_interest_active_{y}"] = (
-            sorted([f8959, mi_city, mi_us_int]),
-            [],
-        )
-        expected_assumption_diffs[f"pa_wages_omitted_{y}"] = (
-            sorted([f8959, pa_wages]),
-            [],
-        )
-        expected_assumption_diffs[f"pa_wages_zero_{y}"] = ([f8959], [])
-        expected_assumption_diffs[f"pa_wages_active_{y}"] = ([f8959], [])
-
-    observed_assumption_diffs = {
-        d["case_id"]: (d["python_only"], d["rust_only"])
-        for d in report["assumption_diffs"]
+    declared = {ny_city, ny_414h, mi_city, mi_us_int, pa_wages}
+    expected_declared = {
+        "ny_omitted": {ny_city, ny_414h},
+        "ny_414h_zero": {ny_city},
+        "ny_414h_active": {ny_city},
+        "ny_mfs_conventions": {ny_city, ny_414h},
+        "mi_omitted": {mi_city},
+        "mi_interest_zero": {mi_city},
+        "mi_interest_active": {mi_city, mi_us_int},
+        "pa_wages_omitted": {pa_wages},
+        "pa_wages_zero": set(),
+        "pa_wages_active": set(),
     }
-    assert observed_assumption_diffs == expected_assumption_diffs
+    for y in (2024, 2025):
+        for stem, ids in expected_declared.items():
+            for rows in (py_rows, rs_rows):
+                row = next(r for r in rows if r["case_id"] == f"{stem}_{y}")
+                assert declared & set(row["assumptions"]) == ids, (stem, y)
 
-    # Non-vacuous live planted-fault: removing either shared NY MFS convention
-    # from Rust breaks equality with expected_assumption_diffs.
+    # Non-vacuous live planted-fault: removing a shared NY MFS convention from
+    # Rust produces an assumption difference.
     mutated_rs = deepcopy(rs_rows)
     mfs_row = next(r for r in mutated_rs if r["case_id"] == "ny_mfs_conventions_2025")
     assert "ny.household_credit.separate_spouse_not_supplied" in mfs_row["assumptions"]
@@ -881,7 +964,7 @@ def test_live_shadow_preparation_sample() -> None:
         d["case_id"]: (d["python_only"], d["rust_only"])
         for d in post["assumption_diffs"]
     }
-    assert post_map != expected_assumption_diffs
+    assert post_map
     assert (
         "ny.household_credit.separate_spouse_not_supplied"
         in post_map["ny_mfs_conventions_2025"][0]
@@ -1043,18 +1126,310 @@ def test_indiana_conventions_read_lowered_federal_values() -> None:
     report = compare_shadow_runs(cases, py_rows, rs_rows)
     assert report["paired_ok"] == len(cases)
     assert report["binding_diffs"] == []
+    assert report["assumption_diffs"] == []
     f8959 = "federal.form_8959.line_1.w2_box_1_used_as_box_5"
-    expected_python_only = {
-        case["case_id"]: ([f8959], [])
-        for case in cases
-        if case["naturals"].get("w2_income")
-    }
-    assert {
-        d["case_id"]: (d["python_only"], d["rust_only"])
-        for d in report["assumption_diffs"]
-    } == expected_python_only
     for case, row in zip(cases, rs_rows, strict=True):
         expected = {IN_HOUSING}
         if "taxable_interest" in case["naturals"]:
             expected.add(IN_US_INTEREST)
+        if case["naturals"].get("w2_income"):
+            expected.add(f8959)
         assert set(row["assumptions"]) == expected, case["case_id"]
+
+
+NEGATIVE_INPUT_KINDS = {"validation_error": "unsupported_input"}
+"""Python's pydantic refusal and the Rust preparer's refusal of the same input."""
+
+
+def _negative_input_cases() -> list[dict[str, Any]]:
+    """Negative counts and amounts, outside the pinned sample."""
+    probes = [
+        ("num_dependents", {"num_dependents": -1}),
+        ("num_ctc_dependents", {"num_dependents": 1, "num_ctc_dependents": -1}),
+        ("num_eitc_children", {"num_eitc_children": -1}),
+        ("tax_exempt_interest", {"tax_exempt_interest": -1.0}),
+        ("qbi_w2_wages", {"qbi_w2_wages": -1.0}),
+        ("state_and_local_taxes", {"state_and_local_taxes": -1.0}),
+        ("w2_income", {"w2_income": -1.0}),
+    ]
+    return [
+        {
+            "case_id": f"negative_{field}_{jurisdiction}_{year}",
+            "family": "negative_inputs",
+            "year": year,
+            "jurisdiction": jurisdiction,
+            "status": "Single",
+            "standard_or_itemized": "Auto",
+            "naturals": {"w2_income": 50_000} | naturals,
+            "state_facts": {},
+            "refused_field": field,
+        }
+        for year in (2024, 2025)
+        for jurisdiction in ("US", "NY")
+        for field, naturals in probes
+    ]
+
+
+@pytest.mark.requires_graph
+def test_both_preparers_refuse_the_same_negative_inputs() -> None:
+    """Python and Rust refuse each negative count and nonnegative amount alike.
+
+    Both name the input. Python raises pydantic's ValidationError while it
+    validates the public model; the Rust preparer reports unsupported_input
+    while it parses the natural. Zero of each is accepted by both.
+    """
+    cases = _negative_input_cases()
+    report = compare_shadow_runs(
+        cases, run_python_shadow(cases), run_rust_shadow(cases)
+    )
+    assert report["outcome_diffs"] == []
+    assert report["paired_error"] == len(cases)
+    assert {d["case_id"] for d in report["error_diffs"]} == {
+        c["case_id"] for c in cases
+    }
+    for diff, case in zip(report["error_diffs"], cases, strict=True):
+        python, rust = diff["python_error"], diff["rust_error"]
+        assert python["field"] == rust["field"] == case["refused_field"]
+        assert NEGATIVE_INPUT_KINDS[python["kind"]] == rust["kind"]
+
+    zeros = [
+        case
+        | {
+            "case_id": case["case_id"].replace("negative", "zero"),
+            "naturals": case["naturals"] | {case["refused_field"]: 0},
+        }
+        for case in cases
+    ]
+    report = compare_shadow_runs(
+        zeros, run_python_shadow(zeros), run_rust_shadow(zeros)
+    )
+    assert report["paired_ok"] == len(zeros)
+    assert report["binding_diffs"] == []
+
+
+@pytest.mark.requires_graph
+def test_rust_shadow_does_not_yet_repeat_the_special_gain_checks() -> None:
+    """Pin a known gap: the private Rust preparer lowers what Python refuses.
+
+    Python refuses special-rate gain above the long-term gain (model
+    validation) and beside a short-term loss (special_rate_gain_with_loss).
+    The private shadow preparer has neither check and prepares both returns;
+    the public paths all run the Python checks first. When the preparer gains
+    them, these become refusals on both sides.
+    """
+    base = {
+        "family": "special_gain_checks",
+        "jurisdiction": "US",
+        "status": "Single",
+        "standard_or_itemized": "Auto",
+        "state_facts": {},
+    }
+    cases = []
+    for year in (2024, 2025):
+        cases.append(
+            {
+                **base,
+                "case_id": f"special_oversum_{year}",
+                "year": year,
+                "naturals": {
+                    "w2_income": 100_000,
+                    "long_term_capital_gains": 10_000,
+                    "collectibles_gain": 20_000,
+                },
+            }
+        )
+        cases.append(
+            {
+                **base,
+                "case_id": f"special_short_term_loss_{year}",
+                "year": year,
+                "naturals": {
+                    "w2_income": 100_000,
+                    "short_term_capital_gains": -1_000,
+                    "long_term_capital_gains": 20_000,
+                    "collectibles_gain": 20_000,
+                },
+            }
+        )
+    rs_rows = run_rust_shadow(cases)
+    assert {row["case_id"]: row["outcome"] for row in rs_rows} == {
+        case["case_id"]: "ok" for case in cases
+    }
+    py_rows = run_python_shadow(cases)
+    assert {row["case_id"]: row["outcome"] for row in py_rows} == {
+        case["case_id"]: "error" for case in cases
+    }
+
+
+def _claimable_probe_cases() -> list[dict[str, Any]]:
+    """Federal and state returns with the dependent-filer flags, outside the pinned sample."""
+    probes = [
+        (
+            "fed_claimable_active",
+            "US",
+            "Single",
+            {
+                "w2_income": 8_000,
+                "taxable_interest": 2_000,
+                "filer_claimable_as_dependent": True,
+            },
+        ),
+        (
+            "fed_claimable_explicit_false",
+            "US",
+            "Single",
+            {"w2_income": 8_000, "filer_claimable_as_dependent": False},
+        ),
+        (
+            "fed_spouse_claimable_joint",
+            "US",
+            "Married/Joint",
+            {"w2_income": 3_000, "spouse_claimable_as_dependent": True},
+        ),
+        (
+            "ma_claimable_active",
+            "MA",
+            "Single",
+            {"w2_income": 8_000, "filer_claimable_as_dependent": True},
+        ),
+    ]
+    return [
+        {
+            "case_id": f"{case_id}_{year}",
+            "family": "claimable_dependent",
+            "year": year,
+            "jurisdiction": jurisdiction,
+            "status": status,
+            "standard_or_itemized": "Auto",
+            "naturals": naturals,
+            "state_facts": {},
+        }
+        for year in (2024, 2025)
+        for case_id, jurisdiction, status, naturals in probes
+    ]
+
+
+@pytest.mark.requires_graph
+def test_claimable_flags_lower_to_the_same_federal_nodes() -> None:
+    """Rust lowers both dependent-filer flags to the nodes Python sets.
+
+    Each flag is a federal fact bound to its concept, so the manifest lowering
+    reaches us_1040_FilerClaimable and us_1040_SpouseClaimable as Python does;
+    a False flag sets no node on either side (the node's absence is zero).
+    The federal records agree; the state research-gap record is Python's.
+    """
+    cases = _claimable_probe_cases()
+    py_rows = run_python_shadow(cases)
+    rs_rows = run_rust_shadow(cases)
+    report = compare_shadow_runs(cases, py_rows, rs_rows)
+    assert report["paired_ok"] == len(cases)
+    assert report["binding_diffs"] == []
+    rs_by_id = {row["case_id"]: row for row in rs_rows}
+    for year in (2024, 2025):
+        active = rs_by_id[f"fed_claimable_active_{year}"]["federal_inputs"]
+        explicit = rs_by_id[f"fed_claimable_explicit_false_{year}"]["federal_inputs"]
+        joint = rs_by_id[f"fed_spouse_claimable_joint_{year}"]["federal_inputs"]
+        assert active["us_1040_FilerClaimable"] == "1"
+        assert "us_1040_FilerClaimable" not in explicit
+        assert joint["us_1040_SpouseClaimable"] == "1"
+    not_researched = "state.claimable_dependent.provision_not_researched"
+    observed = {
+        d["case_id"]: (d["python_only"], d["rust_only"])
+        for d in report["assumption_diffs"]
+    }
+    assert {case_id for case_id in observed} == {
+        case["case_id"] for case in cases if case["jurisdiction"] == "MA"
+    }
+    for python_only, rust_only in observed.values():
+        assert rust_only == []
+        assert not_researched in python_only
+
+
+def _claimable_gap_case(
+    case_id: str, status: str, naturals: dict[str, Any]
+) -> dict[str, Any]:
+    return {
+        "case_id": case_id,
+        "family": "claimable_dependent",
+        "year": 2025,
+        "jurisdiction": "US",
+        "status": status,
+        "standard_or_itemized": "Auto",
+        "naturals": naturals,
+        "state_facts": {},
+    }
+
+
+@pytest.mark.requires_graph
+def test_claimable_refusals_and_records_are_python_only_in_the_shadow() -> None:
+    """Pin what the Rust shadow preparer does not yet reproduce for the flags.
+
+    Python refuses a claimable return with dependents, the spouse flag off a
+    joint return, the filer flag on Widow(er) and eitc_eligible=True with no
+    EIC child; the manifest declares no such conditional invariant (the Rust
+    exact solver refuses all four, the
+    shadow preparer does not, as for spouse_blind on a Single return). The
+    Form 8615 and joint-return-with-tax records are Python's: the first sums
+    exact decimals and branches by year and age box, the second reads the
+    computed tax, and neither is a manifest reported_when condition. This
+    test fails when the shadow learns either, so the pin can move
+    (tenforty-9dy0).
+    """
+    claimable = {"filer_claimable_as_dependent": True}
+    refused = [
+        _claimable_gap_case(
+            "with_dependents",
+            "Single",
+            {"w2_income": 8_000, "num_dependents": 1, **claimable},
+        ),
+        _claimable_gap_case(
+            "spouse_flag_separate",
+            "Married/Sep",
+            {"w2_income": 8_000, "spouse_claimable_as_dependent": True},
+        ),
+        _claimable_gap_case(
+            "qualifying_surviving_spouse",
+            "Widow(er)",
+            {"w2_income": 8_000, **claimable},
+        ),
+        _claimable_gap_case(
+            "eic_eligible_without_child",
+            "Single",
+            {
+                "w2_income": 8_000,
+                "eitc_eligible": True,
+                "num_eitc_children": 0,
+                **claimable,
+            },
+        ),
+    ]
+    recorded = [
+        _claimable_gap_case(
+            "form_8615",
+            "Single",
+            {"w2_income": 1_000, "taxable_interest": 5_000, **claimable},
+        ),
+        _claimable_gap_case(
+            "joint_with_tax",
+            "Married/Joint",
+            {"w2_income": 60_000, "spouse_claimable_as_dependent": True},
+        ),
+    ]
+    cases = refused + recorded
+    py_rows = run_python_shadow(cases)
+    rs_rows = run_rust_shadow(cases)
+    report = compare_shadow_runs(cases, py_rows, rs_rows)
+    assert report["paired_ok"] == len(recorded)
+    assert sorted(d["case_id"] for d in report["outcome_diffs"]) == sorted(
+        case["case_id"] for case in refused
+    )
+    for diff in report["outcome_diffs"]:
+        assert diff["python"]["error"]["kind"] == "validation_error"
+        assert diff["rust"]["outcome"] == "ok"
+    assert {
+        d["case_id"]: (d["python_only"], d["rust_only"])
+        for d in report["assumption_diffs"]
+    } == {
+        "form_8615": (["federal.form_8615.not_applied"], []),
+        "joint_with_tax": (["federal.dependent_filer.joint_return_with_tax"], []),
+    }

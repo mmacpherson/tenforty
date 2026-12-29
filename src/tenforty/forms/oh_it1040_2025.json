@@ -19,6 +19,16 @@
             "form": "us_1040",
             "line": "L3b",
             "year": 2025
+        },
+        {
+            "form": "us_1040",
+            "line": "L4b",
+            "year": 2025
+        },
+        {
+            "form": "us_1040",
+            "line": "L5b",
+            "year": 2025
         }
     ],
     "inputs": [
@@ -3194,44 +3204,51 @@
         "335": {
             "id": 335,
             "op": {
-                "fact": 11,
-                "type": "present"
+                "form": "us_1040",
+                "line": "L4b",
+                "type": "import",
+                "year": 2025
             }
         },
         "336": {
             "id": 336,
             "op": {
-                "type": "literal",
-                "value": {
-                    "d": "1",
-                    "n": "0"
-                }
+                "form": "us_1040",
+                "line": "L5b",
+                "type": "import",
+                "year": 2025
             }
         },
         "337": {
             "id": 337,
             "op": {
-                "type": "literal",
-                "value": {
-                    "d": "1",
-                    "n": "501"
-                }
+                "left": 335,
+                "right": 336,
+                "type": "add"
             }
         },
         "338": {
             "id": 338,
+            "name": "TaxableDistributionsRounded",
             "op": {
-                "left": 337,
-                "right": 35,
-                "type": "sub"
+                "arg": 337,
+                "mode": "round",
+                "output_offset": {
+                    "d": "1",
+                    "n": "0"
+                },
+                "step": {
+                    "d": "1",
+                    "n": "1"
+                },
+                "type": "tax_table_quantize"
             }
         },
         "339": {
             "id": 339,
             "op": {
-                "left": 62,
-                "right": 88,
-                "type": "sub"
+                "fact": 11,
+                "type": "present"
             }
         },
         "34": {
@@ -3250,71 +3267,67 @@
                 "type": "literal",
                 "value": {
                     "d": "1",
-                    "n": "100000"
+                    "n": "0"
                 }
             }
         },
         "341": {
             "id": 341,
             "op": {
-                "left": 339,
-                "right": 340,
-                "type": "sub"
+                "left": 35,
+                "right": 338,
+                "type": "add"
             }
         },
         "342": {
             "id": 342,
             "op": {
-                "arg": 341,
-                "type": "neg"
+                "type": "literal",
+                "value": {
+                    "d": "1",
+                    "n": "501"
+                }
             }
         },
         "343": {
             "id": 343,
             "op": {
-                "type": "literal",
-                "value": {
-                    "d": "1",
-                    "n": "1"
-                }
+                "left": 342,
+                "right": 341,
+                "type": "sub"
             }
         },
         "344": {
             "id": 344,
             "op": {
-                "type": "literal",
-                "value": {
-                    "d": "1",
-                    "n": "0"
-                }
+                "left": 62,
+                "right": 88,
+                "type": "sub"
             }
         },
         "345": {
             "id": 345,
             "op": {
-                "cond": 208,
-                "otherwise": 344,
-                "then": 343,
-                "type": "if_positive"
+                "type": "literal",
+                "value": {
+                    "d": "1",
+                    "n": "100000"
+                }
             }
         },
         "346": {
             "id": 346,
             "op": {
-                "type": "literal",
-                "value": {
-                    "d": "1",
-                    "n": "0"
-                }
+                "left": 344,
+                "right": 345,
+                "type": "sub"
             }
         },
         "347": {
             "id": 347,
             "op": {
-                "cond": 342,
-                "otherwise": 346,
-                "then": 345,
-                "type": "if_positive"
+                "arg": 346,
+                "type": "neg"
             }
         },
         "348": {
@@ -3323,17 +3336,18 @@
                 "type": "literal",
                 "value": {
                     "d": "1",
-                    "n": "0"
+                    "n": "1"
                 }
             }
         },
         "349": {
             "id": 349,
             "op": {
-                "cond": 338,
-                "otherwise": 347,
-                "then": 348,
-                "type": "if_positive"
+                "type": "literal",
+                "value": {
+                    "d": "1",
+                    "n": "0"
+                }
             }
         },
         "35": {
@@ -3355,11 +3369,58 @@
         },
         "350": {
             "id": 350,
+            "op": {
+                "cond": 208,
+                "otherwise": 349,
+                "then": 348,
+                "type": "if_positive"
+            }
+        },
+        "351": {
+            "id": 351,
+            "op": {
+                "type": "literal",
+                "value": {
+                    "d": "1",
+                    "n": "0"
+                }
+            }
+        },
+        "352": {
+            "id": 352,
+            "op": {
+                "cond": 347,
+                "otherwise": 351,
+                "then": 350,
+                "type": "if_positive"
+            }
+        },
+        "353": {
+            "id": 353,
+            "op": {
+                "type": "literal",
+                "value": {
+                    "d": "1",
+                    "n": "0"
+                }
+            }
+        },
+        "354": {
+            "id": 354,
+            "op": {
+                "cond": 343,
+                "otherwise": 352,
+                "then": 353,
+                "type": "if_positive"
+            }
+        },
+        "355": {
+            "id": 355,
             "name": "ReportRetirementIncome",
             "op": {
-                "cond": 335,
-                "otherwise": 349,
-                "then": 336,
+                "cond": 339,
+                "otherwise": 354,
+                "then": 340,
                 "type": "if_positive"
             }
         },

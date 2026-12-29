@@ -2,6 +2,12 @@ use super::{federal::*, *};
 use crate::structured_error::{ErrorKind, ErrorStage, StructuredError};
 
 const REQUEST_BYTES: usize = 64 * 1024;
+/// At most this many routed natural inputs, and this many raw amounts, per
+/// request. Every federal input the request routes counts (44 since the
+/// retirement inputs, the special-rate gains, the per-spouse self-employment
+/// inputs and the dependent-filer flags), so the cap leaves room above the
+/// shipped set.
+const ROUTES: usize = 64;
 
 #[derive(serde::Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -76,8 +82,8 @@ pub(crate) fn run_federal(graph: &str, payload: &str) -> Result<String, Box<Stru
 }
 
 fn run(graph: &str, request: Request) -> Result<String, Failure> {
-    if request.raw.len() > 32
-        || request.routes.len() > 32
+    if request.raw.len() > ROUTES
+        || request.routes.len() > ROUTES
         || request.require.len() > 32
         || !(1..=16).contains(&request.outputs.len())
         || request.routes.values().any(|list| list.len() > 8)
@@ -177,6 +183,18 @@ fn run(graph: &str, request: Request) -> Result<String, Failure> {
     let reply = if let Some([lower_bits, upper_bits]) = request.bounds {
         let lower = decode_bits(&lower_bits)?;
         let upper = decode_bits(&upper_bits)?;
+        check_special_gain_domain(
+            &raw,
+            &request.axis,
+            lower,
+            upper,
+            OperationSite {
+                node: outputs[0],
+                meter: Some(&meter),
+            },
+            &meter,
+        )
+        .map_err(|error| error.at_stage(ErrorStage::Prepare))?;
         let (seed, mode, max_trials) = match request.seed.as_deref() {
             // Outward probes double to the domain edge on each side; bisection
             // can then halve down to adjacent floats, through subnormals at zero.
@@ -192,6 +210,7 @@ fn run(graph: &str, request: Request) -> Result<String, Failure> {
                 &outputs,
                 &request.axis,
                 Config {
+                    coordinates: Coordinates::Binary64,
                     seed,
                     lower: Some(lower),
                     upper: Some(upper),
@@ -555,7 +574,7 @@ fn complete_require<'a>(
 fn ms_prepared(source: &str, request: MsPreparedRequest) -> Result<String, Failure> {
     let form = authenticated_ms_form(source, request.year)?;
     let require = complete_require(&form, &request.require)?;
-    if request.inputs.len() > 32
+    if request.inputs.len() > 64
         || request.outputs.len() != 1
         || !matches!(
             request.outputs[0].as_str(),

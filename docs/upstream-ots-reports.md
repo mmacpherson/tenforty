@@ -10,7 +10,7 @@ acknowledged it on 2026-06-29. [OpenTaxSolver 2025 v23.07](https://opentaxsolver
 includes the Arizona fix for 2025 and corrects report 12. Leave both out of
 the next email. Mike sends the remaining reports after review.
 
-**Pending from the November 4 bundle** are reports 1, 4–11 and 13–18. Reports 22 and 23 (2026-11-07 and later), 24-26 (2026-12-18) and 28 (2026-12-24) are newer and not yet in that bundle. Report 3 is withdrawn
+**Pending from the November 4 bundle** are reports 1, 4–11 and 13–18. Reports 22 and 23 (2026-11-07 and later), 24-26 (2026-12-18), 28-31 (2026-12-24) and 32-33 (2026-12-25) are newer and not yet in that bundle. Report 3 is withdrawn
 (our own error). Report 9 was rewritten on 2026-12-18: its worksheet 10 and 11
 items are now reproduced end to end. The "Pending adjudication" section at the end lists
 OTS-vs-Tax-Calculator disagreements that are **not** yet established as OTS
@@ -1403,6 +1403,374 @@ Offered tentatively: we may be missing a reason for the strict test. Not
 patched locally: it changes a computed figure. Recorded as strict xfails in
 `tests/parity/backend_parity_test.py` and as parity signature
 NY-OTS-HOUSEHOLD-CREDIT-BOUNDARY.
+
+## 29. NY IT-201 household credit table 3: the separate-return amounts step by a fixed amount per person, not the printed rounded figures (finding NY-OTS-HOUSEHOLD-CREDIT-TABLE-3)
+
+**Status: draft, not sent.** Mike sends.
+
+**Releases:** OpenTaxSolver2018_16.06 through OpenTaxSolver2025_23.06 (NY_IT201)
+**Files:** the married-filing-separately branch of the line 40 block after
+`/* Household credit. */`, `src/taxsolve_NY_IT201_2025.c:1560-1567`
+(`:1561-1568` in 2024; the same text in every release from 2018)
+
+```c
+    if (L[19] <  5000.0) L[40] = 45.0 + 8.0 * (Exemptions-1); else
+    if (L[19] <  6000.0) L[40] = 37.5 + 8.0 * (Exemptions-1); else
+    if (L[19] <  7000.0) L[40] = 32.5 + 8.0 * (Exemptions-1); else
+    if (L[19] < 20000.0) L[40] = 30.0 + 8.0 * (Exemptions-1); else
+    if (L[19] < 22000.0) L[40] = 30.0 + 5.0 * (Exemptions-1); else
+    if (L[19] < 25000.0) L[40] = 25.0 + 5.0 * (Exemptions-1); else
+    if (L[19] < 28000.0) L[40] = 20.0 + 3.0 * (Exemptions-1); else
+    if (L[19] < 32000.0) L[40] = 10.0 + 3.0 * (Exemptions-1); else  L[40] = 0.0;
+```
+
+New York State household credit table 3, "Filing status ③ only (Married
+filing separate return)" (2025 IT-201-I, p. 12; the 2018-2024 booklets print
+the same cells), with Note 5 on p. 13, "The credit amounts have been rounded",
+and Note 3, "For each individual over 7, add the amount in this column to the
+column 7 amount":
+
+| Over | but not over | 1 | 2 | 3 | 4 | 5 | 6 | 7 | over 7 |
+|---|---|---|---|---|---|---|---|---|---|
+| $ (see Note 2) | $5,000 | $45 | 53 | 60 | 68 | 75 | 83 | 90 | 8 |
+| 5,000 | 6,000 | 38 | 45 | 53 | 60 | 68 | 75 | 83 | 8 |
+| 6,000 | 7,000 | 33 | 40 | 48 | 55 | 63 | 70 | 78 | 8 |
+| 7,000 | 20,000 | 30 | 38 | 45 | 53 | 60 | 68 | 75 | 8 |
+| 20,000 | 22,000 | 30 | 35 | 40 | 45 | 50 | 55 | 60 | 5 |
+| 22,000 | 25,000 | 25 | 30 | 35 | 40 | 45 | 50 | 55 | 5 |
+| 25,000 | 28,000 | 20 | 23 | 25 | 28 | 30 | 33 | 35 | 3 |
+| 28,000 | 32,000 | 10 | 13 | 15 | 18 | 20 | 23 | 25 | 3 |
+
+As we read it, each cell is table 2's amount halved and rounded on its own,
+so the steps alternate (45, 53, 60, 68: +8, +7, +8, ...). The code instead
+adds the rounded over-7 step for every person from column 1, and keeps the
+unrounded $37.50 and $32.50 in two rows. With `Exemptions` as the column (as
+the table 2 branch reads it), OTS matches the printed table in the $20,000-
+$25,000 rows and in column 2 of the $45, $30, $20 and $10 rows, and gives more
+everywhere else:
+
+| Row | 2 | 3 | 4 | 5 | 6 | 7 | each over 7 |
+|---|---|---|---|---|---|---|---|
+| up to $5,000 | 53 | 61 v 60 | 69 v 68 | 77 v 75 | 85 v 83 | 93 v 90 | +3 |
+| $5,000-6,000 | 45.50 v 45 | 53.50 v 53 | 61.50 v 60 | 69.50 v 68 | 77.50 v 75 | 85.50 v 83 | +2.50 |
+| $6,000-7,000 | 40.50 v 40 | 48.50 v 48 | 56.50 v 55 | 64.50 v 63 | 72.50 v 70 | 80.50 v 78 | +2.50 |
+| $7,000-20,000 | 38 | 46 v 45 | 54 v 53 | 62 v 60 | 70 v 68 | 78 v 75 | +3 |
+| $25,000-28,000 | 23 | 26 v 25 | 29 v 28 | 32 v 30 | 35 v 33 | 38 v 35 | +3 |
+| $28,000-32,000 | 13 | 16 v 15 | 19 v 18 | 22 v 20 | 25 v 23 | 28 v 25 | +3 |
+
+(OTS first, printed second; a single figure means they agree.) We checked
+line 40 at every column from 1 to 9 in a federal AGI inside each row, clear of
+its ceilings, in every release from 2018 to 2025, and got the code's formula
+each time.
+
+**Minimal reproducer:** 2025 married filing separately, wages $13,000,
+`Exemptions 5`, no other entries. Line 38 is $5,000, line 39 $201 (tax table
+row 5,000-5,050). OTS reports line 40 = $62 and line 46 = $139; table 3 gives
+$60 and $141. Wages $26,500, `Exemptions 7`: $38 against $35 (line 46 $816
+against $819). Wages $5,500, `Exemptions 2`: $45.50 against $45. 2024 gives
+the same figures.
+
+**Possible fix:** a lookup of the printed cells, for example
+
+```c
+static const double sep_credit[8][8] = {   /* columns 1-7, then each over 7 */
+  {45, 53, 60, 68, 75, 83, 90, 8}, {38, 45, 53, 60, 68, 75, 83, 8},
+  {33, 40, 48, 55, 63, 70, 78, 8}, {30, 38, 45, 53, 60, 68, 75, 8},
+  {30, 35, 40, 45, 50, 55, 60, 5}, {25, 30, 35, 40, 45, 50, 55, 5},
+  {20, 23, 25, 28, 30, 33, 35, 3}, {10, 13, 15, 18, 20, 23, 25, 3} };
+```
+
+with column 7 plus the last entry for each person over seven, or equivalently
+rounding half of the table 2 amount for columns 1-7 and adding the rounded
+over-7 step after column 7.
+
+Offered tentatively: we may be missing a reason for the formula. Not patched
+locally: it changes a computed figure. Recorded as strict xfails in
+`tests/parity/backend_parity_test.py`, one per differing cell and year, with
+passing controls on the cells that agree, and as raw-form signature
+NY-OTS-HOUSEHOLD-CREDIT-TABLE-3. Report 28 covers the `<`
+comparisons in the same block.
+
+We noticed, without verifying beyond reading the source, that the New York
+City table 6 branch for line 48 (`13.0 * Exemptions`, `8.0 * Exemptions`)
+has the same pattern: the 2018-2025 booklets print 13, 25, 38, 50, 63, 75, 88
+and 8, 15, 23, 30, 38, 45, 53 in those rows.
+
+*Local note (not for sending):* the known-defect signature is raw-form
+only: `RAW_FORM_SIGNATURES` in `tests/parity/state_parity_policy.py` gives the
+exact OTS-minus-printed line 40 delta per cell (OTS's source expression less
+the printed cell) for `evaluate_form` returns, and grants typed parity
+returns nothing. The typed OTS map never sets `Exemptions` (MAP-NY-EXEMPTIONS,
+tenforty-r91.5) and cannot pass the spouse's federal AGI, so no typed parity
+case reaches a table 3 cell. OTS also keys table 3 on the filer's own
+`L[19]`, where Note 4 adds the spouse's federal AGI; like report 27, that is a
+missing input, not raised here.
+
+---
+
+## 30. Schedule D Tax Worksheet and Form 6251 Part III with 28% rate gain or unrecaptured section 1250 gain
+
+**Status: draft, not sent.** Mike sends.
+
+**Releases:** OpenTaxSolver2018_16.06 through OpenTaxSolver2025_23.06 (US_1040)
+**Files:** `sched_D_tax_worksheet()` in `src/taxsolve_US_1040_YYYY.c`
+(2018 :1017, 2019 :1056, 2020 :1075, 2022 :1390, 2025 :1436) and the Form 6251
+Part III block (2020 :375-388; the same `amtws[35]` test at :383 in 2018 and
+:391 in 2025).
+
+Found while adding 28% rate gain (Schedule D line 18) and unrecaptured section
+1250 gain (line 19) to tenforty. The expected figures are an independent
+hand derivation from the IRS Schedule D instructions (Schedule D Tax
+Worksheet) and the Form 6251 instructions (Part III), 496 returns over
+2018-2025, kept as `tests/fixtures/special-rate-gains/cases.csv`. As we read
+the source and the forms:
+
+1. **Form 6251 lines 35-37 are never computed (every release with line 19).**
+   The block is guarded by `if (amtws[35] != 0.0)`, and `amtws[35]` is still
+   zero there, so the 25% tax on unrecaptured section 1250 gain is dropped from
+   line 38. The form's condition is "If line 14 is zero or blank, skip lines
+   35 through 37"; we think the test was meant to be `amtws[14] != 0.0`.
+   Reproducer: 2020 Single, wages $150,000, long-term gain $50,000, all of
+   it unrecaptured section 1250 gain, ISO spread $250,000 (Form 6251 line 2i).
+   OTS line 11 (AMT) is $12,500 below the form's figure: 25% of the $50,000
+   that line 36 should hold. 2021, 2024 and 2025 give the same $12,500.
+2. **2022-2025: lines 33-43 of the worksheet run only when line 1 equals line
+   32** (`if (absolutev( ws[1] - ws[32] ) < 0.01)`, 2022 :1445). The worksheet
+   says "If lines 1 and 32 are the same, skip lines 33 through 43". With the
+   test reversed, the 20%, 25% and 28% taxes are left out of line 45. Reproducer:
+   2022 Single, wages $700,000, long-term gain $100,000, all 28% rate gain:
+   OTS regular tax is $28,000 below the worksheet's (the 28% tax on line 42).
+   2023, 2024 and 2025 give the same $28,000.
+3. **2019: line 1 reads wages** (`ws[1] = L[1];`, :1062) where the worksheet
+   says Form 1040 line 11b, and line 45 (`ws[45] = ws[31] + ws[34] + ws[40] +
+   ws[43] + ws[44];`, :1135) adds lines 31, 34, 40 and 43, which are gain
+   amounts, instead of the taxes on lines 29, 32, 38 and 41. 2019 Single,
+   wages $700,000, long-term gain $100,000, all 28% rate gain: OTS regular tax
+   is $23,486 below the worksheet's.
+4. **2018: the worksheet follows the 2017 layout** (for example line 19 is
+   `largerof( ws[17], ws[18] )`, :1048), without the 2018 lines that tax 28% rate
+   gain at ordinary rates up to the top of the 24% bracket. 2018 Single, wages
+   $162,000, long-term gain $100,000, all 28% rate gain: OTS regular tax is
+   $300 above the worksheet's.
+
+Not part of this report: `Do_SDTW` is set once a worksheet runs and never
+cleared, which matters only when one process computes many returns. That is
+report 33. It no longer reaches a tenforty result: the binding restores
+OTS's file-scope variables before every native call (tenforty-pc3e). On the
+one 28% rate gain return a year that tenforty's tests run for 2020 and 2021,
+OTS matches the worksheet.
+
+Offered tentatively: we may be misreading the source. Not patched locally: it
+changes computed figures. tenforty refuses both inputs on OTS in every year
+(28% rate gain in 2020 and 2021 because it has not been enabled, not for a
+defect above), and records each defect as a strict xfail in
+`tests/special_rate_gains_fixture_test.py` (`test_ots_special_rate_gain_defect`).
+
+---
+
+## 31. 2024 joint 37% bracket starts at $731,201; should be $731,200
+
+**Status: draft, not sent.** Mike sends. Could go with report 1 (same table).
+
+**Release:** OpenTaxSolver2024_22.06 (US_1040)
+**File:** `src/taxsolve_US_1040_2024.c:82`, the `brkpt` row for married
+filing jointly (qualifying surviving spouse uses the same row):
+
+```c
+		{ 0.0,  23200.0,  94300.0, 201050.0, 383900.0, 487450.0, 731201.0, 9e19 },  /* Married, filing jointly. */
+```
+
+The 2024 Tax Computation Worksheet (Form 1040 instructions p. 76, section
+B) starts the 37% rate at $731,200. With $731,201, `TaxRateFormula` taxes
+the dollar between them at 35%, so tax on any joint amount above $731,200 is
+$0.02 low.
+
+**Reproducer:** 2024 married filing jointly, wages $1,000,000, long-term gain
+$100,000. QDCGTW line 5 is $970,800; line 22 is 970,800 x 0.37 - 73,874.50 =
+$285,321.50, and line 25 is $305,321.50. OTS gives $305,321.48.
+
+**Possible fix:** `731200.0`.
+
+Offered tentatively. Not patched locally: it changes a computed figure.
+Recorded as a strict xfail in `tests/special_rate_gains_fixture_test.py`
+(`2024-mfj-f_control-high`, regular and total tax pinned at -$0.02).
+
+---
+
+## 32. Social Security worksheet: no way to enter a married-filing-separately filer who lived with the spouse (finding OTS-SS-MFS-LIVED-WITH)
+
+**Status: draft, not sent.** Mike sends.
+
+**Releases:** OpenTaxSolver2024_22.06 and OpenTaxSolver2025_23.06 (US_1040)
+**Files:** `SocSec_Worksheet()` in `src/taxsolve_US_1040_2024.c` and
+`src/taxsolve_US_1040_2025.c`
+
+```c
+ if (status == MARRIED_FILING_JOINTLY)
+  ws[8] = 32000.0;
+ else
+  ws[8] = 25000.0;
+ ...
+ if (status == MARRIED_FILING_JOINTLY)
+  ws[10] = 12000.0;
+ else
+  ws[10] = 9000.0;
+```
+
+The Social Security Benefits Worksheet (Form 1040 instructions, 2024 and 2025
+p.32) gives $25,000 on line 8 and $9,000 on line 10 to a married-filing-
+separately filer only if they "lived apart from your spouse for all of" the
+year. One who lived with the spouse "at any time" skips lines 8 through 15,
+multiplies line 7 by 85% and enters the result on line 16; Pub. 915 calls this
+a base amount of zero.
+
+This is missing support, not a wrong result on inputs OTS can express. As far
+as we can see, no input states whether a separate filer lived with the spouse
+at any time during the year, and every separate return takes the lived-apart
+amounts, which are right for a filer who did live apart all year. The 2025
+`CkSepLivedApart` line is a different fact: its comment reads "If status is MFS
+or HoH, and lived apart for last 6-months?", the six-month test for being
+considered unmarried, so it cannot carry the worksheet's all-year condition
+either way (a filer who lived apart for the last six months may still have
+lived with the spouse earlier in the year).
+
+**Example (Pub. 915 Example 4, 2024 and 2025):** married filing separately,
+lived with the spouse during the year, benefits $4,000, other income $8,000.
+The published worksheet gives line 6b $3,400 (85% of $10,000 is $8,500; 85% of
+benefits is $3,400; the smaller). Entered in OTS, the only expressible return
+is a separate filer, which OTS computes as lived apart: $10,000 is under the
+$25,000 base, so line 6b is 0.
+
+**Suggested addition:** a separate yes/no input, "lived with spouse at any
+time during the year", that for a separate filer sets line 16 to 85% of line
+7 and skips lines 8 through 15.
+
+Offered tentatively, as a feature request: this may be a deliberate
+simplification, since the lived-with case is uncommon. Not patched locally.
+No strict xfail or known-defect signature is recorded, because no OTS input
+states the condition, so there is no computation on expressible inputs to
+witness (as for report 27): tenforty refuses such a
+return on OTS (`UnsupportedInputError`, "upstream OTS report 32") and the graph
+backend computes both cases. tenforty does not use OTS for Social Security
+before 2024, so earlier releases were not examined.
+
+---
+
+## 33. US 1040: `Do_SDTW` and other file-scope worksheet state carry from one return to the next in one process (finding OTS-1040-FILE-SCOPE-STATE)
+
+**Status: draft, not sent.** Mike sends.
+
+**Releases:** OpenTaxSolver2018_16.06 through OpenTaxSolver2025_23.06 (every
+tracked release)
+**File:** `src/taxsolve_US_1040_2019.c:65, 999-1006, 1793-1806` (the same
+code is at `taxsolve_US_1040_2018.c:60, 960-967, 1768-1776` and
+`taxsolve_US_1040_2025.c:71, 1379-1386, 2627-2635`)
+
+This only matters to a host that calls a program's `main` more than once in
+one process. OTS run as shipped, one return per process, is not affected, so
+this may well be outside what OTS means to support. We mention it because the
+effect on the second return is large and silent, and the change looks small.
+
+```c
+int Do_SchedD=No, Do_QDCGTW=No, Do_SDTW=No;
+...
+        if ((SchedD[18] == 0.0) && (SchedD[19] == 0.0))
+	 { /*yes*/
+	  Do_QDCGTW = Yes;
+	 } /*yes*/
+	else
+	 { /*no*/
+	  Do_SDTW = Yes;
+	  Do_QDCGTW = No;
+	 } /*no*/
+...
+   if ((!Do_SDTW) && (!Do_QDCGTW) && ((L3a > 0.0) || (Sched1[13] > 0.0) || ((SchedD[15] > 0.0) && (SchedD[16] > 0.0)) ))
+    Do_QDCGTW = Yes;
+   if (Do_QDCGTW)
+    { ... capgains_qualdividends_worksheets( status ); }
+   else
+   if (Do_SDTW)
+    { ... sched_D_tax_worksheet( status ); }
+```
+
+The three flags are file-scope and start at `No`. `main` zeroes the line
+arrays (`L`, `SchedD`, `ws_sched_D`, `amtws` and the rest) but, as far as we
+can see, never assigns `No` to the flags. Once a return with 28%-rate gain or
+unrecaptured section 1250 gain sets `Do_SDTW`, it stays set for every later
+return in that process. A later return with no such gain then:
+
+- runs `sched_D_tax_worksheet` even with no capital gains at all, when
+  `Do_QDCGTW` is not set for it, and takes its line 12a from that worksheet
+  over zeroed Schedule D lines; or
+- runs the Qualified Dividends and Capital Gain Tax Worksheet as it should,
+  but takes the `Do_SDTW` branches of Form 6251 Part III
+  (`amtws[15] = smallerof( amtws[13] + amtws[14], ws_sched_D[10] )` with
+  `ws_sched_D[10]` zero), which overstates the AMT.
+
+**Reproducer.** We compiled the unmodified release source as C with `main`
+renamed, and called it for two input files in one process:
+
+```c
+int ots_1040_main(int argc, char *argv[]);
+int main(int argc, char **argv) {
+  for (int i = 1; i < argc; i++) {
+    char *args[] = {"ots", argv[i], 0};
+    if (ots_1040_main(2, args) != 0) return 1;
+  }
+  return 0;
+}
+```
+
+```
+cc -w -c -Dmain=ots_1040_main taxsolve_US_1040_2019.c -o ots.o
+cc -w driver.c ots.o -o harness -lm
+./harness first.txt second.txt
+```
+
+`first.txt` is the 2019 template with `Status Single`, `D13 100000;` and
+`Collectibles 100000;`. With these second returns (2019, Single, one
+dependent line left at the template default):
+
+| Second return | Alone | After `first.txt` |
+|---|---|---|
+| `L1 80000;`, no gains | L12a 10,780.00, L16 10,780.00 | "Doing 'Schedule D Tax Worksheet'", L12a 13,464.00, L16 13,464.00 |
+| `L1 42200;` and one long-term sale of 100,000 at zero basis | Form 6251 line 11 0.00, L16 17,002.75 | Form 6251 line 11 1,327.25, L16 18,330.00 |
+
+The 2018 program built the same way gives, for `L1 42000;` and the same sale,
+Form 6251 line 11 0.00 alone and 1,519.00 after its `first.txt`; total tax
+17,123.00 and 18,642.00. We have not run a released OTS binary this way, and
+could not, since each is one return per process.
+
+**Other state of the same kind.** Reading the same program, these also look
+to be set by one return and not put back by the next. We saw the first change
+a later return's figures and have not found a figure the others change:
+
+- `Do_SchedD`: after any return with a Schedule D entry, a later return with
+  none prints the whole Schedule D block (all 0.00), and
+  `capgains_qualdividends_worksheets` takes its line 3 from the zeroed
+  Schedule D instead of `Sched1[13]`. In the 2019 build above, `L1 80000;`
+  with `S1_13 20000;` gives worksheet line 3 20,000.00 and L12a 4,408.75
+  alone, and line 3 0.00 and L12a 6,380.00 after the 42,200 return with the
+  long-term sale.
+- `Do_QDCGTW`, `qcgws6`, `qcgws7`: left from an earlier return's worksheet;
+  Form 6251 Part III reads `qcgws6` and `qcgws7`.
+- `total_sales`, and `over65` in the years that have it (report 15 covers the
+  2025 pair `over65you` / `over65spouse`).
+
+**Possible fix:** assign the initial values at the top of `main`, beside the
+loop that zeroes the line arrays, for example
+`Do_SchedD = Do_QDCGTW = Do_SDTW = No;  qcgws6 = qcgws7 = 0.0;`. Low
+priority, since a standalone run is not affected; offered in case embedding
+matters to you.
+
+*Local note (not for sending):* the vendored source is
+unchanged and nothing here is patched. tenforty's Cython binding copies every
+file-scope variable of the program and of its year's routines back to its
+initializer before each native call (`_restore_fresh_process_state`,
+tenforty-pc3e), so no tenforty result depends on this. The binding restore is
+permanent, not a workaround waiting on this report: it holds for every OTS
+program, whatever upstream changes. `tests/ots_fresh_process_state_test.py`
+has the sequences above as fresh-process comparisons.
 
 ---
 

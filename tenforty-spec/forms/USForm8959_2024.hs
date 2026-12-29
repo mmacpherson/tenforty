@@ -5,12 +5,14 @@ module USForm8959_2024
   )
 where
 
+import FederalReportedAssumptions
 import FormRefs
 import Tables2024
 import TenForty
 
 usForm8959_2024 :: Either FormError Form
 usForm8959_2024 = form "us_form_8959" 2024 $ do
+  medicareWagesAssumption
   -- Part I: Additional Medicare Tax on Medicare Wages
   l1 <- keyInput "L1" "medicare_wages" "Medicare wages and tips from Form W-2, box 5"
   bindsConcept browserInput "L1" "wages"
@@ -34,8 +36,9 @@ usForm8959_2024 = form "us_form_8959" 2024 $ do
       l6 .*. lit 0.009
 
   -- Part II: Additional Medicare Tax on Self-Employment Income
-  -- Line 8: Schedule SE line 6, which is never reached below $400.
-  l8 <- interior "L8" "se_income" $ importForm usScheduleSeL4cTaxable
+  -- Line 8: Schedule SE line 6, which is never reached below $400,
+  -- combined across both spouses' Schedules SE (i8959, line 8).
+  l8 <- interior "L8" "se_income" $ importForm usScheduleSeL4cTaxable .+. importForm usScheduleSeBL4cTaxable
 
   l9 <-
     interior "L9" "threshold_se" $

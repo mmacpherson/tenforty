@@ -1,6 +1,7 @@
 module TenForty.Compile.Manifest (compileManifest, statusLabel) where
 
 import Data.Aeson (Value, object, (.=))
+import Data.Aeson qualified as Aeson
 import Data.Aeson.Key qualified as Key
 import Data.Aeson.Types (Pair)
 import Data.List (sortOn)
@@ -25,7 +26,7 @@ compileManifest year digest forms
   | not (null problems) = error ("Invalid derivations: " <> show problems)
   | otherwise =
       object
-        [ "manifest_version" .= (3 :: Int),
+        [ "manifest_version" .= (4 :: Int),
           "schema_version" .= graphSchemaVersion,
           "graph_sha256" .= digest,
           "year" .= year,
@@ -37,7 +38,9 @@ compileManifest year digest forms
           "federal"
             .= object
               [ "write" .= ("nonzero" :: Text),
-                "facts" .= map snd (sortOn fst [federalEntry f b | f <- forms, federalForm f, DeclaredBinding b <- formObligations f])
+                "facts" .= map snd (sortOn fst [federalEntry f b | f <- forms, federalForm f, DeclaredBinding b <- formObligations f]),
+                "reported_when" .= map snd (sortOn fst [(ident, reportedWhenEntry ident path value condition message) | f <- forms, federalForm f, ReportedWhen ident path value condition message <- formObligations f]),
+                "invariants" .= map snd (sortOn fst [(inputRequireId req, inputInvariantEntry req) | f <- forms, federalForm f, DeclaredInputInvariant req <- formObligations f])
               ],
           "forms" .= [formEntry f | f <- forms, not (federalForm f), not (all noTax (formObligations f))],
           "inventory" .= map inventory forms
@@ -106,15 +109,19 @@ federalEntry form b =
     node = name <> "_" <> verboseLineId line'
 
 conceptEntry :: Concept -> Value
-conceptEntry concept =
-  object
-    [ "id" .= conceptId concept,
-      "field" .= conceptField concept,
-      "unit" .= show (conceptUnit concept),
-      "ownership" .= show (conceptOwnership concept),
-      "meaning" .= show (conceptMeaning concept),
-      "aliases" .= conceptAliases concept
-    ]
+conceptEntry concept
+  | conceptNonnegative concept && conceptUnit concept /= Money =
+      error ("Only a Money concept can be a nonnegative public amount: " <> Text.unpack (conceptId concept))
+  | otherwise =
+      object $
+        [ "id" .= conceptId concept,
+          "field" .= conceptField concept,
+          "unit" .= show (conceptUnit concept),
+          "ownership" .= show (conceptOwnership concept),
+          "meaning" .= show (conceptMeaning concept),
+          "aliases" .= conceptAliases concept
+        ]
+          ++ ["nonnegative_public_amount" .= True | conceptNonnegative concept]
 
 formEntry :: Form -> Value
 formEntry form =
@@ -127,6 +134,7 @@ formEntry form =
       "invariants" .= [invariantEntry r | DeclaredInvariant r <- obligations],
       "planning" .= [planningEntry p | DeclaredPlanning p <- obligations],
       "conventions" .= [object ["id" .= ident, "input" .= field, "equals" .= value, "unless_supplied" .= facts, "message" .= message] | ReportedConvention ident field value facts message <- obligations],
+      "reported_when" .= [reportedWhenEntry ident path value condition message | ReportedWhen ident path value condition message <- obligations],
       "ignored_by_law" .= [ignoredEntry i | DeclaredIgnored i <- obligations],
       "unavailable_statuses" .= [object ["status" .= statusLabel status, "id" .= ident, "message" .= reason] | UnavailableStatus status ident reason <- obligations],
       "outputs" .= [object ["field" .= field, "node" .= node lid] | PublicOutput field lid <- obligations]
@@ -214,6 +222,35 @@ formEntry form =
       object ["id" .= ident, "statuses" .= map statusLabel statuses, "outputs" .= ("state_dependent" :: Text), "concepts" .= cs, "message" .= message]
     ignoredEntry (IgnoredByLaw ident citation scope) =
       object ["concept" .= ident, "citation" .= citation, "dependency_scope" .= map node scope]
+
+reportedWhenEntry :: Text -> Text -> ReportValue -> ReportCondition -> Text -> Value
+reportedWhenEntry ident path value condition message =
+  object ["id" .= ident, "input" .= path, "value" .= valueEntry value, "message" .= message, "when" .= reportConditionEntry condition]
+  where
+    valueEntry (ReportText t) = Aeson.String t
+    valueEntry (ReportInteger n) = Aeson.Number (fromInteger n)
+
+inputInvariantEntry :: InputInvariant -> Value
+inputInvariantEntry req =
+  object
+    [ "id" .= inputRequireId req,
+      "statuses" .= map statusLabel (inputRequireStatuses req),
+      "when_present" .= inputRequirePresent req,
+      "when_true" .= ([] :: [Text]),
+      "predicates" .= [object ["op" .= ("le" :: Text), "left" .= object ["concept" .= a], "right" .= object ["concept" .= b]] | InputLessEqual a b <- inputRequirePredicates req],
+      "message" .= inputRequireMessage req
+    ]
+
+reportConditionEntry :: ReportCondition -> Value
+reportConditionEntry c = case c of
+  ReportAlways -> object ["always" .= True]
+  ReportAll cs -> object ["all" .= map reportConditionEntry cs]
+  ReportAny cs -> object ["any" .= map reportConditionEntry cs]
+  ReportNot x -> object ["not" .= reportConditionEntry x]
+  ReportNonzero concept -> object ["nonzero" .= object ["concept" .= concept]]
+  ReportPositive concept -> object ["positive" .= object ["concept" .= concept]]
+  ReportPresent concept -> object ["present" .= concept]
+  ReportStatePresent field -> object ["state_present" .= field]
 
 policyEntry :: (FilingStatus, Absence) -> Value
 policyEntry (status, policy) = object (("status" .= statusLabel status) : properties)

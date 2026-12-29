@@ -46,6 +46,7 @@ import JointWagesSpec2026 qualified
 import OperationCorpusSpec qualified
 import Ordinary1040Spec2026 qualified
 import ReferenceEvaluator (evalGraph, evalGraphDetailed, evalGraphNode)
+import RefundableSpec2026 qualified
 import SEHouseholds2026 qualified
 import SaverHouseholds2026 qualified
 import ScheduleSE2026Spec qualified
@@ -196,6 +197,7 @@ spec n = do
       mapM_ (either fail (const (pure ())) . Years.validateYear) Years.catalog
       sort (map fst (concatMap Years.entries sets)) `shouldBe` sort (map fst allForms)
   EicTableSpec.spec
+  RefundableSpec2026.spec
   FederalLoweringSpec.spec
   ExprProperties.spec
   FederalChainsSpec2026.spec
@@ -302,6 +304,59 @@ spec n = do
             declare (FactPresence "amount" "Given")
       lefts [toy BoolUnit] `shouldBe` []
       lefts [toy DollarsUnit] `shouldBe` [InvalidObligation "Invalid fact presence declaration"]
+    it "accepts a reported assumption only over request concepts and its own state facts" $ do
+      let invalid = [InvalidObligation "Invalid reported assumption"]
+          toy path value condition = form "xy_toy" 2025 $ do
+            void $ stateFact DollarsUnit "Amount" "amount" "Prepared amount" [(Single, ZeroIfAbsent)] False ""
+            reportedWhen "xy.toy.amount" path value condition "Amount taken as 0."
+          absent = ReportNot (ReportStatePresent "amount")
+      lefts [toy "state_facts.XY.amount" (ReportInteger 0) (ReportAll [ReportNonzero "wages", absent])] `shouldBe` []
+      lefts [toy "" (ReportText "not_included") ReportAlways] `shouldBe` []
+      lefts [toy "" (ReportText "taken") (ReportAny [ReportPresent "ctc-dependent-count", absent])] `shouldBe` []
+      lefts [toy "state_facts.ZZ.amount" (ReportInteger 0) absent] `shouldBe` invalid
+      lefts [toy "state_facts.XY.other" (ReportInteger 0) absent] `shouldBe` invalid
+      lefts [toy "" (ReportText " ") absent] `shouldBe` invalid
+      lefts [toy "" (ReportText "taken") (ReportAll [])] `shouldBe` invalid
+      lefts [toy "" (ReportText "taken") (ReportAny [])] `shouldBe` invalid
+      lefts [toy "" (ReportText "taken") (ReportNonzero "salary")] `shouldBe` invalid
+      lefts [toy "" (ReportText "taken") (ReportPresent "ctc-qualifying-children")] `shouldBe` invalid
+      lefts [toy "" (ReportText "taken") (ReportNot (ReportStatePresent "other"))] `shouldBe` invalid
+    it "rejects a reported assumption id declared twice across reporting families" $ do
+      let toy = form "xy_toy" 2025 $ do
+            amount <- stateFact DollarsUnit "Amount" "amount" "Prepared amount" [(Single, ZeroIfAbsent)] False ""
+            void $ keyOutput "Computed" "computed" "Output" amount
+            publicOutput "state_total_tax" "Computed"
+            reportedWhenLine "xy.toy.amount" "" "Computed" False "Line reading."
+            reportedWhen "xy.toy.amount" "" (ReportText "taken") ReportAlways "Request reading."
+      lefts [toy] `shouldBe` [InvalidObligation "Duplicate reported assumption id"]
+    it "accepts a federal reported assumption only over request concepts and public fields" $ do
+      let invalid = [InvalidObligation "Invalid reported assumption"]
+          toy path value condition = form "us_toy" 2025 $ reportedWhen "us.toy" path value condition "Federal reading."
+          omitted = ReportNot (ReportPresent "ctc-dependent-count")
+      lefts [toy "" (ReportText "w2_box_1") (ReportPositive "wages")] `shouldBe` []
+      lefts [toy "num_ctc_dependents" (ReportText "all") (ReportAll [ReportPositive "dependent-count", omitted])] `shouldBe` []
+      lefts [toy "state_facts.US.num_ctc_dependents" (ReportText "all") omitted] `shouldBe` invalid
+      lefts [toy "" (ReportText "taken") (ReportNot (ReportStatePresent "state_wages"))] `shouldBe` invalid
+      lefts [toy "" (ReportText "taken") (ReportPositive "ctc-qualifying-children")] `shouldBe` invalid
+      lefts [toy "" (ReportText "taken") (ReportPositive "filer-blind")] `shouldBe` invalid
+      lefts [toy "" (ReportText "taken") (ReportNonzero "filer-blind")] `shouldBe` []
+      let stateToy = form "xy_toy" 2025 $ reportedWhen "xy.toy" "" (ReportText "taken") (ReportAny [ReportPositive "filer-blind"]) "State reading."
+      lefts [stateToy] `shouldBe` invalid
+      lefts [toy "" (ReportInteger (2 ^ (53 :: Int))) ReportAlways] `shouldBe` invalid
+      lefts [toy "" (ReportInteger (2 ^ (53 :: Int) - 1)) ReportAlways] `shouldBe` []
+    it "accepts an input invariant only on a federal form over supplied counts" $ do
+      let invalid = [InvalidObligation "Invalid input invariant"]
+          bound present left right =
+            InputRequire "toy-bound" allFilingStatuses present [InputLessEqual left right] "Toy bound."
+          toy name req = form name 2025 $ requireInputs req
+          shipped = bound ["ctc-dependent-count"] "ctc-dependent-count" "dependent-count"
+      lefts [toy "us_toy" shipped] `shouldBe` []
+      lefts [toy "xy_toy" shipped] `shouldBe` invalid
+      lefts [toy "us_toy" (bound [] "ctc-dependent-count" "wages")] `shouldBe` invalid
+      lefts [toy "us_toy" (bound [] "ctc-qualifying-children" "dependent-count")] `shouldBe` invalid
+      lefts [toy "us_toy" (bound ["wages"] "ctc-dependent-count" "dependent-count")] `shouldBe` invalid
+      lefts [toy "us_toy" shipped {inputRequireStatuses = []}] `shouldBe` invalid
+      lefts [toy "us_toy" shipped {inputRequirePredicates = []}] `shouldBe` invalid
     it "rejects repeated state fact names" $ do
       let toy = form "xy_toy" 2025 $ do
             void $ stateFact DollarsUnit "First" "amount" "First fact" [(Single, Required)] True ""

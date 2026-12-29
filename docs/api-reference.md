@@ -40,8 +40,9 @@ Calculation [coverage](backends.md) is broader. An unsupported return raises
 `UnsupportedReturnError`. A supported return without a guide raises `ValueError`.
 
 `guide` returns a `TaxGuide`. Use `questions` to pair each `prompt` with its
-`inputs`. Federal names go to `evaluate_return`. Indiana names go inside
-`state_facts.IN(...)`. The lists `required_inputs`, `conditional_inputs` and
+`inputs`. A question with no `inputs` checks scope, such as the federal
+guide's first question, on residency. Federal names go to `evaluate_return`.
+Indiana names go inside `state_facts.IN(...)`. The lists `required_inputs`, `conditional_inputs` and
 `optional_inputs` classify the checklist fields for the default backend.
 An optional field can still change the estimate. For precise conditions see
 `tf.state_facts.available("IN", year)`.
@@ -74,22 +75,26 @@ it into your project. The Python guides work offline without any extra tools.
 | Argument                     | Type                     | Default             | Notes                              |
 |------------------------------|--------------------------|---------------------|------------------------------------|
 | `year`                       | int                      | 2025                | 2018-2025 inclusive: 2018-2023 on OTS, 2024-2025 on the graph backend |
-| `state`                      | str \| None               | None                | Two-letter state code, or None for a federal-only return. For 2018-2023, OTS computes CA, MA, NC, NJ, NY, OH, PA, VA and the no-income-tax states, for the years it has them ([States before 2024](backends.md#states-before-2024)). The graph backend has every state and DC for 2024-2025, and computes those outside graph scope only with `allow_unvalidated=True`: [Which backend computes your return](backends.md#which-backend-computes-your-return) |
-| `filing_status`              | str                      | Single              | "Single", "Married/Joint", "Head_of_House", "Married/Sep", "Widow(er)" |
-| `num_dependents`             | int                      | 0                   | Total dependents (qualifying children and qualifying relatives). Each gets the child tax credit or the $500 credit for other dependents; see `num_ctc_dependents`. Applied for 2023 on OTS and 2024-2025 on the graph backend; OTS 2018-2022 applies neither, and records `federal.schedule_8812.credits_not_applied_ots_pre_2023` in `result.assumptions` when this is above 0 ([coverage](coverage.md#earlier-years-20182023)). The refundable ACTC and dependent care are not modeled; the EITC is `federal_earned_income_credit` (see `num_eitc_children`). |
-| `num_ctc_dependents`         | int \| None              | None                | Keyword-only. How many of `num_dependents` are child tax credit qualifying children (under 17, valid SSN; Schedule 8812 line 4). Unset means all of them, and for 2023–2025 with `num_dependents > 0` records an assumption in `result.assumptions` (even where no credit is payable, such as at zero tax or above the phase-out). Set it lower for dependents who only get the $500 other-dependent credit: children 17+, dependents without an SSN, qualifying relatives. The AZ graph takes this count as Form 140 box 10a, so a child under 17 without an SSN gets Arizona's $25 credit rather than $100. Must not exceed `num_dependents` |
+| `state`                      | str \| None               | None                | Two-letter state code, or None for a federal-only return. For 2018-2023, OTS computes CA, MA, NC, NJ, NY, OH, PA, VA and the no-income-tax states, for the years it has them ([States before 2024](backends.md#states-before-2024)). The graph backend has every state and DC for 2024-2025, and computes those outside graph scope only with `allow_unvalidated=True`: [Which backend computes your return](backends.md#which-backend-computes-your-return). Every state return is for a full-year resident; part-year resident and nonresident state returns are not computed: [Residency](coverage.md#residency) |
+| `filing_status`              | str                      | Single              | "Single", "Married/Joint", "Head_of_House", "Married/Sep", "Widow(er)". Every status computes Form 1040 for a filer who was a US citizen or resident alien all year and, on Married/Joint, a spouse who was too (or a couple who chose to be treated as residents for the entire year). Form 1040-NR and dual-status returns are not computed and not refused: [Residency](coverage.md#residency) |
+| `num_dependents`             | int                      | 0                   | `>= 0`. Total dependents (qualifying children and qualifying relatives). Each gets the child tax credit or the $500 credit for other dependents; see `num_ctc_dependents`. Applied for 2023 on OTS and 2024-2025 on the graph backend; OTS 2018-2022 applies neither, and records `federal.schedule_8812.credits_not_applied_ots_pre_2023` in `result.assumptions` when this is above 0 ([coverage](coverage.md#earlier-years-20182023)). The refundable ACTC and dependent care are not modeled; the EITC is `federal_earned_income_credit` (see `num_eitc_children`). |
+| `num_ctc_dependents`         | int \| None              | None                | Keyword-only. `>= 0`. How many of `num_dependents` are child tax credit qualifying children (under 17, valid SSN; Schedule 8812 line 4). Unset means all of them, and for 2023–2025 with `num_dependents > 0` records an assumption in `result.assumptions` (even where no credit is payable, such as at zero tax or above the phase-out). Set it lower for dependents who only get the $500 other-dependent credit: children 17+, dependents without an SSN, qualifying relatives. The AZ graph takes this count as Form 140 box 10a, so a child under 17 without an SSN gets Arizona's $25 credit rather than $100. Must not exceed `num_dependents` |
 | `dependent_exemptions`       | float                    | 0.0                 | State exemption dollars (not a count). A nonzero value is refused on OTS. Auto accepts it for IN, ME, NJ and VA 2024–2025. Explicit graph with `allow_unvalidated=True` also accepts it for GA, HI, KS, LA 2024, MD 2024–2025, VT and WV. See its docstring in `TaxReturnInput` for the per-state rules |
-| `num_eitc_children`          | int \| None              | None                | Keyword-only. Earned income credit qualifying children (Schedule EIC; at most 3 count): under 19, a student under 24, or disabled, with a valid SSN, living with you over half the year, and not claimed for the EIC by anyone else. Never inferred from `num_dependents` or the child tax credit count (a noncustodial parent with a Form 8332 release gets the CTC, not the EIC). Graph only |
+| `num_eitc_children`          | int \| None              | None                | Keyword-only. `>= 0`. Earned income credit qualifying children (Schedule EIC; at most 3 count): under 19, a student under 24, or disabled, with a valid SSN, living with you over half the year, and not claimed for the EIC by anyone else. Never inferred from `num_dependents` or the child tax credit count (a noncustodial parent with a Form 8332 release gets the CTC, not the EIC). Graph only |
 | `eitc_eligible`              | bool \| None             | None                | Keyword-only. You meet the EIC conditions the inputs cannot show: valid SSNs, citizen or resident alien all year, no Form 2555, not another taxpayer's qualifying child, not barred after a disallowance; with no qualifying child also all of Pub 596 Rule 11 (one person, you or a joint spouse, at least 25 and under 65 at year end, by Rule 11's birth-date bounds), nobody's dependent or qualifying child, U.S. home over half the year. `filer_65_or_older`/`spouse_65_or_older` never affect the EIC. `False`: the credit is 0. `True` with `num_eitc_children`: computed. Otherwise `federal_earned_income_credit` is `None` (not determined). Graph Missouri returns, derivatives of an output that reads the EIC, and solves whose answer depends on it require these facts. Graph only |
 | `standard_or_itemized`       | str                      | Auto                | Federal deduction election: "Auto" takes the larger; "Standard" or "Itemized" forces that choice ([contract](deduction-choice-contract.md)); for 2018-2019 "Itemized" has no effect: the larger is taken, and a return that took the standard deduction records `federal.schedule_a.line_18.election_not_applied_ots_pre_2020` in `result.assumptions`. Married/Sep whose spouse itemizes on the federal return: pass "Itemized", since the standard deduction is not allowed (IRC 63(c)(6)(A)); "Auto" cannot know and takes the larger |
-| `w2_income`                  | float                    | 0.0                 | W-2 box 1 wages (Form 1040 line 1a). For 2024–2025 positive-wage returns, tenforty assumes W-2 box 5 Medicare wages equal box 1 for Form 8959 Additional Medicare Tax and reports `federal.form_8959.line_1.w2_box_1_used_as_box_5` in `result.assumptions`. Pre-tax elective deferrals (such as traditional 401(k), 403(b) or 457(b) contributions) reduce box 1 without reducing box 5—unlike additional income—so when box 5 exceeds box 1 near or above the Form 8959 threshold ($200,000 Single/Head of Household, $250,000 Married/Joint, $125,000 Married/Sep), Additional Medicare Tax can be understated. Keep `w2_income` at box 1. |
+| `w2_income`                  | float                    | 0.0                 | `>= 0`. W-2 box 1 wages (Form 1040 line 1a). For 2024–2025 positive-wage returns, tenforty assumes W-2 box 5 Medicare wages equal box 1 for Form 8959 Additional Medicare Tax and reports `federal.form_8959.line_1.w2_box_1_used_as_box_5` in `result.assumptions`. Pre-tax elective deferrals (such as traditional 401(k), 403(b) or 457(b) contributions) reduce box 1 without reducing box 5—unlike additional income—so when box 5 exceeds box 1 near or above the Form 8959 threshold ($200,000 Single/Head of Household, $250,000 Married/Joint, $125,000 Married/Sep), Additional Medicare Tax can be understated. Keep `w2_income` at box 1. |
 | `taxable_interest`           | float                    | 0.0                 |                                    |
 | `tax_exempt_interest`        | float                    | 0.0                 | Keyword-only. Form 1040 line 2a. Not taxed federally; counts toward the EIC investment income limit. Graph only. MA requires `state_facts.MA(taxable_exempt_interest=...)` when nonzero ([Massachusetts](states/MA.md)), and IN `state_facts.IN(taxable_exempt_interest=...)` ([Indiana](states/IN.md)) |
 | `qualified_dividends`        | float                    | 0.0                 |                                    |
 | `ordinary_dividends`         | float                    | 0.0                 | Total ordinary dividends, including qualified |
 | `short_term_capital_gains`   | float                    | 0.0                 |                                    |
 | `long_term_capital_gains`    | float                    | 0.0                 |                                    |
-| `self_employment_income`     | float                    | 0.0                 | Schedule C profit used by Schedule SE and QBI. On a Married/Joint return it is a household total: Schedule SE is figured once, as one spouse's, with all `w2_income` taken as the other spouse's wages, and `federal.schedule_se.joint_one_schedule_se` is recorded in `result.assumptions` from $400 of net earnings ([coverage](coverage.md#situations)) |
+| `collectibles_gain`          | float                    | 0.0                 | Keyword-only. 28% rate gain, Schedule D line 18 (collectibles), the part of `long_term_capital_gains` taxed at up to 28%: never added to it. Non-negative; with `unrecaptured_section_1250_gain` it may not exceed `long_term_capital_gains` (`ValueError`). Taxed through the Schedule D Tax Worksheet and Form 6251 Part III (graph, 2024 and later). OTS refuses a positive amount in every year (code `ots_special_rate_gain`); any backend refuses it with a negative `short_term_capital_gains` (code `special_rate_gain_with_loss`) |
+| `unrecaptured_section_1250_gain` | float                | 0.0                 | Keyword-only. Schedule D line 19, the part of `long_term_capital_gains` taxed at up to 25%; otherwise as `collectibles_gain` |
+| `self_employment_income`     | float                    | 0.0                 | Schedule C profit used by Schedule SE and QBI. On a Married/Joint return it is a household total: Schedule SE is figured once, as one spouse's, with all `w2_income` taken as the other spouse's wages, and `federal.schedule_se.joint_one_schedule_se` is recorded in `result.assumptions` from $400 of net earnings ([coverage](coverage.md#situations)). For 2024–2025 joint returns, pass the per-spouse pair below instead |
+| `filer_self_employment_income`, `spouse_self_employment_income` | float \| None | None | Keyword-only. Married/Joint, 2024–2025, graph engine. Each spouse's own Schedule C profit or loss, passed together (zero allowed): each spouse with $400 of net earnings gets their own Schedule SE (own $400 floor, own wage base), and the two taxes add on Schedule 2 line 4. Their sum is the household `self_employment_income` every other line reads; passing a nonzero `self_employment_income` too is refused. Form 8995 lists each business separately; above the Form 8995 limit ($383,900 for 2024, $394,600 for 2025) a return with a business for each spouse is refused, because Form 8995-A needs each business's own wages and property. OTS refuses them. In an `evaluate_returns` frame the `self_employment_income` input column echoes the aggregate as passed, which is 0.0 on a split row (its default), not the computed household sum |
+| `filer_social_security_wages`, `spouse_social_security_wages` | float \| None | None | Keyword-only, with the pair above. Each spouse's own W-2 box 3 plus box 7 (Social Security wages and tips), which use up that spouse's Social Security wage base before their self-employment earnings (Schedule SE line 8a). Never inferred from `w2_income`: when `w2_income` is nonzero both are required (zero allowed), else `UnsupportedInputError` with code `required_fact`; with no wages an omitted one is 0. `w2_income` stays the household's box 1 |
 | `qbi_w2_wages`               | float                    | 0.0                 | W-2 wages paid by the QBI business or aggregation |
 | `qbi_ubia`                   | float                    | 0.0                 | UBIA of qualified property for that business or aggregation |
 | `qbi_is_sstb`                | bool                     | False               | Whether that business or aggregation is an SSTB |
@@ -104,6 +109,17 @@ it into your project. The Python guides work offline without any extra tools.
 | `vehicle_loan_interest`      | float                    | 0.0                 | 2025 only. Qualified passenger vehicle loan interest; Schedule 1-A Part IV |
 | `filer_65_or_older`          | bool                     | False               | Additional standard deduction; for 2025 also the Schedule 1-A senior deduction |
 | `spouse_65_or_older`         | bool                     | False               | As above for the spouse; Married/Joint or Married/Sep only (MFS: standard deduction box only) |
+| `filer_blind`                | bool                     | False               | Keyword-only. The filer was blind at year end (totally blind, no better than 20/200 in the better eye with correction, or a field of vision of 20 degrees or less). Adds one box of the additional standard deduction, the same amount as an age-65 box; never the 2025 senior deduction. Maine counts the box in its own standard deduction (Form 1040ME line 17); any other state's own blindness exemption, deduction or credit is not applied. Where tenforty knows the state has one, `assumptions` records it as not applied; where the state-year was not researched, it records `state.blindness.provision_not_researched` instead. In HI, IN, MD, NJ and, for 2024, LA a `dependent_exemptions` total that includes the exemption applies it (for HI the final N-11 line 25 total, for LA 2024 the full exemption dollar total; see `dependent_exemptions`) ([State facts](state-facts.md#blindness)) |
+| `spouse_blind`               | bool                     | False               | Keyword-only. As above for the spouse; Married/Joint or Married/Sep only (MFS: the IRS counts the box when the spouse had no income, is not filing and cannot be claimed as a dependent); any other status raises `ValueError`. On a Maine MFS return the spouse's box also needs `dependent_exemptions` (10,000 for 2024, 10,300 for 2025) for the spouse's exemption; until then `assumptions` reports `me.form_1040me.line_13.spouse_exemption_not_included` ([Maine](states/ME.md#inputs-refused-or-not-read)) |
+| `filer_claimable_as_dependent` | bool                   | False               | Keyword-only. Someone can claim the filer as a dependent. The basic standard deduction is the Standard Deduction Worksheet for Dependents: the larger of earned income plus $450 and $1,300 (2024; $450 and $1,350 for 2025), at most the basic amount, plus the age and blind boxes. Earned income is wages plus self-employment income less the deductible half of SE tax. `"Auto"` itemizes when Schedule A beats the limited amount. A positive `num_dependents`, or `eitc_eligible=True` with `num_eitc_children=0`, raises `ValueError` (a claimable filer cannot claim dependents, nor the EIC without a child); Widow(er) raises `ValueError` (the worksheet has no amount for it). OTS (2018-2023) has no worksheet: it raises `UnsupportedInputError` where the worksheet lowers the deduction and computes the return where it gives the full amount. `assumptions` records `federal.form_8615.not_applied` when the unearned-income inputs are over the year's Form 8615 threshold (not with `filer_65_or_older=True`), `federal.dependent_filer.joint_return_with_tax` on a joint return with tax, and a state record on every taxing state return ([State facts](state-facts.md#dependent-filers)) |
+| `spouse_claimable_as_dependent` | bool                  | False               | Keyword-only. Married/Joint only: someone can claim the spouse as a dependent, which applies the same worksheet to the joint return. Any other status raises `ValueError`: the worksheet applies "if someone can claim you, or your spouse if filing jointly" |
+| `social_security_benefits`   | float                    | 0.0                 | Keyword-only. Box 5 (net benefits) of all Forms SSA-1099 and RRB-1099, Form 1040 line 6a; at least 0. The taxable part (line 6b) comes from the Social Security Benefits Worksheet, line by line and unrounded. 2024-2025; OTS years refuse a positive amount |
+| `ira_distributions`          | float                    | 0.0                 | Keyword-only. Form 1040 line 4a, gross IRA distributions (Form 1099-R box 1); at least 0. A positive amount requires `taxable_ira_distributions` |
+| `taxable_ira_distributions`  | float \| None            | None                | Keyword-only. Form 1040 line 4b: box 2a or the amount you worked out (Form 8606 basis, Roth, rollover, conversion, qualified charitable distribution); 0 if none is taxable. Required when `ira_distributions` is positive, refused without it, at most it. Never assumed fully taxable. A positive amount records `federal.retirement_distributions.no_additional_tax` |
+| `pensions`                   | float                    | 0.0                 | Keyword-only. Form 1040 line 5a, gross pension and annuity distributions (Form 1099-R box 1); at least 0. A positive amount requires `taxable_pensions` |
+| `taxable_pensions`           | float \| None            | None                | Keyword-only. Form 1040 line 5b, by the same rules as `taxable_ira_distributions` (box 2a, or as worked out, for example by the Simplified Method) |
+| `unemployment_compensation`  | float                    | 0.0                 | Keyword-only. Schedule 1 line 7 (Form 1099-G box 1, less any repaid in the same year); at least 0. OTS years refuse a positive amount |
+| `lived_with_spouse`          | bool \| None             | None                | Keyword-only. Married/Sep only: True if the filer lived with the spouse at any time during the year. Required, with no default, on a Married/Sep return with `social_security_benefits` (worksheet base amount $0 or $25,000), and where a Married/Sep filer 65 or older would have a credit for the elderly if they lived apart (for `marginal_rate(s)`, a positive Schedule R line 20); any other status raises `ValueError` |
 | `federal_itemized`           | `FederalItemized` \| None | None                | Keyword-only. Itemized deductions other than taxes, net of federal limits, as allowed for the regular tax and for the AMT: `FederalItemized(regular_tax=..., amt=...)`; see [Itemized deductions](itemized-deductions.md) |
 | `state_facts`                | model or tuple           | None                | Keyword-only. State-specific facts from `tenforty.state_facts`, e.g. `state_facts=tenforty.state_facts.OH(spouses_both_have_qualifying_income=False)`; one model, or a tuple for distinct states. `tenforty.state_facts.available(state, year)` lists them. Some are required where no default would be right: graph Indiana returns (`county_code`), Ohio, Virginia and Mississippi Married/Joint returns, North Carolina Married/Sep returns and Mississippi Widow(er) returns raise until the facts are given. See [State facts](state-facts.md) |
 | `on_error`                   | str                      | raise               | "raise", "warn" or "ignore". Under warn/ignore a failed return has NaN in every numeric output and `assumptions` of None, never $0; see [Failures and on_error](error-handling.md#failures-and-on_error) |
@@ -132,12 +148,18 @@ whichever backend computed it and whether the batch is empty, succeeded,
 partly failed, or mixed engines under `backend="auto"`:
 
 - the inputs, in the order of the `evaluate_returns` signature (`year`
-  through `spouse_65_or_older`, then the keyword-only `num_ctc_dependents`,
+  through `spouse_65_or_older`, then the keyword-only `filer_blind`,
+  `spouse_blind`, `collectibles_gain`, `unrecaptured_section_1250_gain`,
+  `filer_claimable_as_dependent`, `spouse_claimable_as_dependent`,
+  `social_security_benefits`, `ira_distributions`,
+  `taxable_ira_distributions`, `pensions`, `taxable_pensions`,
+  `unemployment_compensation`, `lived_with_spouse`, `num_ctc_dependents`,
   `tax_exempt_interest`, `num_eitc_children`, `eitc_eligible`,
   `federal_itemized_regular_tax`, `federal_itemized_amt` and `state_facts`),
   then the return fields of `InterpretedTaxReturn`;
 - `year`, `num_dependents` and `num_ctc_dependents` are Int64; `num_eitc_children`
-  is a nullable Int64, `eitc_eligible` a nullable Boolean, and the two
+  is a nullable Int64, `eitc_eligible` and `lived_with_spouse` nullable Booleans,
+  `taxable_ira_distributions` and `taxable_pensions` nullable Float64, and the two
   `federal_itemized_*` echoes nullable Float64 (null when not supplied); `state`,
   `filing_status`, `standard_or_itemized` and `state_facts` are String (`state`
   is null for a federal-only return, `state_facts` the canonical JSON of the
@@ -179,7 +201,7 @@ orchestration layer before rerunning Form 1040.
 | federal_qbi_deduction           | Qualified business income deduction (Form 8995/8995-A) |
 | federal_amt                     | Federal Alternative Minimum Tax                       |
 | federal_income_tax              | Federal income tax + AMT (excludes SE tax, NIIT, Additional Medicare Tax) |
-| federal_se_tax                  | Federal self-employment tax (Schedule SE)             |
+| federal_se_tax                  | Federal self-employment tax (Schedule 2 line 4: each spouse's Schedule SE together) |
 | federal_niit                    | Net Investment Income Tax (Form 8960)                 |
 | federal_additional_medicare_tax | Additional Medicare Tax (Form 8959)                   |
 | federal_child_tax_credit        | Nonrefundable child tax credit + credit for other dependents (Schedule 8812 line 14, Form 1040 line 19); already subtracted in federal_total_tax. Excludes the refundable ACTC |
@@ -190,7 +212,7 @@ orchestration layer before rerunning Form 1040.
 | state_total_tax                 | Total state tax liability                             |
 | state_tax_bracket               | Rate-schedule bracket (percent) holding state taxable income; None when not defined (no state, or not reported for that state) |
 | state_effective_tax_rate        | State tax as a percent of state taxable income; None when not defined |
-| assumptions                     | Recorded conventions this computation used because no input supplied them, as `Assumption` records (`()` if none were recorded; `None` on a failed return). Most are state conventions; Federal records have `state` null: `federal.itemized_deductions.legacy_amt` for the deprecated `itemized_deductions`, records where an OTS 2018-2023 return leaves out a credit, an election or a tax, and `federal.schedule_se.joint_one_schedule_se` for a joint return's one Schedule SE (listed in [State facts](state-facts.md)). In `evaluate_returns`, a list of each record's JSON. See [State facts](state-facts.md) and [Itemized deductions](itemized-deductions.md) |
+| assumptions                     | Recorded conventions this computation used because no input supplied them, as `Assumption` records (`()` if none were recorded; `None` on a failed return). Most are state conventions; Federal records have `state` null: `federal.itemized_deductions.legacy_amt` for the deprecated `itemized_deductions`, records where an OTS 2018-2023 return leaves out a credit, an election or a tax, `federal.schedule_se.joint_one_schedule_se` for a joint return's one Schedule SE, `federal.form_8995.qbi_loss_carryforward_not_tracked` when two spouses' businesses net to a qualified business loss, and `federal.form_8615.not_applied` and `federal.dependent_filer.joint_return_with_tax` for a filer who can be claimed as a dependent (listed in [State facts](state-facts.md)). In `evaluate_returns`, a list of each record's JSON. See [State facts](state-facts.md) and [Itemized deductions](itemized-deductions.md) |
 
 The bracket fields are the rate schedule's own bracket, not `marginal_rate()`,
 which is the graph's planning sensitivity (see
@@ -208,7 +230,7 @@ scope, but no `backend`.
 
 - `marginal_rates(...)` gives the planning sensitivity of an output to every
   continuous input at once; `marginal_rate(..., wrt=...)` does one input.
-  Marginal rates are float slopes: they are not computed on the exact engine.
+  Python computes the planning slope exactly and returns a float.
 - `solve_for_income(target_tax, ..., for_input="w2_income")` finds a value of
   one input whose output is within `tenforty.SOLVE_TOLERANCE` (one millionth
   of a dollar, inclusive; at very large magnitudes the float views can differ
@@ -265,30 +287,35 @@ supply the amount California taxes in
 Use zero only if you know none of the amount is taxable there. For a
 comparison, evaluate both scenarios with the facts that apply to each.
 
-Tax calculations are piecewise functions. At a bracket, phase-out, or other
-active boundary, both marginal-rate APIs report the composed function's
-right-hand derivative: the change implied by adding a small amount to that
-input. Smooth entries in `marginal_rates` share one reverse-mode traversal per
-resolved output.
+Both Python rate functions follow a small increase in the selected input.
+At a continuous kink the rate uses the side reached by that increase.
+For example, if two amounts tie and the worksheet takes their minimum,
+the amount that grows more slowly sets the rate. Each input moves all the
+lines it feeds together, including the federal and state lines for total tax.
 
-These are planning sensitivities, not always the literal derivative of the tax
-you file. Below $100,000 of taxable income the federal tax comes from the Tax
-Table, a staircase of $50 rows (and some states use similar tables): the
-literal slope is zero inside a row and a jump at its edge. There the graph
-reports the planning slope, the rate at the table row's midpoint: the bracket
-rate the rows step through, not the zero inside a row. Some comparisons of nearly equal amounts can
-also take the wrong side of a tie in floating point, which is tracked as
-`tenforty-msj2`.
+The graph reads a float as its shortest round-trip decimal. The same exact
+arithmetic now selects branches for estimates and rates, including when
+cents cancel at a threshold. Python converts the final slope to a float
+once. See [what is exact](exact-solver-runtime.md#what-is-exact).
 
-Values and slopes come from two engines. When the graph backend computes a
-return (`backend="graph"`, or `"auto"` when it routes there), it reads each
-amount as the shortest decimal that round-trips the float you passed (`0.1` is
-1/10) and computes every line exactly; OTS (`backend="ots"`, or 2018–2023 under
-the default) does not. [What is exact](exact-solver-runtime.md#what-is-exact) lists the
-limits. The marginal-rate APIs still differentiate in floating point. Where an input puts a line exactly
-on a threshold or Tax Table row edge through cents that cancel (interest of
-$20,000.00 with a $0.01 gain, say), the exact value takes the row the form
-does, while a slope computed in floating point can describe the row beside it.
+**Use two return evaluations to measure a jump.** A planning rate excludes
+the size of a sudden gain or loss of a credit. On a Tax Table line it uses
+the bracket rate at the row midpoint. An extra dollar may leave the table
+tax unchanged or move it by an entire row. A cliff can also change which
+worksheet applies. The rate describes the side reached by increasing the
+input, subject to those planning conventions.
+
+If the exact engine cannot establish a direction, `marginal_rate` raises
+`GraphDirectionalError` naming the input and output. `marginal_rates` gives
+`None` for that direction and keeps the others. Errors applying to the whole
+return still raise. The browser calculator computes slopes with floating-point
+arithmetic and can select a different side of a tie.
+
+With negative `short_term_capital_gains`, increasing `collectibles_gain`
+or `unrecaptured_section_1250_gain` from zero would require loss netting
+that the calculator does not support. Both entries are `None` in
+`marginal_rates`. Requesting either through `marginal_rate` raises
+`UnsupportedInputError` with code `special_rate_gain_with_loss`.
 
 **State and total-tax slopes include the state.** Whole-dollar rounding of a
 form line passes the underlying rate through, so on a 2025 Single IL return

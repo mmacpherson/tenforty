@@ -1194,3 +1194,42 @@ def test_stored_goldens_path_reports_zero_taxable_income_drift(monkeypatch):
         for v in taxcalc_policy.unexcused_violations(case, "ots", expected, None)
         if "drift" in v
     ]
+
+
+@pytest.mark.without_ots
+def test_f19_only_extends_to_a_net_ordinary_income_tie():
+    """Synthetic reference controls isolate the half-SE crossing at $15 SE tax."""
+    case = _case(
+        status="Married/Joint",
+        w2=212,
+        se=1033,
+        ord_div=55_925,
+        qual_div=27_962.5,
+        std_or_item="Itemized",
+        itemized=32_968,
+    )
+    reference = dict(
+        standard_deduction=29_200,
+        itemized_deduction=0,
+        taxable_income=27_962.5,
+        se_tax=15,
+        income_tax=0,
+        qbi_deduction=0,
+    )
+    assert _f19_deduction_choice_rule("graph", case, reference) == {
+        "taxable_income": DeltaRange.exact(29_200 - 32_968)
+    }
+    for changes in (
+        dict(se_tax=14.98),
+        dict(income_tax=1),
+        dict(qbi_deduction=1),
+        dict(standard_deduction=0, itemized_deduction=32_968),
+    ):
+        assert _f19_deduction_choice_rule("graph", case, reference | changes) == {}
+    for key in ("se_tax", "income_tax", "qbi_deduction"):
+        assert (
+            _f19_deduction_choice_rule(
+                "graph", case, {k: v for k, v in reference.items() if k != key}
+            )
+            == {}
+        )

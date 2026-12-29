@@ -68,8 +68,10 @@ up to $20,000 (single), $30,000 (head of household) or $40,000 (joint or
 qualifying surviving spouse), falling by $500 per step to $0 above $70,000,
 $105,000 or $140,000 (D-401 p. 13). Line 10a is `num_ctc_dependents`, which
 defaults to `num_dependents` (see Known gaps). Line 11 has no extra amount for
-age 65 or blindness (D-401 p. 14), so `filer_65_or_older` and
-`spouse_65_or_older` do not change North Carolina tax.
+age 65 or blindness (D-401 p. 14), so `filer_65_or_older`,
+`spouse_65_or_older`, `filer_blind` and `spouse_blind` do not change North
+Carolina tax and record nothing (2023 on OTS too; the 2023 D-401 p. 14
+says the same).
 
 ## Required facts
 
@@ -134,6 +136,10 @@ Each appears in `result.assumptions` only where it can change the result.
 
 ## Known gaps
 
+- **Filer someone can claim as a dependent**: the state's own rule for
+  such a filer was not researched and is not applied.
+  `filer_claimable_as_dependent`, or `spouse_claimable_as_dependent` on a
+  joint return, records `state.claimable_dependent.provision_not_researched`.
 - **U.S. obligation interest** (Schedule S line 18; tenforty-s48h.91).
   Treasury and savings-bond interest in `taxable_interest`, and fund
   dividends from it, is taxed; North Carolina deducts it. Tax is too high by

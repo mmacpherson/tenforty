@@ -1,17 +1,17 @@
-"""Fixture provenance and non-activation checks for TY2026 ordinary federal table (tenforty-aqx.2.2).
+"""Published 2026 ordinary table intervals on the private exact graph.
 
-Live lookup verification against every published 2026 row, the $100,000 seam,
-and all 21 Tax Computation Worksheet bands runs in Haskell directly against
-compileForm + ReferenceEvaluator (tenforty-spec/test/FederalTaxTable2026Spec.hs),
-avoiding any generated 2026 graph fixture before year activation.
+FederalTaxTable2026Spec.hs also checks all 21 worksheet bands in Haskell.
 """
 
 import csv
 import itertools
 from pathlib import Path
 
+import pytest
+
 from tenforty.graph_scope import GRAPH_SCOPE_YEARS
 from tenforty.models import OTSYear
+from tests.development_runner import _filing_status_to_runtime, load_development_year
 
 FIXTURE = (
     Path(__file__).parent / "fixtures" / "federal_tax_table" / "irs_tax_table_2026.csv"
@@ -82,3 +82,41 @@ def test_2026_is_not_activated_in_public_routing() -> None:
     """tenforty-aqx.2.2 keeps TY2026 isolated with no year activation or routing."""
     assert 2026 not in GRAPH_SCOPE_YEARS
     assert 2026 not in {year.value for year in OTSYear}
+
+
+@pytest.mark.requires_graph
+def test_exact_line_16_published_intervals_and_worksheet_seam():
+    """Publication 1040 (2026), pp. 2-13 and first worksheet bands pp. 14-15.
+
+    Published table rows and worksheet coefficients from the same PDF
+    authenticated above. Elect itemizing with zero deductions to set line 15
+    directly from wages. A surviving spouse uses the joint column.
+    """
+    loaded = load_development_year(2026)
+    inputs = loaded.coverage["input_nodes"]
+    _, rows = _load_2026_fixture()
+    for status, column, percent, subtract in (
+        ("Single", "single", 22, 5288),
+        ("Married/Joint", "married_joint", 12, 496),
+        ("Married/Sep", "married_separate", 22, 5288),
+        ("Head_of_House", "head_of_household", 22, 7099),
+        ("Widow(er)", "married_joint", 12, 496),
+    ):
+        runtime = loaded.graph.runtime(_filing_status_to_runtime(status))
+        for node in loaded.graph.input_names():
+            runtime.set(node, 0)
+        runtime.set(inputs["us_schedule_a_Use"], 1)
+        for row in rows:
+            lo, hi = row["at_least"], row["less_than"]
+            for income in (lo, (lo + hi) / 2, hi - 0.01):
+                runtime.set(inputs["wages_First"], income)
+                assert runtime.eval("us_1040_L15_taxable_income") == income
+                assert runtime.eval("us_1040_L16_ordinary_tax") == row[column], (
+                    status,
+                    income,
+                )
+        for cents in (10_000_000, 10_000_001):
+            runtime.set(inputs["wages_First"], cents / 100)
+            assert runtime.eval("us_1040_L15_taxable_income") == cents / 100
+            expected = (cents * percent - 10_000 * subtract) / 10_000
+            assert runtime.eval("us_1040_L16_ordinary_tax") == expected, (status, cents)

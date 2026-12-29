@@ -3,7 +3,7 @@
 Loads a development graph and manifest from ``tenforty-spec/development/``,
 verifies artifact integrity, admits and prepares raw household requests strictly
 from the manifest's ``coverage`` block, and evaluates them through the existing
-Rust ``Graph``/``Runtime`` without exposing development years to any public API.
+Rust exact runtime without exposing development years to any public API.
 """
 
 from __future__ import annotations
@@ -15,7 +15,10 @@ from collections.abc import Mapping
 from dataclasses import dataclass, field
 from decimal import Decimal, InvalidOperation
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
+
+if TYPE_CHECKING:
+    from tenforty.models import Assumption
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 DEVELOPMENT_DIR = REPO_ROOT / "tenforty-spec" / "development"
@@ -40,11 +43,44 @@ class DevelopmentRefusalError(ValueError):
 
 
 @dataclass(frozen=True)
+class DevelopmentGraph:
+    """Read the graph's input inventory and evaluate values exactly."""
+
+    exact: Any
+    inventory: Any
+
+    @classmethod
+    def from_json(cls, source: str) -> DevelopmentGraph:
+        """Both native loaders consume the same source."""
+        from tenforty.graphlib import Graph
+        from tenforty.graphlib import graphlib as native
+
+        return cls(
+            native._ExactGraph.from_json(source),
+            Graph.from_json(source),
+        )
+
+    def input_names(self) -> list[str]:
+        """Return the input nodes in graph order."""
+        return self.inventory.input_names()
+
+    def output_names(self) -> list[str]:
+        """Return the published graph outputs."""
+        return self.inventory.output_names()
+
+    def runtime(self, status):
+        """Construct an independent value evaluator for one row."""
+        from tenforty.graphlib import graphlib as native
+
+        return native._ExactRuntime(self.exact, status)
+
+
+@dataclass(frozen=True)
 class LoadedDevelopmentYear:
     """Verified development graph, manifest, and coverage block for one tax year."""
 
     year: int
-    graph: Any
+    graph: DevelopmentGraph
     manifest: dict[str, Any]
     coverage: dict[str, Any]
     graph_sha256: str
@@ -71,6 +107,14 @@ class PreparedDevelopmentInputs:
     filing_status: str
     node_inputs: dict[str, float]
     allow_nonzero: tuple[str, ...] = ()
+    credit_outputs: Mapping[str, str] = field(default_factory=dict)
+    eic_ineligible: bool = False
+    check_auto_for_schedule_r: bool = False
+    check_business_schedule_r: bool = False
+    check_business_type: bool = False
+    legacy_itemized: bool = False
+    state_tax_node: str | None = None
+    state_records: tuple[Assumption, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -94,6 +138,7 @@ class _ResolvedHouseholdPolicy:
     w2_owners: tuple[str, ...] = ()
     box3_cap: Decimal | None = None
     allow_nonzero: tuple[str, ...] = ()
+    credit_outputs: Mapping[str, str] = field(default_factory=dict)
 
 
 def _require_non_bool_int(value: Any, *, stage: str, field: str) -> int:
@@ -240,10 +285,9 @@ def load_development_year(
             field="coverage",
         )
 
-    from tenforty.graphlib import Graph
-
     try:
-        graph = Graph.from_json(graph_bytes.decode("utf-8"))
+        source = graph_bytes.decode("utf-8")
+        graph = DevelopmentGraph.from_json(source)
     except Exception as exc:
         raise DevelopmentRefusalError(
             f"Failed to load development graph into Rust runtime: {exc}",
@@ -538,6 +582,7 @@ def _resolve_household_policy(
         business_owners=business_owners,
         w2_owners=w2_owners,
         box3_cap=box3_cap,
+        credit_outputs=variant_spec.get("credit_outputs", {}),
         allow_nonzero=_require_str_list(
             variant_spec.get("allow_nonzero", []),
             stage="admit",
@@ -724,6 +769,7 @@ def _parse_amount(
     raw: Any,
     *,
     field: str,
+    transport_field: str | None = None,
     require_positive: bool = False,
     require_nonnegative: bool = False,
     require_whole_cents: bool = False,
@@ -792,6 +838,14 @@ def _parse_amount(
             stage="admit",
             field=field,
         )
+    # The native input reader parses the shortest decimal spelling of the
+    # transport float. Refuse values that would change in that round trip.
+    if Decimal(str(as_float)) != amount:
+        raise DevelopmentRefusalError(
+            f"Amount for {field} cannot round-trip exactly through the decimal input reader",
+            stage="admit",
+            field=transport_field or field,
+        )
     return amount, as_float
 
 
@@ -843,7 +897,7 @@ def _check_total_bounds(
             )
         total_cents = sum(c for c in cents_list if c is not None)
         in_range = low_cents <= total_cents <= high_cents
-        total_display: Any = Decimal(total_cents) / Decimal(100)
+        total_display: Any = Decimal(f"{total_cents}e-2")
     elif len(amounts) == 1:
         total_display = amounts[0]
         in_range = low <= amounts[0] <= high
@@ -890,7 +944,18 @@ def _admit_and_prepare_wage_households(
 
     policy = _resolve_household_policy(matches[0], request.variant)
 
-    if policy.allow_nonzero and (
+    if policy.credit_outputs:
+        if (
+            not isinstance(policy.credit_outputs, Mapping)
+            or set(policy.credit_outputs) != {"L27a", "L28"}
+            or not all(isinstance(n, str) and n for n in policy.credit_outputs.values())
+            or policy.allow_nonzero != (coverage.get("eic_floor_guard"),)
+            or policy.box3_cap is not None
+        ):
+            raise DevelopmentRefusalError(
+                "Invalid credit output policy", stage="admit", field="credit_outputs"
+            )
+    elif policy.allow_nonzero and (
         policy.box3_cap is None
         or policy.allow_nonzero != (coverage.get("wage_medicare_guard"),)
     ):
@@ -1010,6 +1075,7 @@ def _admit_and_prepare_wage_households(
     box5_nonnegative = bool(policy.box5.get("nonnegative_per_owner"))
     box1_amounts: list[Decimal] = []
     box5_amounts: list[Decimal] = []
+    wages_by_owner: dict[str, dict[int, Decimal]] = {}
 
     for owner, expected_boxes in expected_boxes_by_owner.items():
         provided_boxes = request.w2_boxes[owner]
@@ -1079,6 +1145,7 @@ def _admit_and_prepare_wage_households(
             if logical_name is not None:
                 logical_assignments[logical_name] = as_float
 
+        wages_by_owner[owner] = exact_boxes
         if policy.box3_cap is not None:
             if set(exact_boxes) != {1, 3, 5} or exact_boxes[3] != min(
                 exact_boxes[5], policy.box3_cap
@@ -1184,6 +1251,7 @@ def _admit_and_prepare_wage_households(
                 amount, as_float = _parse_amount(
                     provided_fields[field_name],
                     field=f"variant_amounts.{owner}.{field_name}",
+                    transport_field=logical_name,
                     require_nonnegative=policy.amounts_nonnegative,
                     require_whole_cents=policy.required_amounts[logical_name].get(
                         "whole_cents", policy.amounts_whole_cents
@@ -1201,6 +1269,35 @@ def _admit_and_prepare_wage_households(
         if policy.count_total is not None:
             _check_counts(policy.count_total, exact_variant_amounts)
         _check_amount_constraints(policy.required_amounts, exact_variant_amounts)
+        for key, descriptor in policy.required_amounts.items():
+            if "equal_wage_boxes_rate_bps" in descriptor:
+                rate = descriptor["equal_wage_boxes_rate_bps"]
+                boxes = wages_by_owner.get(descriptor["owner"], {})
+                # Round each owner's stipulated annual payroll once, half up.
+                # Integer cents keep this independent of Decimal context.
+                wages = _exact_cents_or_none(boxes[5]) if 5 in boxes else None
+                if (
+                    type(rate) is not int
+                    or not 0 < rate <= 10_000
+                    or wages is None
+                    or boxes.get(1) != boxes[5]
+                    or _exact_cents_or_none(exact_variant_amounts[key])
+                    != (wages * rate + 5_000) // 10_000
+                ):
+                    raise DevelopmentRefusalError(
+                        "Expected equal wage boxes and matching payroll withholding",
+                        stage="admit",
+                        field=key,
+                    )
+            if "equals_box1_total" in descriptor:
+                from fractions import Fraction
+
+                if descriptor["equals_box1_total"] is not True or Fraction(
+                    exact_variant_amounts[key]
+                ) != sum(map(Fraction, box1_amounts)):
+                    raise DevelopmentRefusalError(
+                        "Expected total box 1 wages", stage="admit", field=key
+                    )
 
     # Zero-fill declared inactive boxes, inactive variant inputs, and excluded inputs.
     excluded_inputs_zero = _require_str_list(
@@ -1221,7 +1318,23 @@ def _admit_and_prepare_wage_households(
             )
         logical_assignments[zero_name] = 0.0
 
-    input_nodes = coverage.get("input_nodes")
+    return _bind_inputs(
+        loaded,
+        policy.filing_status,
+        logical_assignments,
+        policy.allow_nonzero,
+        policy.credit_outputs,
+    )
+
+
+def _bind_inputs(
+    loaded: LoadedDevelopmentYear,
+    status: str,
+    logical_assignments: Mapping[str, float],
+    allow_nonzero: tuple[str, ...],
+    credit_outputs: Mapping[str, str],
+) -> PreparedDevelopmentInputs:
+    input_nodes = loaded.coverage.get("input_nodes")
     if not isinstance(input_nodes, Mapping):
         raise DevelopmentRefusalError(
             "Coverage block missing input_nodes mapping",
@@ -1265,9 +1378,10 @@ def _admit_and_prepare_wage_households(
         )
 
     return PreparedDevelopmentInputs(
-        filing_status=policy.filing_status,
+        filing_status=status,
         node_inputs=node_inputs,
-        allow_nonzero=policy.allow_nonzero,
+        allow_nonzero=allow_nonzero,
+        credit_outputs=credit_outputs,
     )
 
 
@@ -1290,12 +1404,26 @@ def evaluate_development_return(
     loaded: LoadedDevelopmentYear,
     request: DevelopmentReturnRequest,
 ) -> float:
-    """Admit, prepare, check require_zero guards, and return the declared output node."""
-    from tenforty.graphlib import Runtime
+    """Return total tax before refundable credits."""
+    return evaluate_development_lines(loaded, request)["L24a"]
 
-    prepared = admit_and_prepare(loaded, request)
+
+def evaluate_development_lines(
+    loaded: LoadedDevelopmentYear, request: DevelopmentReturnRequest
+) -> dict[str, float]:
+    """Return total tax and only the credit lines declared for this request."""
+    return _evaluate_prepared(loaded, admit_and_prepare(loaded, request))
+
+
+def _evaluate_prepared(
+    loaded: LoadedDevelopmentYear,
+    prepared: PreparedDevelopmentInputs,
+    *,
+    additional_outputs: Mapping[str, str] | None = None,
+) -> dict[str, float]:
+    """Run one admitted row, checking all graph guards before reading outputs."""
     runtime_status = _filing_status_to_runtime(prepared.filing_status)
-    runtime = Runtime(loaded.graph, runtime_status)
+    runtime = loaded.graph.runtime(runtime_status)
     for node_name, value in prepared.node_inputs.items():
         runtime.set(node_name, value)
 
@@ -1334,6 +1462,41 @@ def evaluate_development_return(
                 field=guard_node,
             )
 
+    if (
+        prepared.check_business_type
+        and runtime.eval("us_form_8995_A22") > 0
+        and runtime.eval("us_form_8995_L4_positive") > 0
+    ):
+        raise DevelopmentRefusalError(
+            "Supply qbi_is_sstb above the Form 8995 threshold.",
+            stage="evaluate",
+            field="qbi_is_sstb",
+        )
+    # Line 17 is half the excess over $5,000 for separate filers.
+    # At $3,750 the initial amount is exhausted even if they lived apart.
+    # Half of a ten-place AGI has a minimum step of 5e-11, larger than
+    # the output float spacing at $3,750 (less than 5e-13).
+    if (
+        prepared.check_business_schedule_r
+        and runtime.eval("us_schedule_r_L17_half") < 3750
+        and (
+            prepared.node_inputs["us_form_6251_A2i"]
+            or prepared.node_inputs["wages_Claimable"]
+            or runtime.eval("us_schedule_a_Selected")
+        )
+    ):
+        raise DevelopmentRefusalError(
+            "Supply lived_with_spouse for Schedule R eligibility after the SE deduction.",
+            stage="evaluate",
+            field="lived_with_spouse",
+        )
+    if prepared.check_auto_for_schedule_r and runtime.eval("us_schedule_a_Selected"):
+        raise DevelopmentRefusalError(
+            "Auto selected Schedule A. Supply lived_with_spouse for Schedule R eligibility.",
+            stage="evaluate",
+            field="lived_with_spouse",
+        )
+
     output_spec = loaded.coverage.get("output")
     if not isinstance(output_spec, Mapping) or not isinstance(
         output_spec.get("node"), str
@@ -1343,7 +1506,17 @@ def evaluate_development_return(
             stage="evaluate",
             field="coverage.output",
         )
-    output_node = output_spec["node"]
+    return {
+        line: _read_output(runtime, node)
+        for line, node in {
+            **(additional_outputs or {}),
+            "L24a": output_spec["node"],
+            **prepared.credit_outputs,
+        }.items()
+    }
+
+
+def _read_output(runtime: Any, output_node: str) -> float:
     try:
         result = runtime.eval(output_node)
     except Exception as exc:

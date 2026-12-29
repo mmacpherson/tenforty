@@ -11,6 +11,36 @@
             "year": 2025
         },
         {
+            "form": "us_schedule_3",
+            "line": "L1",
+            "year": 2025
+        },
+        {
+            "form": "us_schedule_3",
+            "line": "L2",
+            "year": 2025
+        },
+        {
+            "form": "us_schedule_3",
+            "line": "L3",
+            "year": 2025
+        },
+        {
+            "form": "us_schedule_3",
+            "line": "L4",
+            "year": 2025
+        },
+        {
+            "form": "us_schedule_3",
+            "line": "L6d",
+            "year": 2025
+        },
+        {
+            "form": "us_schedule_3",
+            "line": "L6f",
+            "year": 2025
+        },
+        {
             "form": "us_schedule_eic",
             "line": "EARNED_INCOME",
             "year": 2025
@@ -288,7 +318,7 @@
         },
         "34": {
             "id": 34,
-            "name": "L12_tax_liability",
+            "name": "CLWA_L1",
             "op": {
                 "form": "us_1040",
                 "line": "L18",
@@ -298,47 +328,45 @@
         },
         "35": {
             "id": 35,
-            "name": "L13_odc_limited",
             "op": {
-                "left": 5,
-                "right": 34,
-                "type": "min"
+                "form": "us_schedule_3",
+                "line": "L1",
+                "type": "import",
+                "year": 2025
             }
         },
         "36": {
             "id": 36,
-            "name": "L14_ctc_odc",
             "op": {
-                "left": 33,
-                "right": 34,
-                "type": "min"
+                "form": "us_schedule_3",
+                "line": "L2",
+                "type": "import",
+                "year": 2025
             }
         },
         "37": {
             "id": 37,
             "op": {
-                "type": "literal",
-                "value": {
-                    "d": "1",
-                    "n": "0"
-                }
+                "left": 35,
+                "right": 36,
+                "type": "add"
             }
         },
         "38": {
             "id": 38,
             "op": {
-                "left": 33,
-                "right": 34,
-                "type": "sub"
+                "form": "us_schedule_3",
+                "line": "L3",
+                "type": "import",
+                "year": 2025
             }
         },
         "39": {
             "id": 39,
-            "name": "L15_excess_ctc",
             "op": {
                 "left": 37,
                 "right": 38,
-                "type": "max"
+                "type": "add"
             }
         },
         "4": {
@@ -354,43 +382,57 @@
         "40": {
             "id": 40,
             "op": {
-                "type": "literal",
-                "value": {
-                    "d": "1",
-                    "n": "1700"
-                }
-            }
-        },
-        "41": {
-            "id": 41,
-            "name": "L16b_max_actc",
-            "op": {
-                "left": 0,
-                "right": 40,
-                "type": "mul"
-            }
-        },
-        "42": {
-            "id": 42,
-            "name": "L17_actc_limit",
-            "op": {
-                "left": 39,
-                "right": 41,
-                "type": "min"
-            }
-        },
-        "43": {
-            "id": 43,
-            "name": "L18a_earned_income",
-            "op": {
-                "form": "us_schedule_eic",
-                "line": "EARNED_INCOME",
+                "form": "us_schedule_3",
+                "line": "L4",
                 "type": "import",
                 "year": 2025
             }
         },
+        "41": {
+            "id": 41,
+            "op": {
+                "left": 39,
+                "right": 40,
+                "type": "add"
+            }
+        },
+        "42": {
+            "id": 42,
+            "op": {
+                "form": "us_schedule_3",
+                "line": "L6d",
+                "type": "import",
+                "year": 2025
+            }
+        },
+        "43": {
+            "id": 43,
+            "op": {
+                "left": 41,
+                "right": 42,
+                "type": "add"
+            }
+        },
         "44": {
             "id": 44,
+            "op": {
+                "form": "us_schedule_3",
+                "line": "L6f",
+                "type": "import",
+                "year": 2025
+            }
+        },
+        "45": {
+            "id": 45,
+            "name": "CLWA_L2",
+            "op": {
+                "left": 43,
+                "right": 44,
+                "type": "add"
+            }
+        },
+        "46": {
+            "id": 46,
             "op": {
                 "type": "literal",
                 "value": {
@@ -399,50 +441,30 @@
                 }
             }
         },
-        "45": {
-            "id": 45,
+        "47": {
+            "id": 47,
             "op": {
-                "type": "literal",
-                "value": {
-                    "d": "1",
-                    "n": "2500"
-                }
-            }
-        },
-        "46": {
-            "id": 46,
-            "op": {
-                "left": 43,
+                "left": 34,
                 "right": 45,
                 "type": "sub"
             }
         },
-        "47": {
-            "id": 47,
-            "name": "L18b_earned_income_excess",
-            "op": {
-                "left": 44,
-                "right": 46,
-                "type": "max"
-            }
-        },
         "48": {
             "id": 48,
+            "name": "L12_tax_liability",
             "op": {
-                "type": "literal",
-                "value": {
-                    "d": "20",
-                    "n": "3"
-                }
+                "left": 46,
+                "right": 47,
+                "type": "max"
             }
         },
         "49": {
             "id": 49,
-            "name": "L19_actc_earned_income_amount",
+            "name": "L13_odc_limited",
             "op": {
-                "left": 47,
+                "left": 5,
                 "right": 48,
-                "type": "mul"
+                "type": "min"
             }
         },
         "5": {
@@ -456,11 +478,96 @@
         },
         "50": {
             "id": 50,
-            "name": "L27_additional_ctc",
+            "name": "L14_ctc_odc",
             "op": {
-                "left": 42,
-                "right": 49,
+                "left": 33,
+                "right": 48,
                 "type": "min"
+            }
+        },
+        "51": {
+            "id": 51,
+            "op": {
+                "type": "literal",
+                "value": {
+                    "d": "1",
+                    "n": "0"
+                }
+            }
+        },
+        "52": {
+            "id": 52,
+            "op": {
+                "left": 33,
+                "right": 48,
+                "type": "sub"
+            }
+        },
+        "53": {
+            "id": 53,
+            "name": "L15_excess_ctc",
+            "op": {
+                "left": 51,
+                "right": 52,
+                "type": "max"
+            }
+        },
+        "54": {
+            "id": 54,
+            "op": {
+                "type": "literal",
+                "value": {
+                    "d": "1",
+                    "n": "1700"
+                }
+            }
+        },
+        "55": {
+            "id": 55,
+            "name": "L16b_max_actc",
+            "op": {
+                "left": 0,
+                "right": 54,
+                "type": "mul"
+            }
+        },
+        "56": {
+            "id": 56,
+            "name": "L17_actc_limit",
+            "op": {
+                "left": 53,
+                "right": 55,
+                "type": "min"
+            }
+        },
+        "57": {
+            "id": 57,
+            "name": "L18a_earned_income",
+            "op": {
+                "form": "us_schedule_eic",
+                "line": "EARNED_INCOME",
+                "type": "import",
+                "year": 2025
+            }
+        },
+        "58": {
+            "id": 58,
+            "op": {
+                "type": "literal",
+                "value": {
+                    "d": "1",
+                    "n": "0"
+                }
+            }
+        },
+        "59": {
+            "id": 59,
+            "op": {
+                "type": "literal",
+                "value": {
+                    "d": "1",
+                    "n": "2500"
+                }
             }
         },
         "6": {
@@ -470,6 +577,51 @@
                 "left": 3,
                 "right": 5,
                 "type": "add"
+            }
+        },
+        "60": {
+            "id": 60,
+            "op": {
+                "left": 57,
+                "right": 59,
+                "type": "sub"
+            }
+        },
+        "61": {
+            "id": 61,
+            "name": "L18b_earned_income_excess",
+            "op": {
+                "left": 58,
+                "right": 60,
+                "type": "max"
+            }
+        },
+        "62": {
+            "id": 62,
+            "op": {
+                "type": "literal",
+                "value": {
+                    "d": "20",
+                    "n": "3"
+                }
+            }
+        },
+        "63": {
+            "id": 63,
+            "name": "L19_actc_earned_income_amount",
+            "op": {
+                "left": 61,
+                "right": 62,
+                "type": "mul"
+            }
+        },
+        "64": {
+            "id": 64,
+            "name": "L27_additional_ctc",
+            "op": {
+                "left": 56,
+                "right": 63,
+                "type": "min"
             }
         },
         "7": {
@@ -506,13 +658,13 @@
     "outputs": [
         30,
         33,
-        36,
-        39,
-        41,
-        42,
-        49,
-        3,
         50,
+        53,
+        55,
+        56,
+        63,
+        3,
+        64,
         5,
         6,
         16

@@ -9,6 +9,7 @@ module WageReturn2026 (Confirmation (..), Credit (..), withDependents, prepareWa
 import Control.Monad (forM_, unless, when)
 import Data.Map.Strict qualified as Map
 import Data.Text (Text)
+import Refundable2026 (refundableInputs)
 import TenForty
 import US1040Core_2026 (TaxRoute)
 import USForm6251_2026 (checkBand)
@@ -65,7 +66,7 @@ assembleWages h credit amounts = do
   unless (length amounts == length keys) (Left "Missing or unexpected W-2 box")
   variant <- prepareVariant h credit
   let inactive = filter (`notElem` keys) boxInputs
-      values = variant <> Map.fromList (zip keys amounts ++ [(k, 0) | k <- inactive ++ [socialSecurityBox, secondBox] ++ investmentKeys ++ seKeys ++ excludedInputs])
+      values = variant <> Map.fromList (zip keys amounts ++ [(k, 0) | k <- inactive ++ [socialSecurityBox, secondBox] ++ investmentKeys ++ seKeys ++ refundableInputs ++ excludedInputs])
   unless (Map.size values == length (cgInputs g)) (Left "Unexpected wage graph inputs")
   pure (g, values)
 

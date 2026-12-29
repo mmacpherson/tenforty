@@ -219,7 +219,9 @@ OTS_PATCHES: tuple[OtsPatch, ...] = (
             "`_restore_fresh_process_state` in ots/ots.template.pyx clears every "
             "year's `do_all_caps` before each native call (tenforty-0qmf); "
             "tests/ots_caps_reset_test.py compares interleaved calls with a "
-            "fresh process."
+            "fresh process. Since tenforty-pc3e the same function first copies "
+            "every file-scope variable of the program and of its year's "
+            "routines back to its initializer, this flag included."
         ),
         upstream=(
             "Not applicable: each OTS program runs in a fresh process, where the "

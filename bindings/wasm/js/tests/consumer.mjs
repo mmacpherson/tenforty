@@ -29,7 +29,22 @@ assert.ok(
 assert.ok(ca.limitations.some((text) => text.includes("dependents")));
 assert.equal(getCoverage(2025).jurisdictions.IN, undefined);
 assert.ok(!getCoverage(2025).jurisdictions.OH.includes("married_joint"));
-assert.throws(() => getCoverage(2026), BrowserContractError);
+for (const year of [2026, "2026", "forms/us_tax_graph_2026.json"]) {
+  const unavailable = {
+    name: "BrowserContractError",
+    message: `Expected year 2024 or 2025. Received ${JSON.stringify(year)}.`,
+  };
+  assert.throws(() => getCoverage(year), unavailable);
+  await assert.rejects(evaluateReturn({ ...wages, year }), unavailable);
+}
+// Invalid objects must not get a chance to override the contract error.
+const invalidYear = {
+  toString() {
+    throw new Error("unexpected conversion");
+  },
+};
+assert.throws(() => getCoverage(invalidYear), BrowserContractError);
+await assert.rejects(evaluateReturn({ year: invalidYear }), BrowserContractError);
 for (const request of [
   {},
   { ...wages, year: "2025" },

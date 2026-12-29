@@ -13,8 +13,11 @@ description: Estimate US federal and state income tax or compare household scena
    `print(tf.guide(year=year, state=state))`. If a guide is missing, inspect
    `help(tf.evaluate_return)` and `tf.state_facts.available(state, year)`.
    Respect unsupported returns. Never silently change the year or jurisdiction.
-3. Ask the relevant questions in ordinary language. Check eligibility, defaults
-   and scope before entering values. Distinguish missing facts from zero.
+3. Ask the relevant questions in ordinary language. Ask about residency first,
+   as the federal guide's first question does: tenforty computes only resident
+   returns, so a nonresident, dual-status, part-year state or nonresident state
+   return is outside scope. Check eligibility, defaults and scope before
+   entering values. Distinguish missing facts from zero.
    Show the household how its answers map to inputs. Flag unresolved facts.
    Ask about the gaps in the guide's limitations that could apply to this
    household. A federal return with one is not refused. When one applies and

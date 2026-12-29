@@ -15,7 +15,9 @@
         11,
         12,
         13,
-        14
+        14,
+        15,
+        16
     ],
     "invariants": [],
     "meta": {
@@ -76,32 +78,30 @@
         },
         "15": {
             "id": 15,
+            "name": "L18_collectibles_28_rate_gain",
+            "op": {
+                "type": "input"
+            }
+        },
+        "16": {
+            "id": 16,
+            "name": "L19_unrecaptured_section_1250_gain",
+            "op": {
+                "type": "input"
+            }
+        },
+        "17": {
+            "id": 17,
             "op": {
                 "left": 5,
                 "right": 6,
                 "type": "add"
             }
         },
-        "16": {
-            "id": 16,
-            "op": {
-                "left": 4,
-                "right": 15,
-                "type": "add"
-            }
-        },
-        "17": {
-            "id": 17,
-            "op": {
-                "left": 3,
-                "right": 16,
-                "type": "add"
-            }
-        },
         "18": {
             "id": 18,
             "op": {
-                "left": 2,
+                "left": 4,
                 "right": 17,
                 "type": "add"
             }
@@ -109,7 +109,7 @@
         "19": {
             "id": 19,
             "op": {
-                "left": 1,
+                "left": 3,
                 "right": 18,
                 "type": "add"
             }
@@ -123,9 +123,8 @@
         },
         "20": {
             "id": 20,
-            "name": "L7_net_short_term",
             "op": {
-                "left": 0,
+                "left": 2,
                 "right": 19,
                 "type": "add"
             }
@@ -133,15 +132,16 @@
         "21": {
             "id": 21,
             "op": {
-                "left": 13,
-                "right": 14,
+                "left": 1,
+                "right": 20,
                 "type": "add"
             }
         },
         "22": {
             "id": 22,
+            "name": "L7_net_short_term",
             "op": {
-                "left": 12,
+                "left": 0,
                 "right": 21,
                 "type": "add"
             }
@@ -149,15 +149,15 @@
         "23": {
             "id": 23,
             "op": {
-                "left": 11,
-                "right": 22,
+                "left": 13,
+                "right": 14,
                 "type": "add"
             }
         },
         "24": {
             "id": 24,
             "op": {
-                "left": 10,
+                "left": 12,
                 "right": 23,
                 "type": "add"
             }
@@ -165,7 +165,7 @@
         "25": {
             "id": 25,
             "op": {
-                "left": 9,
+                "left": 11,
                 "right": 24,
                 "type": "add"
             }
@@ -173,37 +173,34 @@
         "26": {
             "id": 26,
             "op": {
-                "left": 8,
+                "left": 10,
                 "right": 25,
                 "type": "add"
             }
         },
         "27": {
             "id": 27,
-            "name": "L15_net_long_term",
             "op": {
-                "left": 7,
+                "left": 9,
                 "right": 26,
                 "type": "add"
             }
         },
         "28": {
             "id": 28,
-            "name": "L16_net_capital_gain_loss",
             "op": {
-                "left": 20,
+                "left": 8,
                 "right": 27,
                 "type": "add"
             }
         },
         "29": {
             "id": 29,
+            "name": "L15_net_long_term",
             "op": {
-                "type": "literal",
-                "value": {
-                    "d": "1",
-                    "n": "-3000"
-                }
+                "left": 7,
+                "right": 28,
+                "type": "add"
             }
         },
         "3": {
@@ -215,12 +212,11 @@
         },
         "30": {
             "id": 30,
+            "name": "L16_net_capital_gain_loss",
             "op": {
-                "type": "literal",
-                "value": {
-                    "d": "1",
-                    "n": "-3000"
-                }
+                "left": 22,
+                "right": 29,
+                "type": "add"
             }
         },
         "31": {
@@ -229,7 +225,7 @@
                 "type": "literal",
                 "value": {
                     "d": "1",
-                    "n": "-1500"
+                    "n": "-3000"
                 }
             }
         },
@@ -249,66 +245,68 @@
                 "type": "literal",
                 "value": {
                     "d": "1",
-                    "n": "-3000"
+                    "n": "-1500"
                 }
             }
         },
         "34": {
             "id": 34,
             "op": {
-                "type": "by_status",
-                "values": {
-                    "head_of_household": 32,
-                    "married_joint": 30,
-                    "married_separate": 31,
-                    "qualifying_widow": 33,
-                    "single": 29
+                "type": "literal",
+                "value": {
+                    "d": "1",
+                    "n": "-3000"
                 }
             }
         },
         "35": {
             "id": 35,
-            "name": "L21_allowable_capital_loss",
             "op": {
-                "left": 28,
-                "right": 34,
-                "type": "max"
+                "type": "literal",
+                "value": {
+                    "d": "1",
+                    "n": "-3000"
+                }
             }
         },
         "36": {
             "id": 36,
             "op": {
-                "type": "literal",
-                "value": {
-                    "d": "1",
-                    "n": "0"
+                "type": "by_status",
+                "values": {
+                    "head_of_household": 34,
+                    "married_joint": 32,
+                    "married_separate": 33,
+                    "qualifying_widow": 35,
+                    "single": 31
                 }
             }
         },
         "37": {
             "id": 37,
+            "name": "L21_allowable_capital_loss",
             "op": {
-                "left": 36,
-                "right": 0,
-                "type": "sub"
+                "left": 30,
+                "right": 36,
+                "type": "max"
             }
         },
         "38": {
             "id": 38,
-            "op": {
-                "left": 0,
-                "right": 37,
-                "type": "max"
-            }
-        },
-        "39": {
-            "id": 39,
             "op": {
                 "type": "literal",
                 "value": {
                     "d": "1",
                     "n": "0"
                 }
+            }
+        },
+        "39": {
+            "id": 39,
+            "op": {
+                "left": 38,
+                "right": 0,
+                "type": "sub"
             }
         },
         "4": {
@@ -321,73 +319,65 @@
         "40": {
             "id": 40,
             "op": {
-                "left": 39,
-                "right": 1,
-                "type": "sub"
+                "left": 0,
+                "right": 39,
+                "type": "max"
             }
         },
         "41": {
             "id": 41,
             "op": {
-                "left": 1,
-                "right": 40,
-                "type": "max"
+                "type": "literal",
+                "value": {
+                    "d": "1",
+                    "n": "0"
+                }
             }
         },
         "42": {
             "id": 42,
             "op": {
-                "type": "literal",
-                "value": {
-                    "d": "1",
-                    "n": "0"
-                }
+                "left": 41,
+                "right": 1,
+                "type": "sub"
             }
         },
         "43": {
             "id": 43,
             "op": {
-                "left": 42,
-                "right": 2,
-                "type": "sub"
+                "left": 1,
+                "right": 42,
+                "type": "max"
             }
         },
         "44": {
             "id": 44,
             "op": {
-                "left": 2,
-                "right": 43,
-                "type": "max"
+                "type": "literal",
+                "value": {
+                    "d": "1",
+                    "n": "0"
+                }
             }
         },
         "45": {
             "id": 45,
             "op": {
-                "type": "literal",
-                "value": {
-                    "d": "1",
-                    "n": "0"
-                }
+                "left": 44,
+                "right": 2,
+                "type": "sub"
             }
         },
         "46": {
             "id": 46,
             "op": {
-                "left": 45,
-                "right": 3,
-                "type": "sub"
+                "left": 2,
+                "right": 45,
+                "type": "max"
             }
         },
         "47": {
             "id": 47,
-            "op": {
-                "left": 3,
-                "right": 46,
-                "type": "max"
-            }
-        },
-        "48": {
-            "id": 48,
             "op": {
                 "type": "literal",
                 "value": {
@@ -396,12 +386,20 @@
                 }
             }
         },
+        "48": {
+            "id": 48,
+            "op": {
+                "left": 47,
+                "right": 3,
+                "type": "sub"
+            }
+        },
         "49": {
             "id": 49,
             "op": {
-                "left": 48,
-                "right": 4,
-                "type": "sub"
+                "left": 3,
+                "right": 48,
+                "type": "max"
             }
         },
         "5": {
@@ -414,65 +412,57 @@
         "50": {
             "id": 50,
             "op": {
-                "left": 4,
-                "right": 49,
-                "type": "max"
+                "type": "literal",
+                "value": {
+                    "d": "1",
+                    "n": "0"
+                }
             }
         },
         "51": {
             "id": 51,
             "op": {
-                "type": "literal",
-                "value": {
-                    "d": "1",
-                    "n": "0"
-                }
+                "left": 50,
+                "right": 4,
+                "type": "sub"
             }
         },
         "52": {
             "id": 52,
             "op": {
-                "left": 51,
-                "right": 5,
-                "type": "sub"
+                "left": 4,
+                "right": 51,
+                "type": "max"
             }
         },
         "53": {
             "id": 53,
             "op": {
-                "left": 5,
-                "right": 52,
-                "type": "max"
+                "type": "literal",
+                "value": {
+                    "d": "1",
+                    "n": "0"
+                }
             }
         },
         "54": {
             "id": 54,
             "op": {
-                "type": "literal",
-                "value": {
-                    "d": "1",
-                    "n": "0"
-                }
+                "left": 53,
+                "right": 5,
+                "type": "sub"
             }
         },
         "55": {
             "id": 55,
             "op": {
-                "left": 54,
-                "right": 6,
-                "type": "sub"
+                "left": 5,
+                "right": 54,
+                "type": "max"
             }
         },
         "56": {
             "id": 56,
-            "op": {
-                "left": 6,
-                "right": 55,
-                "type": "max"
-            }
-        },
-        "57": {
-            "id": 57,
             "op": {
                 "type": "literal",
                 "value": {
@@ -481,20 +471,30 @@
                 }
             }
         },
+        "57": {
+            "id": 57,
+            "op": {
+                "left": 56,
+                "right": 6,
+                "type": "sub"
+            }
+        },
         "58": {
             "id": 58,
             "op": {
-                "left": 57,
-                "right": 7,
-                "type": "sub"
+                "left": 6,
+                "right": 57,
+                "type": "max"
             }
         },
         "59": {
             "id": 59,
             "op": {
-                "left": 7,
-                "right": 58,
-                "type": "max"
+                "type": "literal",
+                "value": {
+                    "d": "1",
+                    "n": "0"
+                }
             }
         },
         "6": {
@@ -507,89 +507,87 @@
         "60": {
             "id": 60,
             "op": {
-                "type": "literal",
-                "value": {
-                    "d": "1",
-                    "n": "0"
-                }
+                "left": 59,
+                "right": 7,
+                "type": "sub"
             }
         },
         "61": {
             "id": 61,
             "op": {
-                "left": 60,
-                "right": 8,
-                "type": "sub"
+                "left": 7,
+                "right": 60,
+                "type": "max"
             }
         },
         "62": {
             "id": 62,
             "op": {
-                "left": 8,
-                "right": 61,
-                "type": "max"
+                "type": "literal",
+                "value": {
+                    "d": "1",
+                    "n": "0"
+                }
             }
         },
         "63": {
             "id": 63,
             "op": {
-                "type": "literal",
-                "value": {
-                    "d": "1",
-                    "n": "0"
-                }
+                "left": 62,
+                "right": 8,
+                "type": "sub"
             }
         },
         "64": {
             "id": 64,
             "op": {
-                "left": 63,
-                "right": 9,
-                "type": "sub"
+                "left": 8,
+                "right": 63,
+                "type": "max"
             }
         },
         "65": {
             "id": 65,
             "op": {
-                "left": 9,
-                "right": 64,
-                "type": "max"
+                "type": "literal",
+                "value": {
+                    "d": "1",
+                    "n": "0"
+                }
             }
         },
         "66": {
             "id": 66,
             "op": {
-                "type": "literal",
-                "value": {
-                    "d": "1",
-                    "n": "0"
-                }
+                "left": 65,
+                "right": 9,
+                "type": "sub"
             }
         },
         "67": {
             "id": 67,
             "op": {
-                "left": 66,
-                "right": 10,
-                "type": "sub"
+                "left": 9,
+                "right": 66,
+                "type": "max"
             }
         },
         "68": {
             "id": 68,
-            "op": {
-                "left": 10,
-                "right": 67,
-                "type": "max"
-            }
-        },
-        "69": {
-            "id": 69,
             "op": {
                 "type": "literal",
                 "value": {
                     "d": "1",
                     "n": "0"
                 }
+            }
+        },
+        "69": {
+            "id": 69,
+            "op": {
+                "left": 68,
+                "right": 10,
+                "type": "sub"
             }
         },
         "7": {
@@ -602,73 +600,65 @@
         "70": {
             "id": 70,
             "op": {
-                "left": 69,
-                "right": 11,
-                "type": "sub"
+                "left": 10,
+                "right": 69,
+                "type": "max"
             }
         },
         "71": {
             "id": 71,
             "op": {
-                "left": 11,
-                "right": 70,
-                "type": "max"
+                "type": "literal",
+                "value": {
+                    "d": "1",
+                    "n": "0"
+                }
             }
         },
         "72": {
             "id": 72,
             "op": {
-                "type": "literal",
-                "value": {
-                    "d": "1",
-                    "n": "0"
-                }
+                "left": 71,
+                "right": 11,
+                "type": "sub"
             }
         },
         "73": {
             "id": 73,
             "op": {
-                "left": 72,
-                "right": 12,
-                "type": "sub"
+                "left": 11,
+                "right": 72,
+                "type": "max"
             }
         },
         "74": {
             "id": 74,
             "op": {
-                "left": 12,
-                "right": 73,
-                "type": "max"
+                "type": "literal",
+                "value": {
+                    "d": "1",
+                    "n": "0"
+                }
             }
         },
         "75": {
             "id": 75,
             "op": {
-                "type": "literal",
-                "value": {
-                    "d": "1",
-                    "n": "0"
-                }
+                "left": 74,
+                "right": 12,
+                "type": "sub"
             }
         },
         "76": {
             "id": 76,
             "op": {
-                "left": 75,
-                "right": 13,
-                "type": "sub"
+                "left": 12,
+                "right": 75,
+                "type": "max"
             }
         },
         "77": {
             "id": 77,
-            "op": {
-                "left": 13,
-                "right": 76,
-                "type": "max"
-            }
-        },
-        "78": {
-            "id": 78,
             "op": {
                 "type": "literal",
                 "value": {
@@ -677,12 +667,20 @@
                 }
             }
         },
+        "78": {
+            "id": 78,
+            "op": {
+                "left": 77,
+                "right": 13,
+                "type": "sub"
+            }
+        },
         "79": {
             "id": 79,
             "op": {
-                "left": 78,
-                "right": 14,
-                "type": "sub"
+                "left": 13,
+                "right": 78,
+                "type": "max"
             }
         },
         "8": {
@@ -695,31 +693,33 @@
         "80": {
             "id": 80,
             "op": {
-                "left": 14,
-                "right": 79,
-                "type": "max"
+                "type": "literal",
+                "value": {
+                    "d": "1",
+                    "n": "0"
+                }
             }
         },
         "81": {
             "id": 81,
             "op": {
-                "left": 77,
-                "right": 80,
-                "type": "add"
+                "left": 80,
+                "right": 14,
+                "type": "sub"
             }
         },
         "82": {
             "id": 82,
             "op": {
-                "left": 74,
+                "left": 14,
                 "right": 81,
-                "type": "add"
+                "type": "max"
             }
         },
         "83": {
             "id": 83,
             "op": {
-                "left": 71,
+                "left": 79,
                 "right": 82,
                 "type": "add"
             }
@@ -727,7 +727,7 @@
         "84": {
             "id": 84,
             "op": {
-                "left": 68,
+                "left": 76,
                 "right": 83,
                 "type": "add"
             }
@@ -735,7 +735,7 @@
         "85": {
             "id": 85,
             "op": {
-                "left": 65,
+                "left": 73,
                 "right": 84,
                 "type": "add"
             }
@@ -743,7 +743,7 @@
         "86": {
             "id": 86,
             "op": {
-                "left": 62,
+                "left": 70,
                 "right": 85,
                 "type": "add"
             }
@@ -751,7 +751,7 @@
         "87": {
             "id": 87,
             "op": {
-                "left": 59,
+                "left": 67,
                 "right": 86,
                 "type": "add"
             }
@@ -759,7 +759,7 @@
         "88": {
             "id": 88,
             "op": {
-                "left": 56,
+                "left": 64,
                 "right": 87,
                 "type": "add"
             }
@@ -767,7 +767,7 @@
         "89": {
             "id": 89,
             "op": {
-                "left": 53,
+                "left": 61,
                 "right": 88,
                 "type": "add"
             }
@@ -782,7 +782,7 @@
         "90": {
             "id": 90,
             "op": {
-                "left": 50,
+                "left": 58,
                 "right": 89,
                 "type": "add"
             }
@@ -790,7 +790,7 @@
         "91": {
             "id": 91,
             "op": {
-                "left": 47,
+                "left": 55,
                 "right": 90,
                 "type": "add"
             }
@@ -798,7 +798,7 @@
         "92": {
             "id": 92,
             "op": {
-                "left": 44,
+                "left": 52,
                 "right": 91,
                 "type": "add"
             }
@@ -806,28 +806,46 @@
         "93": {
             "id": 93,
             "op": {
-                "left": 41,
+                "left": 49,
                 "right": 92,
                 "type": "add"
             }
         },
         "94": {
             "id": 94,
+            "op": {
+                "left": 46,
+                "right": 93,
+                "type": "add"
+            }
+        },
+        "95": {
+            "id": 95,
+            "op": {
+                "left": 43,
+                "right": 94,
+                "type": "add"
+            }
+        },
+        "96": {
+            "id": 96,
             "name": "CapitalFactsMagnitude",
             "op": {
-                "left": 38,
-                "right": 93,
+                "left": 40,
+                "right": 95,
                 "type": "add"
             }
         }
     },
     "outputs": [
-        94,
-        27,
-        28,
+        96,
+        29,
+        30,
+        15,
+        16,
         0,
-        35,
-        20,
+        37,
+        22,
         7
     ],
     "tables": {}

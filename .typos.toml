@@ -16,6 +16,8 @@ extend-ignore-re = [
 # misspelling of "Dead", and rewrites the symbol — silently corrupting quoted
 # upstream source.
 Ded = "Ded"
+# Employer identification number on Form 2441 line 1.
+EIN = "EIN"
 # Health savings account; typos would rewrite it to "HAS".
 HSA = "HSA"
 ND = "ND"

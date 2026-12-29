@@ -594,6 +594,51 @@ impl Runtime {
         })
     }
 
+    /// The gradient method for this output and seed group, with a cold cache.
+    fn _gradient_method(&self, output: &str, axes: Vec<String>) -> PyResult<&'static str> {
+        self.inner
+            .with_runtime(|rt| {
+                let graph = rt.graph();
+                let lookup = |name: &str| {
+                    graph
+                        .node_id_by_name(name)
+                        .ok_or_else(|| EvalError::NodeNameNotFound(name.to_owned()))
+                };
+                let inputs = axes
+                    .iter()
+                    .map(|n| lookup(n))
+                    .collect::<Result<Vec<_>, _>>()?;
+                let mut cold = RsRuntime::with_inputs(
+                    graph,
+                    rt.filing_status(),
+                    rt.trace_inputs().iter().map(|(&i, &v)| (i, v)),
+                    (),
+                );
+                autodiff::gradient_method(&mut cold, lookup(output)?, &inputs)
+            })
+            .map_err(|e| PyValueError::new_err(e.to_string()))
+    }
+
+    /// Decision records by node and pass. Empty axes request point decisions only.
+    fn _decision_trace(
+        &self,
+        output: &str,
+        axes: Vec<String>,
+    ) -> PyResult<crate::decisions::Trace> {
+        self.inner
+            .with_runtime(|rt| {
+                crate::decisions::trace(
+                    rt.graph(),
+                    rt.filing_status(),
+                    rt.trace_inputs(),
+                    (),
+                    output,
+                    &axes,
+                )
+            })
+            .map_err(|e| PyValueError::new_err(e.to_string()))
+    }
+
     fn eval(&mut self, py: Python<'_>, name: &str) -> PyResult<f64> {
         self.inner
             .with_runtime_mut(|rt| rt.eval(name).map_err(|error| fact_error_to_py(py, error)))

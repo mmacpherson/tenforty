@@ -9,6 +9,11 @@
             "form": "us_form_8863",
             "line": "L19",
             "year": 2025
+        },
+        {
+            "form": "us_schedule_r",
+            "line": "L22",
+            "year": 2025
         }
     ],
     "inputs": [
@@ -35,8 +40,7 @@
         20,
         21,
         22,
-        23,
-        24
+        23
     ],
     "invariants": [],
     "meta": {
@@ -62,70 +66,70 @@
         },
         "10": {
             "id": 10,
-            "name": "L6h_district_columbia",
+            "name": "L6i_other_nonref_credits",
             "op": {
                 "type": "input"
             }
         },
         "11": {
             "id": 11,
-            "name": "L6i_other_nonref_credits",
+            "name": "L6z_other_nonref_list",
             "op": {
                 "type": "input"
             }
         },
         "12": {
             "id": 12,
-            "name": "L6z_other_nonref_list",
+            "name": "L9_net_premium_tax",
             "op": {
                 "type": "input"
             }
         },
         "13": {
             "id": 13,
-            "name": "L9_net_premium_tax",
+            "name": "L10_extension_payment",
             "op": {
                 "type": "input"
             }
         },
         "14": {
             "id": 14,
-            "name": "L10_extension_payment",
+            "name": "L11_excess_ss_withheld",
             "op": {
                 "type": "input"
             }
         },
         "15": {
             "id": 15,
-            "name": "L11_excess_ss_withheld",
+            "name": "L12_fuel_tax_credit",
             "op": {
                 "type": "input"
             }
         },
         "16": {
             "id": 16,
-            "name": "L12_fuel_tax_credit",
+            "name": "L13a_form_2439",
             "op": {
                 "type": "input"
             }
         },
         "17": {
             "id": 17,
-            "name": "L13a_form_2439",
+            "name": "L13b_qualified_sick_leave",
             "op": {
                 "type": "input"
             }
         },
         "18": {
             "id": 18,
-            "name": "L13b_qualified_sick_leave",
+            "name": "L13c_health_coverage",
             "op": {
                 "type": "input"
             }
         },
         "19": {
             "id": 19,
-            "name": "L13c_health_coverage",
+            "name": "L13d_credit_repayment",
             "op": {
                 "type": "input"
             }
@@ -139,41 +143,34 @@
         },
         "20": {
             "id": 20,
-            "name": "L13d_credit_repayment",
+            "name": "L13e_reserved_13e",
             "op": {
                 "type": "input"
             }
         },
         "21": {
             "id": 21,
-            "name": "L13e_reserved_13e",
+            "name": "L13f_deferred_amount",
             "op": {
                 "type": "input"
             }
         },
         "22": {
             "id": 22,
-            "name": "L13f_deferred_amount",
+            "name": "L13g_other_credits",
             "op": {
                 "type": "input"
             }
         },
         "23": {
             "id": 23,
-            "name": "L13g_other_credits",
+            "name": "L13z_other_credits_list",
             "op": {
                 "type": "input"
             }
         },
         "24": {
             "id": 24,
-            "name": "L13z_other_credits_list",
-            "op": {
-                "type": "input"
-            }
-        },
-        "25": {
-            "id": 25,
             "name": "L2_child_dependent_care",
             "op": {
                 "form": "us_form_2441",
@@ -182,12 +179,22 @@
                 "year": 2025
             }
         },
-        "26": {
-            "id": 26,
+        "25": {
+            "id": 25,
             "name": "L3_education_credits",
             "op": {
                 "form": "us_form_8863",
                 "line": "L19",
+                "type": "import",
+                "year": 2025
+            }
+        },
+        "26": {
+            "id": 26,
+            "name": "L6d_elderly_disabled",
+            "op": {
+                "form": "us_schedule_r",
+                "line": "L22",
                 "type": "import",
                 "year": 2025
             }
@@ -212,7 +219,7 @@
             "id": 29,
             "op": {
                 "left": 28,
-                "right": 6,
+                "right": 26,
                 "type": "add"
             }
         },
@@ -227,7 +234,7 @@
             "id": 30,
             "op": {
                 "left": 29,
-                "right": 7,
+                "right": 6,
                 "type": "add"
             }
         },
@@ -235,7 +242,7 @@
             "id": 31,
             "op": {
                 "left": 30,
-                "right": 8,
+                "right": 7,
                 "type": "add"
             }
         },
@@ -243,7 +250,7 @@
             "id": 32,
             "op": {
                 "left": 31,
-                "right": 9,
+                "right": 8,
                 "type": "add"
             }
         },
@@ -251,7 +258,7 @@
             "id": 33,
             "op": {
                 "left": 32,
-                "right": 10,
+                "right": 9,
                 "type": "add"
             }
         },
@@ -259,7 +266,7 @@
             "id": 34,
             "op": {
                 "left": 33,
-                "right": 11,
+                "right": 10,
                 "type": "add"
             }
         },
@@ -268,7 +275,7 @@
             "name": "L7_total_other_nonref",
             "op": {
                 "left": 34,
-                "right": 12,
+                "right": 11,
                 "type": "add"
             }
         },
@@ -276,7 +283,7 @@
             "id": 36,
             "op": {
                 "left": 0,
-                "right": 25,
+                "right": 24,
                 "type": "add"
             }
         },
@@ -284,7 +291,7 @@
             "id": 37,
             "op": {
                 "left": 36,
-                "right": 26,
+                "right": 25,
                 "type": "add"
             }
         },
@@ -323,8 +330,8 @@
         "41": {
             "id": 41,
             "op": {
-                "left": 17,
-                "right": 18,
+                "left": 16,
+                "right": 17,
                 "type": "add"
             }
         },
@@ -332,7 +339,7 @@
             "id": 42,
             "op": {
                 "left": 41,
-                "right": 19,
+                "right": 18,
                 "type": "add"
             }
         },
@@ -340,7 +347,7 @@
             "id": 43,
             "op": {
                 "left": 42,
-                "right": 20,
+                "right": 19,
                 "type": "add"
             }
         },
@@ -348,7 +355,7 @@
             "id": 44,
             "op": {
                 "left": 43,
-                "right": 21,
+                "right": 20,
                 "type": "add"
             }
         },
@@ -356,7 +363,7 @@
             "id": 45,
             "op": {
                 "left": 44,
-                "right": 22,
+                "right": 21,
                 "type": "add"
             }
         },
@@ -364,7 +371,7 @@
             "id": 46,
             "op": {
                 "left": 45,
-                "right": 23,
+                "right": 22,
                 "type": "add"
             }
         },
@@ -373,15 +380,15 @@
             "name": "L14_total_other_payments",
             "op": {
                 "left": 46,
-                "right": 24,
+                "right": 23,
                 "type": "add"
             }
         },
         "48": {
             "id": 48,
             "op": {
-                "left": 13,
-                "right": 14,
+                "left": 12,
+                "right": 13,
                 "type": "add"
             }
         },
@@ -389,7 +396,7 @@
             "id": 49,
             "op": {
                 "left": 48,
-                "right": 15,
+                "right": 14,
                 "type": "add"
             }
         },
@@ -404,7 +411,7 @@
             "id": 50,
             "op": {
                 "left": 49,
-                "right": 16,
+                "right": 15,
                 "type": "add"
             }
         },
@@ -419,36 +426,42 @@
         },
         "6": {
             "id": 6,
-            "name": "L6d_dc_homebuyer",
+            "name": "L6e_alternative_motor_vehicle",
             "op": {
                 "type": "input"
             }
         },
         "7": {
             "id": 7,
-            "name": "L6e_alternative_motor_vehicle",
+            "name": "L6f_qualified_plug_in",
             "op": {
                 "type": "input"
             }
         },
         "8": {
             "id": 8,
-            "name": "L6f_qualified_plug_in",
+            "name": "L6g_mortgage_interest",
             "op": {
                 "type": "input"
             }
         },
         "9": {
             "id": 9,
-            "name": "L6g_mortgage_interest",
+            "name": "L6h_district_columbia",
             "op": {
                 "type": "input"
             }
         }
     },
     "outputs": [
+        0,
         47,
         51,
+        24,
+        25,
+        1,
+        26,
+        7,
         35,
         40
     ],

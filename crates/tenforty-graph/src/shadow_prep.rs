@@ -13,8 +13,8 @@ use crate::exact_number::Exact;
 use crate::fact::{Absence, FactUnit, INTEGER_LIMIT};
 use crate::fact_manifest::{
     load_authenticated_pair, parse_status, ConceptUnit, Condition, DerivationKind, FederalSource,
-    PolicyProvenance, Quantity, ValidatedForm, ValidatedInvariantQuantity, ValidatedManifest,
-    ValidatedRequiredWhen, COMPONENT_PARTS,
+    InputOp, PolicyProvenance, Quantity, ReportCondition, ValidatedForm,
+    ValidatedInvariantQuantity, ValidatedManifest, ValidatedRequiredWhen, COMPONENT_PARTS,
 };
 use crate::graph::{FilingStatus, NodeId};
 use crate::operation_math::Scalar;
@@ -81,7 +81,7 @@ fn default_deduction_choice() -> String {
 pub(crate) struct ShadowError {
     pub(crate) kind: String,
     pub(crate) stage: String,
-    pub(crate) field: String,
+    pub(crate) field: Option<String>,
     pub(crate) message: String,
 }
 
@@ -95,7 +95,18 @@ impl ShadowError {
         Self {
             kind: kind.into(),
             stage: stage.into(),
-            field: field.into(),
+            field: Some(field.into()),
+            message: message.into(),
+        }
+    }
+
+    /// The request as a whole is invalid, as a model validator refuses it:
+    /// no one field carries the error.
+    fn invalid_request(message: impl Into<String>) -> Self {
+        Self {
+            kind: "validation_error".into(),
+            stage: "prepare".into(),
+            field: None,
             message: message.into(),
         }
     }
@@ -352,6 +363,27 @@ impl<'a> Lowering<'a> {
             meter,
             values: HashMap::new(),
         };
+        // Every supplied natural is parsed against its concept's unit and
+        // domain, read or not, as the public model validates every field.
+        for id in manifest.concepts.keys() {
+            if lowering.is_derived(id) {
+                continue;
+            }
+            match COMPONENT_PARTS
+                .iter()
+                .find(|(component, _)| component == id)
+            {
+                Some((_, parts)) => {
+                    for part in *parts {
+                        lowering.component(id, part)?;
+                    }
+                }
+                None => {
+                    lowering.raw(id)?;
+                }
+            }
+        }
+        lowering.check_federal_invariants()?;
         for derivation in &manifest.derivations.ordered {
             let value = lowering.derive(&derivation.id)?;
             lowering.values.insert(derivation.id.clone(), value);
@@ -413,7 +445,7 @@ impl<'a> Lowering<'a> {
             raw,
             concept_fact_unit(meta.unit),
             false,
-            false,
+            meta.nonnegative_public_amount,
             self.meter,
         )?;
         Ok(Some(exact))
@@ -585,6 +617,44 @@ impl<'a> Lowering<'a> {
         })
     }
 
+    /// `federal.invariants`, on the raw supplied counts before any
+    /// derivation: an omitted operand reads 0, and an invariant applies only
+    /// while each of its `when_present` concepts is supplied.
+    fn check_federal_invariants(&self) -> Result<(), ShadowError> {
+        for invariant in &self.manifest.federal_invariants {
+            if !invariant.statuses.contains(&self.status)
+                || !invariant.when_present.iter().all(|c| self.raw_present(c))
+            {
+                continue;
+            }
+            for (left, op, right) in &invariant.predicates {
+                let left_value = self.raw(left)?.unwrap_or_else(Exact::zero);
+                let right_value = self.raw(right)?.unwrap_or_else(Exact::zero);
+                let holds = match op {
+                    InputOp::Le => left_value
+                        .le(&right_value, self.site())
+                        .map_err(|_| self.limit("federal invariant"))?,
+                };
+                if !holds {
+                    return Err(ShadowError::invalid_request(invariant.message.clone()));
+                }
+            }
+        }
+        Ok(())
+    }
+
+    /// The `federal.reported_when` ids whose condition holds.
+    fn federal_assumptions(&mut self) -> Result<Vec<String>, ShadowError> {
+        let manifest = self.manifest;
+        let mut ids = Vec::new();
+        for reported in &manifest.federal_reported_when {
+            if self.reported(&reported.condition, &BTreeSet::new())? {
+                ids.push(reported.id.clone());
+            }
+        }
+        Ok(ids)
+    }
+
     /// Whether a reader of `concept` was handed it by the caller, before any
     /// derivation or default.
     fn explicitly_supplied(&self, concept: &str) -> bool {
@@ -595,7 +665,7 @@ impl<'a> Lowering<'a> {
 
     /// The `federal.facts` writes as (node name, node, value): only nonzero
     /// values, after derivation.
-    fn federal_writes(&mut self) -> Result<Vec<(String, NodeId, Exact)>, ShadowError> {
+    fn federal_writes(&mut self) -> Result<FederalWrites, ShadowError> {
         let manifest = self.manifest;
         let mut writes = Vec::new();
         for fact in &manifest.federal_facts {
@@ -611,13 +681,52 @@ impl<'a> Lowering<'a> {
     }
 
     /// The `federal.facts` writes, formatted by node name.
+    #[cfg(test)]
     fn federal_inputs(&mut self) -> Result<BTreeMap<String, String>, ShadowError> {
-        Ok(self
-            .federal_writes()?
-            .into_iter()
-            .map(|(name, _, value)| (name, format_exact(&value)))
-            .collect())
+        Ok(format_writes(&self.federal_writes()?))
     }
+
+    /// Whether a reported assumption's condition holds for this request;
+    /// `supplied_fields` holds the state facts the caller supplied.
+    fn reported(
+        &mut self,
+        condition: &ReportCondition,
+        supplied_fields: &BTreeSet<String>,
+    ) -> Result<bool, ShadowError> {
+        Ok(match condition {
+            ReportCondition::Always => true,
+            ReportCondition::All(items) => {
+                for item in items {
+                    if !self.reported(item, supplied_fields)? {
+                        return Ok(false);
+                    }
+                }
+                true
+            }
+            ReportCondition::Any(items) => {
+                for item in items {
+                    if self.reported(item, supplied_fields)? {
+                        return Ok(true);
+                    }
+                }
+                false
+            }
+            ReportCondition::Not(inner) => !self.reported(inner, supplied_fields)?,
+            ReportCondition::Nonzero(concept) => !exact_is_zero(&self.value(concept)?),
+            ReportCondition::Positive(concept) => exact_is_positive(&self.value(concept)?),
+            ReportCondition::Present(concept) => self.raw_present(concept),
+            ReportCondition::StatePresent(field) => supplied_fields.contains(field),
+        })
+    }
+}
+
+type FederalWrites = Vec<(String, NodeId, Exact)>;
+
+fn format_writes(writes: &FederalWrites) -> BTreeMap<String, String> {
+    writes
+        .iter()
+        .map(|(name, _, value)| (name.clone(), format_exact(value)))
+        .collect()
 }
 
 fn natural_is_nonzero(value: &Value) -> bool {
@@ -656,8 +765,9 @@ fn prepare_form(
     status: FilingStatus,
     request: &ShadowRequest,
     lowering: &mut Lowering<'_>,
-    federal_inputs: BTreeMap<String, String>,
+    federal_writes: FederalWrites,
 ) -> Result<ShadowOutput, ShadowError> {
+    let federal_inputs = format_writes(&federal_writes);
     let meter = lowering.meter;
     // Reject any unknown state fact key.
     let known_fields: BTreeSet<&str> = form
@@ -684,15 +794,14 @@ fn prepare_form(
     let mut bound_facts = BTreeMap::new();
     // The lowered federal values come first, so state line conventions read
     // the same normalized federal nodes Python's runtime holds.
-    let mut runtime_inputs: HashMap<NodeId, Exact> = lowering
-        .federal_writes()?
+    let mut runtime_inputs: HashMap<NodeId, Exact> = federal_writes
         .into_iter()
         .map(|(_, id, value)| (id, value))
         .collect();
     let mut node_ints: HashMap<NodeId, i128> = HashMap::new();
     let mut supplied_nodes: BTreeSet<NodeId> = BTreeSet::new();
     let mut supplied_fields: BTreeSet<String> = BTreeSet::new();
-    let mut assumptions: BTreeSet<String> = BTreeSet::new();
+    let mut assumptions: BTreeSet<String> = lowering.federal_assumptions()?.into_iter().collect();
 
     // 1. State facts
     for sf in &form.state_facts {
@@ -883,7 +992,14 @@ fn prepare_form(
         }
     }
 
-    // 5. Manifest line_conventions (evaluated on exact graph)
+    // 5. Assumptions reported from the request alone
+    for reported in &form.reported_when {
+        if lowering.reported(&reported.condition, &supplied_fields)? {
+            assumptions.insert(reported.id.clone());
+        }
+    }
+
+    // 6. Manifest line_conventions (evaluated on exact graph)
     if !form.line_conventions.is_empty() {
         let eval_meter = WorkMeter::new(graph.limits, graph.limits.eval_work);
         let mut rt = Runtime::with_inputs(&graph.data, status, runtime_inputs, &eval_meter);
@@ -961,10 +1077,22 @@ pub(crate) fn shadow_prepare_request(request: &ShadowRequest) -> ShadowOutput {
         Err(err) => return ShadowOutput::err(err),
     };
     let meter = WorkMeter::new(graph.limits, graph.limits.set_work);
-    let lowered = |request| -> Result<(Lowering<'_>, BTreeMap<String, String>), ShadowError> {
+    let lowered = |request| -> Result<(Lowering<'_>, FederalWrites), ShadowError> {
         let mut lowering = Lowering::new(manifest, request, status, &meter)?;
-        let federal_inputs = lowering.federal_inputs()?;
-        Ok((lowering, federal_inputs))
+        let writes = lowering.federal_writes()?;
+        Ok((lowering, writes))
+    };
+    let federal_only = |request| -> Result<ShadowOutput, ShadowError> {
+        let (mut lowering, writes) = lowered(request)?;
+        Ok(ShadowOutput {
+            outcome: "ok".into(),
+            normalized_inputs: Some(BTreeMap::new()),
+            presence_flags: Some(BTreeMap::new()),
+            bound_facts: Some(BTreeMap::new()),
+            federal_inputs: Some(format_writes(&writes)),
+            assumptions: Some(lowering.federal_assumptions()?),
+            error: None,
+        })
     };
 
     if request.jurisdiction == "US" {
@@ -976,18 +1104,9 @@ pub(crate) fn shadow_prepare_request(request: &ShadowRequest) -> ShadowOutput {
                 "Federal-only return does not accept state_facts",
             ));
         }
-        let federal_inputs = match lowered(request) {
-            Ok((_, federal_inputs)) => federal_inputs,
-            Err(err) => return ShadowOutput::err(err),
-        };
-        return ShadowOutput {
-            outcome: "ok".into(),
-            normalized_inputs: Some(BTreeMap::new()),
-            presence_flags: Some(BTreeMap::new()),
-            bound_facts: Some(BTreeMap::new()),
-            federal_inputs: Some(federal_inputs),
-            assumptions: Some(Vec::new()),
-            error: None,
+        return match federal_only(request) {
+            Ok(out) => out,
+            Err(err) => ShadowOutput::err(err),
         };
     }
 
@@ -1016,23 +1135,14 @@ pub(crate) fn shadow_prepare_request(request: &ShadowRequest) -> ShadowOutput {
                 ),
             ));
         }
-        let federal_inputs = match lowered(request) {
-            Ok((_, federal_inputs)) => federal_inputs,
-            Err(err) => return ShadowOutput::err(err),
-        };
-        return ShadowOutput {
-            outcome: "ok".into(),
-            normalized_inputs: Some(BTreeMap::new()),
-            presence_flags: Some(BTreeMap::new()),
-            bound_facts: Some(BTreeMap::new()),
-            federal_inputs: Some(federal_inputs),
-            assumptions: Some(Vec::new()),
-            error: None,
+        return match federal_only(request) {
+            Ok(out) => out,
+            Err(err) => ShadowOutput::err(err),
         };
     };
 
-    let result = lowered(request).and_then(|(mut lowering, federal_inputs)| {
-        prepare_form(graph, form, status, request, &mut lowering, federal_inputs)
+    let result = lowered(request).and_then(|(mut lowering, writes)| {
+        prepare_form(graph, form, status, request, &mut lowering, writes)
     });
     match result {
         Ok(out) => out,
@@ -1077,8 +1187,8 @@ mod tests {
             assert_eq!(err.kind, "required_fact");
             assert_eq!(err.stage, "prepare");
             assert_eq!(
-                err.field,
-                "state_facts.OH.spouses_both_have_qualifying_income"
+                err.field.as_deref(),
+                Some("state_facts.OH.spouses_both_have_qualifying_income")
             );
 
             let explicit_false = run(json!({
@@ -1137,8 +1247,8 @@ mod tests {
             assert_eq!(omitted.outcome, "error");
             assert_eq!(omitted.error.as_ref().unwrap().kind, "required_fact");
             assert_eq!(
-                omitted.error.as_ref().unwrap().field,
-                "state_facts.IN.county_code"
+                omitted.error.as_ref().unwrap().field.as_deref(),
+                Some("state_facts.IN.county_code")
             );
 
             let zero = run(json!({
@@ -1178,7 +1288,7 @@ mod tests {
             assert_eq!(invalid_code.outcome, "error");
             let err = invalid_code.error.unwrap();
             assert_eq!(err.kind, "invariant_failed");
-            assert_eq!(err.field, "in_county_code_on_chart");
+            assert_eq!(err.field.as_deref(), Some("in_county_code_on_chart"));
         }
     }
 
@@ -1209,8 +1319,8 @@ mod tests {
             assert_eq!(mi_refusal.outcome, "error");
             assert_eq!(mi_refusal.error.as_ref().unwrap().kind, "required_fact");
             assert_eq!(
-                mi_refusal.error.as_ref().unwrap().field,
-                "state_facts.MI.taxable_other_income"
+                mi_refusal.error.as_ref().unwrap().field.as_deref(),
+                Some("state_facts.MI.taxable_other_income")
             );
         }
     }
@@ -1282,6 +1392,32 @@ mod tests {
     }
 
     #[test]
+    fn a_nonnegative_concept_refuses_a_negative_amount_and_keeps_zero() {
+        let lower = |naturals: Value| lower_2025_edited(|_| {}, naturals, "Single", "Auto");
+        for field in [
+            "tax_exempt_interest",
+            "qbi_w2_wages",
+            "state_and_local_taxes",
+            "w2_income",
+        ] {
+            let err = lower(json!({ field: -1 })).expect_err("negative amount refuses");
+            assert_eq!(
+                (err.kind.as_str(), err.field.as_deref()),
+                ("unsupported_input", Some(field))
+            );
+            assert!(
+                err.message.contains("must be non-negative"),
+                "{}",
+                err.message
+            );
+            lower(json!({ field: 0 })).expect("zero lowers");
+            lower(json!({ field: -0.0 })).expect("negative zero lowers");
+        }
+        lower(json!({"taxable_interest": -1})).expect("a net concept keeps its sign");
+        lower(json!({"num_dependents": -1})).expect_err("a negative count refuses");
+    }
+
+    #[test]
     fn every_expression_form_evaluates_as_declared() {
         let some = |s: &str| Some(s.to_owned());
         assert_eq!(probe(json!({"integer": 7}), json!({}), "Single"), some("7"));
@@ -1325,8 +1461,8 @@ mod tests {
         );
         assert_eq!(
             probe(
-                json!({"max": [{"integer": -2}, {"concept": "wages"}, {"integer": 1}]}),
-                json!({"w2_income": -5}),
+                json!({"max": [{"integer": -2}, {"concept": "business-income"}, {"integer": 1}]}),
+                json!({"self_employment_income": -5}),
                 "Single"
             ),
             some("1")
@@ -1459,22 +1595,168 @@ mod tests {
         }
         let err = lower_2025(case, json!({}), "Single", "Sometimes").unwrap_err();
         assert_eq!(
-            (err.kind.as_str(), err.field.as_str()),
+            (err.kind.as_str(), err.field.as_deref().unwrap_or_default()),
             ("unsupported_input", "standard_or_itemized")
         );
     }
 
     #[test]
+    fn federal_invariant_bounds_the_raw_counts_before_derivation() {
+        let shipped = |naturals: Value| lower_2025_edited(|_| {}, naturals, "Single", "Auto");
+        let refused = |result: Result<BTreeMap<String, String>, ShadowError>| {
+            let err = result.expect_err("refused");
+            (err.kind, err.stage, err.field)
+        };
+        let invalid = ("validation_error".to_owned(), "prepare".to_owned(), None);
+        for naturals in [
+            json!({"num_dependents": 1, "num_ctc_dependents": 2}),
+            json!({"num_ctc_dependents": 1}),
+            json!({"num_dependents": null, "num_ctc_dependents": 1}),
+        ] {
+            assert_eq!(refused(shipped(naturals.clone())), invalid, "{naturals}");
+        }
+        for naturals in [
+            json!({"num_dependents": 2, "num_ctc_dependents": 2}),
+            json!({"num_dependents": 2, "num_ctc_dependents": 0}),
+            json!({"num_ctc_dependents": 0}),
+            json!({"num_dependents": 3}),
+            json!({"num_dependents": 3, "num_ctc_dependents": null}),
+            json!({}),
+        ] {
+            assert!(shipped(naturals.clone()).is_ok(), "{naturals}");
+        }
+
+        // The manifest decides: reversing the declared predicate reverses the
+        // verdict on the same request, and removing the guard lets the bound
+        // apply to an omitted count.
+        let reversed = |manifest: &mut Value| {
+            let predicate = &mut manifest["federal"]["invariants"][0]["predicates"][0];
+            let left = predicate["left"].clone();
+            predicate["left"] = predicate["right"].clone();
+            predicate["right"] = left;
+        };
+        let request = json!({"num_dependents": 2, "num_ctc_dependents": 1});
+        assert!(shipped(request.clone()).is_ok());
+        assert_eq!(
+            refused(lower_2025_edited(reversed, request, "Single", "Auto")),
+            invalid
+        );
+        let unguarded = |manifest: &mut Value| {
+            let invariant = &mut manifest["federal"]["invariants"][0];
+            invariant["when_present"] = json!([]);
+            invariant["predicates"][0]["left"] = json!({"concept": "dependent-count"});
+            invariant["predicates"][0]["right"] = json!({"concept": "ctc-dependent-count"});
+        };
+        assert_eq!(
+            refused(lower_2025_edited(
+                unguarded,
+                json!({"num_dependents": 1}),
+                "Single",
+                "Auto"
+            )),
+            invalid
+        );
+        let other_status = |manifest: &mut Value| {
+            manifest["federal"]["invariants"][0]["statuses"] = json!(["Married/Joint"]);
+        };
+        let request = json!({"num_dependents": 1, "num_ctc_dependents": 2});
+        assert_eq!(
+            refused(lower_2025_edited(other_status, request, "Single", "Auto")).0,
+            "invariant_failed"
+        );
+    }
+
+    #[test]
+    fn federal_reported_when_reads_positive_values_and_raw_presence() {
+        let f8959 = "federal.form_8959.line_1.w2_box_1_used_as_box_5";
+        let ctc = "federal.schedule_8812.line_4.all_dependents_qualifying_children";
+        for year in [2024u16, 2025u16] {
+            for (jurisdiction, state_facts) in
+                [("US", json!({})), ("WA", json!({})), ("NY", json!({}))]
+            {
+                let negative = run(json!({
+                    "year": year, "jurisdiction": jurisdiction, "status": "Single",
+                    "naturals": {"w2_income": -5000}, "supplied_naturals": ["w2_income"],
+                    "state_facts": state_facts,
+                }));
+                assert_eq!(negative.outcome, "error", "a negative wage is refused");
+                assert_eq!(
+                    negative.error.as_ref().and_then(|e| e.field.as_deref()),
+                    Some("w2_income")
+                );
+                for (naturals, expected) in [
+                    (json!({"w2_income": 0}), vec![]),
+                    (json!({"w2_income": 0.01}), vec![f8959]),
+                    (json!({"w2_income": 40000}), vec![f8959]),
+                    (json!({"num_dependents": 0}), vec![]),
+                    (json!({"num_dependents": 2}), vec![ctc]),
+                    (
+                        json!({"num_dependents": 2, "num_ctc_dependents": null}),
+                        vec![ctc],
+                    ),
+                    (
+                        json!({"num_dependents": 2, "num_ctc_dependents": 0}),
+                        vec![],
+                    ),
+                    (
+                        json!({"num_dependents": 2, "num_ctc_dependents": 1}),
+                        vec![],
+                    ),
+                    (
+                        json!({"w2_income": 1, "num_dependents": 1}),
+                        vec![f8959, ctc],
+                    ),
+                ] {
+                    let supplied: Vec<String> = naturals
+                        .as_object()
+                        .unwrap()
+                        .iter()
+                        .filter(|(_, v)| !v.is_null())
+                        .map(|(k, _)| k.clone())
+                        .collect();
+                    let out = run(json!({
+                        "year": year, "jurisdiction": jurisdiction, "status": "Single",
+                        "naturals": naturals, "supplied_naturals": supplied,
+                        "state_facts": state_facts,
+                    }));
+                    assert_eq!(out.outcome, "ok", "{:?}", out.error);
+                    let federal: Vec<String> = out
+                        .assumptions
+                        .unwrap()
+                        .into_iter()
+                        .filter(|id| id.starts_with("federal."))
+                        .collect();
+                    let mut expected: Vec<String> =
+                        expected.iter().map(|s| (*s).to_owned()).collect();
+                    expected.sort();
+                    assert_eq!(federal, expected, "{year} {jurisdiction} {naturals}");
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn the_positive_predicate_is_strict_on_signed_amounts() {
+        let meter = WorkMeter::new(
+            crate::exact_limits::ExactLimits::default(),
+            crate::exact_limits::ExactLimits::default().set_work,
+        );
+        assert!(!exact_is_positive(&exact_from_i64(-5000, &meter)));
+        assert!(!exact_is_positive(&exact_from_i64(0, &meter)));
+        assert!(exact_is_positive(&exact_from_i64(1, &meter)));
+    }
+
+    #[test]
     fn invalid_derived_counts_refuse_with_the_derivation_id() {
-        let err = lower_2025(
-            json!({"integer": 0}),
+        let err = lower_2025_edited(
+            |manifest| manifest["federal"]["invariants"] = json!([]),
             json!({"num_dependents": 1, "num_ctc_dependents": 2}),
             "Married/Joint",
             "Auto",
         )
         .expect_err("negative");
         assert_eq!(err.kind, "invariant_failed");
-        assert_eq!(err.field, "ctc-other-dependents");
+        assert_eq!(err.field.as_deref(), Some("ctc-other-dependents"));
 
         use crate::fact_manifest::validate_manifest_against_graph;
         use crate::graph::Graph;
@@ -1488,7 +1770,7 @@ mod tests {
             .iter_mut()
             .find(|d| d["id"] == "ctc-other-dependents")
             .unwrap();
-        slot["value"] = json!({"concept": "wages"});
+        slot["value"] = json!({"concept": "business-income"});
         let sha = {
             use sha2::{Digest as _, Sha256};
             Sha256::digest(graph_json.as_bytes())
@@ -1500,17 +1782,17 @@ mod tests {
             validate_manifest_against_graph(&graph, &sha, &manifest.to_string()).unwrap();
         let limits = crate::exact_limits::ExactLimits::default();
         let meter = WorkMeter::new(limits, limits.set_work);
-        for wages in [json!(1.5), json!(-3)] {
+        for business in [json!(1.5), json!(-3)] {
             let request: ShadowRequest = serde_json::from_value(json!({
                 "year": 2025, "jurisdiction": "US", "status": "Single",
-                "naturals": {"w2_income": wages},
+                "naturals": {"self_employment_income": business},
             }))
             .unwrap();
             let err = Lowering::new(&validated, &request, FilingStatus::Single, &meter)
                 .err()
                 .expect("fractional or negative count refuses");
             assert_eq!(
-                (err.kind.as_str(), err.field.as_str()),
+                (err.kind.as_str(), err.field.as_deref().unwrap_or_default()),
                 ("invariant_failed", "ctc-other-dependents")
             );
         }
@@ -1534,7 +1816,7 @@ mod tests {
         )
         .expect_err("a Bool of 2 refuses");
         assert_eq!(
-            (err.kind.as_str(), err.field.as_str()),
+            (err.kind.as_str(), err.field.as_deref().unwrap_or_default()),
             ("invariant_failed", "eitc-eligible-determined")
         );
     }
@@ -1611,8 +1893,8 @@ mod tests {
             }));
             assert_eq!(override_attempt.outcome, "error");
             assert_eq!(
-                override_attempt.error.unwrap().field,
-                "schedule_eic_eligible"
+                override_attempt.error.unwrap().field.as_deref(),
+                Some("schedule_eic_eligible")
             );
         }
     }
@@ -1664,6 +1946,100 @@ mod tests {
                 let mut expected: Vec<String> = expected.into_iter().map(str::to_owned).collect();
                 expected.sort();
                 assert_eq!(assumptions, expected, "{year} {naturals}");
+            }
+        }
+    }
+
+    fn reported_ids(
+        jurisdiction: &str,
+        year: u16,
+        naturals: Value,
+        state_facts: Value,
+    ) -> Vec<String> {
+        let supplied: Vec<String> = naturals.as_object().unwrap().keys().cloned().collect();
+        let manifest = &authenticated_pair(year).unwrap().1;
+        let declared: BTreeSet<&str> = manifest.forms[jurisdiction]
+            .reported_when
+            .iter()
+            .map(|r| r.id.as_str())
+            .collect();
+        let out = run(json!({
+            "year": year, "jurisdiction": jurisdiction, "status": "Single",
+            "naturals": naturals, "supplied_naturals": supplied, "state_facts": state_facts
+        }));
+        assert_eq!(out.outcome, "ok", "{jurisdiction} {year}: {:?}", out.error);
+        out.assumptions
+            .unwrap()
+            .into_iter()
+            .filter(|id| declared.contains(id.as_str()))
+            .collect()
+    }
+
+    #[test]
+    fn reported_when_reads_normalized_values_and_supplied_state_facts() {
+        let ny_city = "ny.it201.city_resident_tax_not_included";
+        let ny_414h = "ny.it201.line_21.no_414h_contributions";
+        let mi_city = "mi.city_income_tax_not_included";
+        let mi_interest = "mi.schedule_1.line_10.us_obligation_interest_taxed";
+        let pa_wages = "pa.pa_40.line_1a.federal_wages";
+        for year in [2024u16, 2025u16] {
+            let cases: Vec<(&str, Value, Value, Vec<&str>)> = vec![
+                ("NY", json!({}), json!({}), vec![ny_city]),
+                (
+                    "NY",
+                    json!({"w2_income": 90000}),
+                    json!({}),
+                    vec![ny_city, ny_414h],
+                ),
+                (
+                    "NY",
+                    json!({"w2_income": 90000}),
+                    json!({"public_employee_414h_contributions": 0}),
+                    vec![ny_city],
+                ),
+                ("NY", json!({"w2_income": 0}), json!({}), vec![ny_city]),
+                ("MI", json!({"w2_income": 90000}), json!({}), vec![mi_city]),
+                (
+                    "MI",
+                    json!({"w2_income": 90000, "qualified_dividends": 500}),
+                    json!({}),
+                    vec![mi_city, mi_interest],
+                ),
+                (
+                    "MI",
+                    json!({"taxable_interest": 100}),
+                    json!({}),
+                    vec![mi_city, mi_interest],
+                ),
+                (
+                    "MI",
+                    json!({"taxable_interest": 100}),
+                    json!({"subtractions": 0}),
+                    vec![mi_city],
+                ),
+                (
+                    "MI",
+                    json!({"taxable_interest": 100}),
+                    json!({"subtractions": null}),
+                    vec![mi_city, mi_interest],
+                ),
+                ("PA", json!({"w2_income": 75000}), json!({}), vec![pa_wages]),
+                (
+                    "PA",
+                    json!({"w2_income": 75000}),
+                    json!({"state_wages": 0}),
+                    vec![],
+                ),
+                ("PA", json!({"taxable_interest": 100}), json!({}), vec![]),
+            ];
+            for (jurisdiction, naturals, state_facts, expected) in cases {
+                let mut expected: Vec<String> = expected.into_iter().map(str::to_owned).collect();
+                expected.sort();
+                assert_eq!(
+                    reported_ids(jurisdiction, year, naturals.clone(), state_facts.clone()),
+                    expected,
+                    "{jurisdiction} {year} {naturals} {state_facts}"
+                );
             }
         }
     }

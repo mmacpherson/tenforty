@@ -47,7 +47,9 @@ optional (NJ-1040 instructions p. 4; decision 8). `num_dependents` gives $1,500 
 `filer_65_or_older` and, on a joint return, `spouse_65_or_older` give $1,000
 each (line 7). `dependent_exemptions` is the line 13 total, used when it is
 higher than what the inputs establish, for the blind, disabled, veteran or
-student exemptions.
+student exemptions. `filer_blind`, or `spouse_blind` on a joint return, does
+not add the $1,000 blind exemption (line 8); the return records
+`nj.nj_1040.line_8.blind_exemption_not_applied` (OTS years too).
 
 ## Retirement exclusions (lines 28a to 28c)
 
@@ -85,6 +87,12 @@ partnership and S corporation income) total $3,000 or less (Worksheet D line
   raw caller checks it with `check_invariants(["nj_joint_pension_owner"])`;
   `evaluate_return` checks it always, though no public input reaches line
   20a.
+- **Federal retirement inputs.** A positive `taxable_ira_distributions` or
+  `taxable_pensions` is refused: line 20a has no input that carries it, and
+  the New Jersey taxable amount can differ from the federal one.
+  `social_security_benefits` does not reach the return (New Jersey has no
+  line for it), and `unemployment_compensation` does not either; the latter
+  records `state.retirement_income.not_applied`.
 - **Pensions (line 20a) and line 28a.** No public input carries pension,
   annuity or IRA income, so line 20a and line 28a are 0 and the whole maximum
   goes to line 28b. When Worksheet D's $3,000 test is met, this gives the same
@@ -241,6 +249,10 @@ The tests: `tests/ots_nj_gains_business_test.py` and
 
 ## Known gaps
 
+- **Filer someone can claim as a dependent**: the state's own rule for
+  such a filer was not researched and is not applied.
+  `filer_claimable_as_dependent`, or `spouse_claimable_as_dependent` on a
+  joint return, records `state.claimable_dependent.provision_not_researched`.
 - **Credit for income taxes paid to other jurisdictions** (line 44, Schedule
   NJ-COJ) is not a public input, so a resident who works in New York or
   Pennsylvania, a very common case, sees New Jersey tax before that credit.

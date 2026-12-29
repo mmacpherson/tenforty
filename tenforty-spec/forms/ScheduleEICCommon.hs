@@ -107,13 +107,16 @@ scheduleEIC params = form "us_schedule_eic" (eicYear params) $ do
 
   -- Step 5 earned income: Form 1040 line 1z plus any nontaxable combat pay
   -- elected on line 1i; Worksheet B adds Schedule SE line 3 less the
-  -- deductible part of SE tax (Schedule SE line 13, this spec's L11).
+  -- deductible part of SE tax (Schedule SE line 13, this spec's L11), for
+  -- each spouse's Schedule SE on a joint return.
   earnedIncome <-
     keyOutput "EARNED_INCOME" "earned_income" "Earned income (EIC Worksheet A line 1 / B line 4b)" $
       importForm us1040L1z
         .+. importForm us1040L1i
         .+. importForm usScheduleSeL3
         .-. importForm usScheduleSeL11
+        .+. importForm usScheduleSeBL3
+        .-. importForm usScheduleSeBL11
 
   -- Pub 596 Worksheet 1: interest (taxable and tax-exempt), ordinary
   -- dividends, capital gain net income, and net rent and royalty income.

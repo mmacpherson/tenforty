@@ -238,6 +238,13 @@ allows none if the spouse itemizes (Table 5), which no input says.
 
 Sizes are rough; the marginal rate is 4.75% to 9.9%.
 
+- **Filer someone can claim as a dependent**: the state's own rule for such
+  a filer was not researched and is not applied.
+  `filer_claimable_as_dependent`, or `spouse_claimable_as_dependent` on a
+  joint return, records
+  `state.claimable_dependent.provision_not_researched`. On the graph the
+  federal limit reaches this return only through the federal income tax it
+  subtracts.
 - **2025 kicker (surplus credit), OR-40 2025 line 32.** 9.863% of the
   filer's 2024 total Oregon personal income tax liability (tax before credits
   other than the credit for tax paid to another state; instructions, "Oregon
@@ -266,8 +273,11 @@ Sizes are rough; the marginal rate is 4.75% to 9.9%.
 - **Blindness and disability** (tenforty-s48h.120): the line 17b and 17d
   blind boxes ($1,200 or $1,000 each, about $105 of tax) and the severe
   disability and qualifying-disabled-child exemptions (lines 6a, 6b and 6d,
-  $249 or $256 each when federal AGI is $100,000 or less) have no input; tax
-  is overstated by those amounts when they apply.
+  $249 or $256 each when federal AGI is $100,000 or less) are not applied;
+  tax is overstated by those amounts when they apply. `filer_blind` or
+  `spouse_blind` records
+  `or.or_40.line_17.blind_standard_deduction_not_applied` and
+  `or.or_40.line_6.severe_disability_exemption_not_applied`.
 - **Credit for tax paid to other states** (tenforty-s48h.93), a Schedule OR-ASC
   standard credit: not computed; up to the Oregon tax on the income taxed
   elsewhere.

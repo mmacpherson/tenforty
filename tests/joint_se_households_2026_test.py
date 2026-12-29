@@ -263,7 +263,7 @@ def test_inventory():
 )
 def test_joint_se_return(row):
     """Check both Medicare components, Schedule SE and total tax or the precise refusal."""
-    from tenforty.graphlib import FilingStatus, Runtime
+    from tenforty.graphlib import FilingStatus
 
     loaded = load_development_year(2026)
     owner, boxes, profit, supplied = _read_case(row)
@@ -278,7 +278,7 @@ def test_joint_se_return(row):
     assert evaluate_development_return(loaded, req) == pytest.approx(
         float(row["F1040_L24a"]), abs=1e-8, rel=0
     )
-    runtime = Runtime(loaded.graph, FilingStatus.married_joint())
+    runtime = loaded.graph.runtime(FilingStatus.married_joint())
     for name, amount in admit_and_prepare(loaded, req).node_inputs.items():
         runtime.set(name, amount)
     for field, node in MIXED_LINES.items():

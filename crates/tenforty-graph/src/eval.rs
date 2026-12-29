@@ -259,6 +259,11 @@ impl<'g> Runtime<'g> {
         &self.cache
     }
 
+    #[cfg(feature = "python")]
+    pub(crate) fn trace_inputs(&self) -> &NodeMap<f64> {
+        &self.inputs
+    }
+
     pub fn input_value(&self, node_id: NodeId) -> Option<f64> {
         self.inputs.get(&node_id).copied()
     }
@@ -342,7 +347,11 @@ impl<'g, S, T, M> Runtime<'g, S, T, M> {
         std::mem::take(&mut self.cache)
     }
 
-    #[cfg(any(test, all(target_arch = "wasm32", feature = "exact-runtime-qa")))]
+    #[cfg(any(
+        test,
+        feature = "python",
+        all(target_arch = "wasm32", feature = "exact-runtime-qa")
+    ))]
     pub(crate) fn point_cache(&self) -> &NodeMap<S> {
         &self.cache
     }

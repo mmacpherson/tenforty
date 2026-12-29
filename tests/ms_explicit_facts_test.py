@@ -7,6 +7,7 @@ Evidence: ms-pr447-review-independent.md, source-only /root/ms447_source,
 import json
 
 import pytest
+from pydantic import ValidationError
 
 from tenforty import (
     evaluate_return,
@@ -188,8 +189,13 @@ def test_qss_needs_qualification_even_with_a_positive_dependent_count(
 
 @pytest.mark.parametrize("dependents", [-1, 0])
 def test_head_of_family_true_requires_an_actual_dependent(dependents):
-    """A supplied qualification cannot synthesize a dependency exemption."""
-    with pytest.raises(UnsupportedInputError) as failure:
+    """A supplied qualification cannot synthesize a dependency exemption.
+
+    A negative count never reaches the graph's own ms_80105_Dependents domain
+    check (fact_value_domain): the public model refuses it first.
+    """
+    expected = ValidationError if dependents < 0 else UnsupportedInputError
+    with pytest.raises(expected) as failure:
         evaluate_return(
             year=2025,
             state="MS",
@@ -200,8 +206,7 @@ def test_head_of_family_true_requires_an_actual_dependent(dependents):
             **ms_kwargs("graph"),
         )
     if dependents < 0:
-        assert failure.value.code == "fact_value_domain"
-        assert failure.value.identifier == "ms_80105_Dependents"
+        assert failure.value.errors()[0]["loc"] == ("num_dependents",)
     else:
         assert failure.value.code == "invariant_failed"
         assert failure.value.identifier == "ms_head_of_family_dependent"

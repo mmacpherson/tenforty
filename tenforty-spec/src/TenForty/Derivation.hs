@@ -94,11 +94,34 @@ releasedDerivations =
         (CAll [CTrue "eitc-eligibility", CPresent "eitc-child-count"])
         (QInteger 1)
         (QInteger 0),
+    -- Each spouse's own covered wages fill their own wage base once the
+    -- caller splits self-employment income by owner. Without the split,
+    -- household wages are one person's only on a return with one person.
     Derivation "se-filer-ss-wages" DerivedConcept "Dollars" $
       QIf
-        (CAll [CNonzero (QConcept "business-income"), CNot (CStatusIn [MarriedJoint])])
-        (QConcept "wages")
-        (QInteger 0),
+        (CPresent "filer-business-income")
+        (QConcept "filer-ss-wages")
+        ( QIf
+            (CAll [CNonzero (QConcept "business-income"), CNot (CStatusIn [MarriedJoint])])
+            (QConcept "wages")
+            (QInteger 0)
+        ),
+    -- Whether the caller split self-employment income by owner: then each
+    -- spouse's own covered wages are known, which Massachusetts line 11 reads.
+    Derivation "se-split" DerivedConcept "Bool" $
+      QIf (CPresent "filer-business-income") (QInteger 1) (QInteger 0),
+    Derivation "se-filer-profit" DerivedConcept "Dollars" $
+      QIf
+        (CPresent "filer-business-income")
+        (QConcept "filer-business-income")
+        (QConcept "business-income"),
+    -- The household business income every other reader sees is the sum
+    -- of the two owners' amounts once they are supplied.
+    Derivation "business-income" Normalize "Dollars" $
+      QIf
+        (CPresent "filer-business-income")
+        (QSubtract (QConcept "filer-business-income") (QSubtract (QInteger 0) (QConcept "spouse-business-income")))
+        (QConcept "business-income"),
     Derivation "ordinary-dividends" Normalize "Dollars" $
       QMax [QConcept "ordinary-dividends", QConcept "qualified-dividends"],
     Derivation "itemized-deductions" Normalize "Dollars" $

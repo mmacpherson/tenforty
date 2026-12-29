@@ -19,7 +19,8 @@ usSchedule2_2024 = form "us_schedule_2" 2024 $ do
       l1 .+. l2
 
   -- Part II: Other Taxes
-  l4 <- interior "L4" "self_employment_tax" $ importForm usScheduleSeL10
+  -- Line 4: the combined tax of both spouses' Schedules SE.
+  l4 <- keyOutput "L4" "self_employment_tax" "Self-employment tax from Schedule SE" $ importForm usScheduleSeL10 .+. importForm usScheduleSeBL10
   l5 <- keyInput "L5" "unreported_ss_medicare" "Social security and Medicare on unreported tip income from Form 4137"
   l6 <- keyInput "L6" "additional_tax_ira" "Additional tax on IRAs or other tax-favored accounts from Form 5329"
 
@@ -66,4 +67,4 @@ usSchedule2_2024 = form "us_schedule_2" 2024 $ do
   _l21 <-
     keyOutput "L21" "total_other_taxes" "Add lines 4 through 8 and 17" l18
 
-  outputs ["L3", "L18", "L21"]
+  outputs ["L3", "L4", "L18", "L21"]

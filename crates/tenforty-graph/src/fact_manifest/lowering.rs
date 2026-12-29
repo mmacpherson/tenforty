@@ -1,4 +1,4 @@
-//! Federal input lowering declared in the manifest (manifest version 3).
+//! Federal input lowering declared in the manifest (manifest version 4).
 //!
 //! `derivations` holds the closed expressions that compute derived and
 //! normalized concepts and internal federal quantities; `federal.facts` binds
@@ -94,6 +94,8 @@ enum RawCondition {
 pub(super) struct RawFederal {
     write: RawWriteRule,
     facts: Vec<RawFederalFact>,
+    pub(super) reported_when: Vec<super::reporting::RawReportedWhen>,
+    pub(super) invariants: Vec<super::reporting::RawInputInvariant>,
 }
 
 #[derive(Deserialize)]

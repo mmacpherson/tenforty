@@ -13,7 +13,10 @@ from tests.fixtures.ots_reference import evaluate_return
 from tests.fixtures.required_facts import credit_neutral_facts
 from tests.parity.state_parity_policy import (
     NY_HOUSEHOLD_CREDIT_TABLE_1,
+    NY_HOUSEHOLD_CREDIT_TABLE_3,
+    RAW_FORM_SIGNATURES,
     SIGNATURES,
+    ny_table_3_printed_credit,
     unexcused_parity_violations,
 )
 
@@ -515,6 +518,30 @@ def _tax_effect_bound_2025(graph_taxable, ots_taxable):
     return 0.37, 50.0
 
 
+def _graph_elderly_credit(common: dict) -> float:
+    """Return the graph's Schedule R credit, which OTS does not compute.
+
+    OTS takes Schedule 3 line 6d only as an input and tenforty sends none, so
+    OTS's total tax is the graph's plus this credit wherever it is positive
+    (a 65-or-older filer whose small tax the credit offsets). The adjustment
+    holds only where no other credit competes for the tax: these returns have
+    no dependents, education, care or foreign-tax inputs. The credit is 0
+    without an age box and never exceeds Form 1040 line 18.
+    """
+    from tenforty.backends.graph import SCHEDULE_R_CREDIT_NODE, GraphBackend
+    from tenforty.models import TaxReturnInput
+
+    competing = {"num_dependents", "num_ctc_dependents", "dependent_care_expenses"}
+    assert not competing & {key for key, value in common.items() if value}
+    evaluator, _ = GraphBackend()._create_evaluator(TaxReturnInput(**common))
+    credit = evaluator.eval(SCHEDULE_R_CREDIT_NODE)
+    if not (common.get("filer_65_or_older") or common.get("spouse_65_or_older")):
+        assert credit == 0
+    tax = evaluator.eval("us_1040_L18_total_tax_before_credits")
+    assert 0 <= credit <= max(0.0, tax) + EXACT_TOLERANCE
+    return credit
+
+
 @pytest.mark.requires_ots
 @given(
     year=st.sampled_from([2024, 2025]),
@@ -526,6 +553,8 @@ def _tax_effect_bound_2025(graph_taxable, ots_taxable):
     itemize=st.booleans(),
     filer_65_or_older=st.booleans(),
     spouse_65_or_older=st.booleans(),
+    filer_blind=st.booleans(),
+    spouse_blind=st.booleans(),
     qualified_tips=st.integers(0, 30_000),
     qualified_overtime=st.integers(0, 30_000),
     vehicle_loan_interest=st.integers(0, 15_000),
@@ -540,6 +569,8 @@ def _tax_effect_bound_2025(graph_taxable, ots_taxable):
     itemize=True,
     filer_65_or_older=False,
     spouse_65_or_older=False,
+    filer_blind=False,
+    spouse_blind=False,
     qualified_tips=0,
     qualified_overtime=0,
     vehicle_loan_interest=0,
@@ -552,6 +583,8 @@ def _tax_effect_bound_2025(graph_taxable, ots_taxable):
     itemize=True,
     filer_65_or_older=False,
     spouse_65_or_older=False,
+    filer_blind=False,
+    spouse_blind=False,
     qualified_tips=0,
     qualified_overtime=0,
     vehicle_loan_interest=0,
@@ -564,6 +597,8 @@ def _tax_effect_bound_2025(graph_taxable, ots_taxable):
     itemize=False,
     filer_65_or_older=False,
     spouse_65_or_older=False,
+    filer_blind=False,
+    spouse_blind=False,
     qualified_tips=0,
     qualified_overtime=0,
     vehicle_loan_interest=4_500,
@@ -576,6 +611,8 @@ def _tax_effect_bound_2025(graph_taxable, ots_taxable):
     itemize=False,
     filer_65_or_older=False,
     spouse_65_or_older=False,
+    filer_blind=False,
+    spouse_blind=False,
     qualified_tips=0,
     qualified_overtime=0,
     vehicle_loan_interest=5_000,
@@ -590,6 +627,8 @@ def _tax_effect_bound_2025(graph_taxable, ots_taxable):
     itemize=False,
     filer_65_or_older=False,
     spouse_65_or_older=False,
+    filer_blind=False,
+    spouse_blind=False,
     qualified_tips=0,
     qualified_overtime=0,
     vehicle_loan_interest=1,
@@ -602,6 +641,8 @@ def _tax_effect_bound_2025(graph_taxable, ots_taxable):
     itemize=True,
     filer_65_or_older=False,
     spouse_65_or_older=False,
+    filer_blind=False,
+    spouse_blind=False,
     qualified_tips=0,
     qualified_overtime=0,
     vehicle_loan_interest=1,
@@ -618,11 +659,13 @@ def test_obbba_inputs_parity(
     itemize,
     filer_65_or_older,
     spouse_65_or_older,
+    filer_blind,
+    spouse_blind,
     qualified_tips,
     qualified_overtime,
     vehicle_loan_interest,
 ):
-    """SALT, the age-65 boxes and 2025 Schedule 1-A agree across backends.
+    """SALT, the age-65 and blind boxes and 2025 Schedule 1-A agree across backends.
 
     Where an OTS 2025 defect changes the deduction OTS takes (MFS SALT between
     $250,000 and $500,000; car loan line 28/29; MFS car loan), the return is still
@@ -635,6 +678,7 @@ def test_obbba_inputs_parity(
     """
     married = filing_status in ("Married/Joint", "Married/Sep")
     spouse = spouse_65_or_older and married
+    spouse_is_blind = spouse_blind and married
     tips = min(qualified_tips, w2_income) if year == 2025 else 0
     overtime = min(qualified_overtime, w2_income - tips) if year == 2025 else 0
     common = dict(
@@ -645,17 +689,22 @@ def test_obbba_inputs_parity(
         standard_or_itemized="Itemized" if itemize else "Auto",
         filer_65_or_older=filer_65_or_older,
         spouse_65_or_older=spouse,
+        filer_blind=filer_blind,
+        spouse_blind=spouse_is_blind,
         qualified_tips=tips,
         qualified_overtime=overtime,
         vehicle_loan_interest=vehicle_loan_interest if year == 2025 else 0,
     )
+    if filing_status == "Married/Sep":
+        common["lived_with_spouse"] = False
     ots = evaluate_return(**common, backend="ots")
     graph = evaluate_return(**common, backend="graph", allow_unvalidated=True)
+    elderly_credit = _graph_elderly_credit(common)
 
     shortfall = 0.0
     if year == 2025:
         std = _STD_2025[filing_status] + _AGE_BOX_2025[filing_status] * (
-            filer_65_or_older + spouse
+            filer_65_or_older + spouse + filer_blind + spouse_is_blind
         )
         shortfall = _ots_deduction_shortfall_2025(common, std)
 
@@ -681,10 +730,11 @@ def test_obbba_inputs_parity(
         tax_effect = 0.0
     low = min(0.0, tax_effect) - tolerance
     high = max(0.0, tax_effect) + tolerance
-    diff = ots.federal_total_tax - graph.federal_total_tax
+    diff = ots.federal_total_tax - graph.federal_total_tax - elderly_credit
     assert low <= diff <= high, (
         f"Tax diff ${diff:.2f} for {common} (OTS=${ots.federal_total_tax:.2f}, "
-        f"Graph=${graph.federal_total_tax:.2f}, shortfall {shortfall})"
+        f"Graph=${graph.federal_total_tax:.2f}, shortfall {shortfall}, "
+        f"credit for the elderly {elderly_credit:.2f})"
     )
 
 
@@ -2081,7 +2131,7 @@ def test_parity_findings_are_unique_tracked_and_ots_ones_staged_and_witnessed():
     An OTS finding needs a staged upstream report naming it and a strict-xfail
     legal-value witness of its own in this file.
     """
-    finding_ids = [defect.finding_id for defect in SIGNATURES]
+    finding_ids = [defect.finding_id for defect in SIGNATURES + RAW_FORM_SIGNATURES]
     assert len(finding_ids) == len(set(finding_ids))
     reports = (
         Path(__file__).parents[2] / "docs" / "upstream-ots-reports.md"
@@ -2096,6 +2146,12 @@ def test_parity_findings_are_unique_tracked_and_ots_ones_staged_and_witnessed():
             assert f'reason="{defect.finding_id}' in this_file, defect
         else:
             assert defect.tracking.startswith("tenforty-"), defect
+    for defect in RAW_FORM_SIGNATURES:
+        number = defect.tracking.removeprefix("upstream report ")
+        assert number.isdigit(), defect
+        assert f"## {number}. " in reports, defect
+        assert defect.finding_id in reports, defect
+        assert f'reason="{defect.finding_id}' in this_file, defect
 
 
 # CA Form 540 line 31: "If your taxable income on line 19 is $100,000 or less,
@@ -2279,11 +2335,14 @@ NY_TABLE_2_TWO_PERSON_CEILINGS = (
 )
 
 
-def _ots_ny_line_40(year, status, wages, household_size):
-    """OTS IT-201 line 40 for a W-2-only return of the given household size.
+def _ots_ny_state(year, status, wages, household_size):
+    """OTS IT-201 lines for a W-2-only return of the given household size.
 
     Goes through ``evaluate_form`` so OTS's ``Exemptions`` (its household
-    count) can be set: the typed map does not pass it (tenforty-r91.5).
+    count) can be set: the typed map does not pass it (tenforty-r91.5). Line
+    36 is set to 0 explicitly: the 2018-2020 input default otherwise enters
+    $2,000 of dependent exemptions. A wrong line 19 fails outright, so a strict
+    xfail cannot absorb it.
     """
     from tests.fixtures.ots_reference import evaluate_form
 
@@ -2293,10 +2352,16 @@ def _ots_ny_line_40(year, status, wages, household_size):
         "US_1040",
         "NY_IT201",
         {"Status": status, wage_line: wages},
-        {"Exemptions": household_size},
+        {"Exemptions": household_size, "L36": 0},
     )["state"]
-    assert state["L19"] == wages
-    return state.get("L40", 0.0)
+    if state["L19"] != wages:
+        pytest.fail(f"OTS line 19 is {state['L19']}, not the ${wages} of wages")
+    return state
+
+
+def _ots_ny_line_40(year, status, wages, household_size):
+    """OTS IT-201 line 40; see ``_ots_ny_state``."""
+    return _ots_ny_state(year, status, wages, household_size).get("L40", 0.0)
 
 
 @pytest.mark.requires_ots
@@ -2352,6 +2417,173 @@ def test_ots_ny_single_line_46_at_household_credit_ceilings(year, wages, total_t
         year=year, state="NY", filing_status="Single", w2_income=wages, backend="ots"
     )
     assert result.state_total_tax == pytest.approx(total_tax, abs=0.5)
+
+
+# NY household credit table 3 (married filing separately), IT-201-I p.12 (2024
+# and 2025; the same cells in every IT-201-I from 2018) and p.13 notes 3 and 5:
+# table 2 halved and rounded to whole dollars, plus $8, $5 or $3 for each
+# person over seven. Published table rows, transcribed in
+# docs/validation/derivations/ny-household-credit-table-3.md and held in
+# NY_HOUSEHOLD_CREDIT_TABLE_3. Each probe is a federal AGI inside a row, clear
+# of both ceilings. A separate household counts you and your spouse, so it
+# starts at column 2.
+(NY_TABLE_3_DEFECT,) = (
+    defect
+    for defect in RAW_FORM_SIGNATURES
+    if defect.finding_id == "NY-OTS-HOUSEHOLD-CREDIT-TABLE-3"
+)
+NY_TABLE_3_PROBES = (4_000, 5_500, 6_500, 13_000, 21_000, 23_500, 26_500, 30_000)
+NY_TABLE_3_HOUSEHOLDS = range(2, 10)
+
+
+def _ny_table_3_case(year, wages, household_size):
+    return {
+        "form": "NY_IT201",
+        "year": year,
+        "status": "Married/Sep",
+        "federal_agi": wages,
+        "household": household_size,
+    }
+
+
+def _ny_table_3_ots_delta(year, wages, household_size):
+    """Return the signature's OTS-minus-printed line 40 delta for one cell (0 if none)."""
+    model = NY_TABLE_3_DEFECT.signature(_ny_table_3_case(year, wages, household_size))
+    return model["L40"].minimum if model else 0.0
+
+
+def _ny_table_3_cells(*, ots_differs):
+    return [
+        pytest.param(year, wages, household, id=f"{year}-{wages}-{household}")
+        for year in NY_HOUSEHOLD_CREDIT_OTS_YEARS
+        for wages in NY_TABLE_3_PROBES
+        for household in NY_TABLE_3_HOUSEHOLDS
+        if (_ny_table_3_ots_delta(year, wages, household) != 0.0) == ots_differs
+    ]
+
+
+NY_HOUSEHOLD_CREDIT_TABLE_3_XFAIL = pytest.mark.xfail(
+    reason="NY-OTS-HOUSEHOLD-CREDIT-TABLE-3 (upstream report 29): OTS computes table 3 "
+    "as column 1 plus $8, $5 or $3 a person, not the printed rounded amounts",
+    strict=True,
+    raises=AssertionError,
+)
+
+
+def test_ny_table_3_signature_is_raw_form_only():
+    """The table 3 signature grants typed parity returns nothing.
+
+    It lives in RAW_FORM_SIGNATURES, not SIGNATURES, and its model is empty
+    for a typed parity case.
+    """
+    assert all(
+        defect.finding_id != NY_TABLE_3_DEFECT.finding_id for defect in SIGNATURES
+    )
+    typed = {"state": "NY", "year": 2024, "status": "Married/Sep", "w2": 13_000}
+    assert NY_TABLE_3_DEFECT.signature(typed) == {}
+    assert NY_TABLE_3_DEFECT.signature(NY_TABLE_3_DEFECT.witness)
+    assert NY_TABLE_3_DEFECT.tracking == "upstream report 29"
+
+
+def test_ny_table_3_signature_leaves_row_ceilings_and_other_statuses_alone():
+    """Ceilings are report 28's; other statuses and households of one are out."""
+    for ceiling, _, _ in NY_HOUSEHOLD_CREDIT_TABLE_3:
+        assert NY_TABLE_3_DEFECT.signature(_ny_table_3_case(2025, ceiling, 5)) == {}
+    single = {**_ny_table_3_case(2025, 13_000, 5), "status": "Single"}
+    assert NY_TABLE_3_DEFECT.signature(single) == {}
+    assert NY_TABLE_3_DEFECT.signature(_ny_table_3_case(2025, 13_000, 1)) == {}
+    assert NY_TABLE_3_DEFECT.signature(_ny_table_3_case(2017, 13_000, 5)) == {}
+
+
+@pytest.mark.requires_ots
+@pytest.mark.parametrize(
+    ("year", "wages", "household_size"), _ny_table_3_cells(ots_differs=False)
+)
+def test_ots_ny_separate_household_credit_on_unrounded_table_3_cells(
+    year, wages, household_size
+):
+    """Table 3 cells where the signature models no defect: OTS gives the printed cell.
+
+    The control for the strict xfails below: it shows the line 40 probe works,
+    so they fail on the cell alone.
+    """
+    printed = ny_table_3_printed_credit(wages, household_size)
+    assert _ots_ny_line_40(year, "Married/Sep", wages, household_size) == printed
+
+
+@pytest.mark.requires_ots
+@pytest.mark.parametrize(
+    ("year", "wages", "household_size"), _ny_table_3_cells(ots_differs=True)
+)
+def test_ots_ny_table_3_signature_is_exact(year, wages, household_size):
+    """On every modeled cell, OTS's line 40 is the printed cell plus the signature."""
+    printed = ny_table_3_printed_credit(wages, household_size)
+    delta = _ny_table_3_ots_delta(year, wages, household_size)
+    observed = _ots_ny_line_40(year, "Married/Sep", wages, household_size)
+    assert observed == printed + delta
+
+
+@NY_HOUSEHOLD_CREDIT_TABLE_3_XFAIL
+@pytest.mark.requires_ots
+@pytest.mark.parametrize(
+    ("year", "wages", "household_size"), _ny_table_3_cells(ots_differs=True)
+)
+def test_ots_ny_separate_household_credit_is_the_printed_table_3_amount(
+    year, wages, household_size
+):
+    """Table 3, Married/Sep: line 40 is the printed whole-dollar amount.
+
+    Any amount other than the printed cell or the signature's recorded OTS
+    amount fails outright rather than counting as this defect.
+    """
+    printed = ny_table_3_printed_credit(wages, household_size)
+    recorded = printed + _ny_table_3_ots_delta(year, wages, household_size)
+    observed = _ots_ny_line_40(year, "Married/Sep", wages, household_size)
+    if observed not in (printed, recorded):
+        pytest.fail(
+            f"OTS line 40 is {observed}: neither the printed {printed} nor the "
+            f"recorded OTS amount {recorded}"
+        )
+    assert observed == printed
+
+
+# Each tuple: wages, household, line 46. Line 38 is wages less the $8,000
+# standard deduction (IT-201-I p.11); NYS tax table rows (Single or married
+# filing separately): 5,000-5,050 $201; 18,500-18,550 $854; 22,000-22,050
+# $1,047; 13,000-13,050 $554. Table 3 credits $60, $35, $25 + 2 x $3 = $31 and
+# $45. The derivation document has the arithmetic. Line 39 exceeds both
+# credits in every case, so OTS's line 46 is the printed line 46 less the
+# signature's line 40 delta.
+NY_TABLE_3_LINE_46 = [(13_000, 5, 141), (26_500, 7, 819), (30_000, 9, 1_016)]
+
+
+@pytest.mark.requires_ots
+@pytest.mark.parametrize("year", [2024, 2025])
+def test_ots_ny_separate_line_46_on_an_unrounded_table_3_cell(year):
+    """Wages $21,000, household of four: $554 less table 3's $45 is $509."""
+    line_46 = _ots_ny_state(year, "Married/Sep", 21_000, 4)["L46"]
+    assert line_46 == pytest.approx(509, abs=0.5)
+
+
+@NY_HOUSEHOLD_CREDIT_TABLE_3_XFAIL
+@pytest.mark.requires_ots
+@pytest.mark.parametrize("year", [2024, 2025])
+@pytest.mark.parametrize(("wages", "household_size", "total_tax"), NY_TABLE_3_LINE_46)
+def test_ots_ny_separate_line_46_uses_the_printed_table_3_amount(
+    year, wages, household_size, total_tax
+):
+    """Married/Sep, spouse with no AGI: line 46 is line 39 less the printed credit."""
+    recorded = total_tax - _ny_table_3_ots_delta(year, wages, household_size)
+    line_46 = _ots_ny_state(year, "Married/Sep", wages, household_size)["L46"]
+    if not (
+        line_46 == pytest.approx(total_tax, abs=0.5)
+        or line_46 == pytest.approx(recorded, abs=0.5)
+    ):
+        pytest.fail(
+            f"OTS line 46 is {line_46}: neither the printed {total_tax} nor the "
+            f"recorded OTS amount {recorded}"
+        )
+    assert line_46 == pytest.approx(total_tax, abs=0.5)
 
 
 # OTS mapping defects (ours). Each asserts the form's figure on the OTS backend,

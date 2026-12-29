@@ -92,6 +92,7 @@ executable tenforty-compile
     DCFormD40_2025
     DEFormPITRES_2024
     DEFormPITRES_2025
+    FederalReportedAssumptions
     FederalTaxTable
     FLNoTax_2024
     FLNoTax_2025
@@ -110,6 +111,7 @@ executable tenforty-compile
     IndianaFormIT40
     INFormIT40_2024
     INFormIT40_2025
+    INFormIT40_2026
     KSFormK40_2024
     KSFormK40_2025
     KYForm740_2024
@@ -150,6 +152,7 @@ executable tenforty-compile
     NHDP10_2025
     NJ1040_2024
     NJ1040_2025
+    NJ1040_2026
     NMPIT1_2024
     NMPIT1_2025
     NorthCarolinaD400
@@ -169,6 +172,8 @@ executable tenforty-compile
     PA40_2024
     PA40_2025
     PA40Common
+    Refundable2026
+    ReportedAssumptions
     RIForm1040_2024
     RIForm1040_2025
     SCForm1040_2024
@@ -177,6 +182,7 @@ executable tenforty-compile
     SDNoTax_2024
     SDNoTax_2025
     SeparateSpouseDeduction
+    SocialSecurityWorksheet
     StateTaxTable
     Tables2024
     Tables2025
@@ -307,24 +313,31 @@ executable tenforty-compile
     USForm8959_2026
     USForm8960_2024
     USForm8960_2025
+    USForm8960_2026
     USForm8995_2024
     USForm8995_2025
+    USForm8995_2026
     USSchedule1_2024
     USSchedule1_2025
     USSchedule1A_2025
+    USSchedule1A_2026
     USSchedule2_2024
     USSchedule2_2025
     USSchedule3_2024
     USSchedule3_2025
     USScheduleA_2024
     USScheduleA_2025
+    USScheduleA_2026
     USScheduleB_2024
     USScheduleB_2025
     USScheduleD_2024
     USScheduleD_2025
+    USScheduleD_2026
     USScheduleEIC_2024
     USScheduleEIC_2025
     USScheduleEIC_2026
+    USScheduleR
+    USScheduleR_2026
     USScheduleSE_2024
     USScheduleSE_2025
     USScheduleSE_2026
@@ -332,6 +345,7 @@ executable tenforty-compile
     UTTC40_2025
     VAForm760_2024
     VAForm760_2025
+    VAForm760_2026
     VirginiaForm760
     VTIN111_2024
     VTIN111_2025
@@ -424,6 +438,7 @@ test-suite tenforty-spec-test
     FederalChains2026
     FederalChainsSpec2026
     FederalLoweringSpec
+    FederalReportedAssumptions
     FederalTaxTable
     FederalTaxTable2026Spec
     FLNoTax_2024
@@ -450,6 +465,7 @@ test-suite tenforty-spec-test
     IndianaFormIT40
     INFormIT40_2024
     INFormIT40_2025
+    INFormIT40_2026
     InvestmentHouseholds2026
     JointWages2026
     JointWagesSpec2026
@@ -493,6 +509,7 @@ test-suite tenforty-spec-test
     NHDP10_2025
     NJ1040_2024
     NJ1040_2025
+    NJ1040_2026
     NMPIT1_2024
     NMPIT1_2025
     NorthCarolinaD400
@@ -516,6 +533,9 @@ test-suite tenforty-spec-test
     PA40_2025
     PA40Common
     ReferenceEvaluator
+    Refundable2026
+    RefundableSpec2026
+    ReportedAssumptions
     RIForm1040_2024
     RIForm1040_2025
     SaverHouseholds2026
@@ -528,6 +548,7 @@ test-suite tenforty-spec-test
     SEHouseholds2026
     SeparateSpouseDeduction
     SeparateWages2026
+    SocialSecurityWorksheet
     StateTaxTable
     Tables2024
     Tables2025
@@ -658,24 +679,31 @@ test-suite tenforty-spec-test
     USForm8959_2026
     USForm8960_2024
     USForm8960_2025
+    USForm8960_2026
     USForm8995_2024
     USForm8995_2025
+    USForm8995_2026
     USSchedule1_2024
     USSchedule1_2025
     USSchedule1A_2025
+    USSchedule1A_2026
     USSchedule2_2024
     USSchedule2_2025
     USSchedule3_2024
     USSchedule3_2025
     USScheduleA_2024
     USScheduleA_2025
+    USScheduleA_2026
     USScheduleB_2024
     USScheduleB_2025
     USScheduleD_2024
     USScheduleD_2025
+    USScheduleD_2026
     USScheduleEIC_2024
     USScheduleEIC_2025
     USScheduleEIC_2026
+    USScheduleR
+    USScheduleR_2026
     USScheduleSE_2024
     USScheduleSE_2025
     USScheduleSE_2026
@@ -683,6 +711,7 @@ test-suite tenforty-spec-test
     UTTC40_2025
     VAForm760_2024
     VAForm760_2025
+    VAForm760_2026
     VirginiaForm760
     VTIN111_2024
     VTIN111_2025

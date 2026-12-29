@@ -11,6 +11,11 @@
             "year": 2025
         },
         {
+            "form": "us_schedule_se_b",
+            "line": "L10",
+            "year": 2025
+        },
+        {
             "form": "us_form_8959",
             "line": "L18",
             "year": 2025
@@ -108,7 +113,6 @@
         },
         "16": {
             "id": 16,
-            "name": "L4_self_employment_tax",
             "op": {
                 "form": "us_schedule_se",
                 "line": "L10",
@@ -118,31 +122,30 @@
         },
         "17": {
             "id": 17,
-            "name": "L8_8959",
             "op": {
-                "form": "us_form_8959",
-                "line": "L18",
+                "form": "us_schedule_se_b",
+                "line": "L10",
                 "type": "import",
                 "year": 2025
             }
         },
         "18": {
             "id": 18,
-            "name": "L8_8960",
+            "name": "L4_self_employment_tax",
             "op": {
-                "form": "us_form_8960",
-                "line": "L17",
-                "type": "import",
-                "year": 2025
+                "left": 16,
+                "right": 17,
+                "type": "add"
             }
         },
         "19": {
             "id": 19,
-            "name": "L8_additional_medicare_niit",
+            "name": "L8_8959",
             "op": {
-                "left": 17,
-                "right": 18,
-                "type": "add"
+                "form": "us_form_8959",
+                "line": "L18",
+                "type": "import",
+                "year": 2025
             }
         },
         "2": {
@@ -154,25 +157,28 @@
         },
         "20": {
             "id": 20,
+            "name": "L8_8960",
             "op": {
-                "left": 16,
-                "right": 1,
-                "type": "add"
+                "form": "us_form_8960",
+                "line": "L17",
+                "type": "import",
+                "year": 2025
             }
         },
         "21": {
             "id": 21,
+            "name": "L8_additional_medicare_niit",
             "op": {
-                "left": 20,
-                "right": 2,
+                "left": 19,
+                "right": 20,
                 "type": "add"
             }
         },
         "22": {
             "id": 22,
             "op": {
-                "left": 21,
-                "right": 3,
+                "left": 18,
+                "right": 1,
                 "type": "add"
             }
         },
@@ -180,7 +186,7 @@
             "id": 23,
             "op": {
                 "left": 22,
-                "right": 4,
+                "right": 2,
                 "type": "add"
             }
         },
@@ -188,7 +194,7 @@
             "id": 24,
             "op": {
                 "left": 23,
-                "right": 19,
+                "right": 3,
                 "type": "add"
             }
         },
@@ -196,7 +202,7 @@
             "id": 25,
             "op": {
                 "left": 24,
-                "right": 5,
+                "right": 4,
                 "type": "add"
             }
         },
@@ -204,7 +210,7 @@
             "id": 26,
             "op": {
                 "left": 25,
-                "right": 6,
+                "right": 21,
                 "type": "add"
             }
         },
@@ -212,7 +218,7 @@
             "id": 27,
             "op": {
                 "left": 26,
-                "right": 7,
+                "right": 5,
                 "type": "add"
             }
         },
@@ -220,7 +226,7 @@
             "id": 28,
             "op": {
                 "left": 27,
-                "right": 8,
+                "right": 6,
                 "type": "add"
             }
         },
@@ -228,7 +234,7 @@
             "id": 29,
             "op": {
                 "left": 28,
-                "right": 9,
+                "right": 7,
                 "type": "add"
             }
         },
@@ -243,7 +249,7 @@
             "id": 30,
             "op": {
                 "left": 29,
-                "right": 10,
+                "right": 8,
                 "type": "add"
             }
         },
@@ -251,7 +257,7 @@
             "id": 31,
             "op": {
                 "left": 30,
-                "right": 11,
+                "right": 9,
                 "type": "add"
             }
         },
@@ -259,21 +265,37 @@
             "id": 32,
             "op": {
                 "left": 31,
-                "right": 12,
+                "right": 10,
                 "type": "add"
             }
         },
         "33": {
             "id": 33,
-            "name": "L18_part2_subtotal",
             "op": {
                 "left": 32,
-                "right": 13,
+                "right": 11,
                 "type": "add"
             }
         },
         "34": {
             "id": 34,
+            "op": {
+                "left": 33,
+                "right": 12,
+                "type": "add"
+            }
+        },
+        "35": {
+            "id": 35,
+            "name": "L18_part2_subtotal",
+            "op": {
+                "left": 34,
+                "right": 13,
+                "type": "add"
+            }
+        },
+        "36": {
+            "id": 36,
             "op": {
                 "type": "literal",
                 "value": {
@@ -282,12 +304,12 @@
                 }
             }
         },
-        "35": {
-            "id": 35,
+        "37": {
+            "id": 37,
             "name": "L21_total_other_taxes",
             "op": {
-                "left": 33,
-                "right": 34,
+                "left": 35,
+                "right": 36,
                 "type": "add"
             }
         },
@@ -335,9 +357,10 @@
         }
     },
     "outputs": [
-        33,
         35,
-        15
+        37,
+        15,
+        18
     ],
     "tables": {}
 }

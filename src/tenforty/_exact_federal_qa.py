@@ -43,11 +43,22 @@ _DERIVED = frozenset(
         "schedule_eic_qualifying_children",
         "schedule_eic_eligible",
         "schedule_se_ss_wages",
+        "schedule_se_filer_profit",
         "itemized_amt_difference",
     }
 )
 _FIXED = frozenset(
-    {"standard_or_itemized", "filer_65_or_older", "spouse_65_or_older", "qbi_is_sstb"}
+    {
+        "standard_or_itemized",
+        "filer_65_or_older",
+        "spouse_65_or_older",
+        "filer_blind",
+        "spouse_blind",
+        "filer_claimable_as_dependent",
+        "spouse_claimable_as_dependent",
+        "lived_with_spouse",
+        "qbi_is_sstb",
+    }
 )
 _AMOUNTS = frozenset(NATURAL_TO_NODES) - _DERIVED - _FIXED
 _OUTPUTS = {value: key for key, value in FEDERAL_OUTPUT_NODES.items()}
@@ -197,22 +208,38 @@ def _details(model: TaxReturnInput) -> dict:
         "deduction_choice": int(DEDUCTION_CHOICE_ENCODING[model.standard_or_itemized]),
         "filer_65": model.filer_65_or_older,
         "spouse_65": model.spouse_65_or_older,
+        "filer_blind": model.filer_blind,
+        "spouse_blind": model.spouse_blind,
+        "filer_claimable": model.filer_claimable_as_dependent,
+        "spouse_claimable": model.spouse_claimable_as_dependent,
+        "lived_with_spouse": bool(model.lived_with_spouse),
         "sstb": model.qbi_is_sstb,
+        "split": model.splits_self_employment,
     }
 
 
+def _amount(value: float | None) -> float:
+    return 0.0 if value is None else value
+
+
 def _raw(model: TaxReturnInput, names, original_ordinary: float) -> list:
-    return [
-        [
-            name,
-            _bits(
-                original_ordinary
-                if name == "ordinary_dividends"
-                else getattr(model, name)
-            ),
-        ]
-        for name in sorted(names)
-    ]
+    """List the raw amounts, and on a return split by spouse the filer's own two.
+
+    The preparation computes the household business income from the pair, as
+    the model does, so a split return sends no household total; it reads the
+    filer's covered wages as given.
+    """
+    values = {
+        name: original_ordinary
+        if name == "ordinary_dividends"
+        else _amount(getattr(model, name))
+        for name in names
+    }
+    if model.splits_self_employment:
+        values.pop("self_employment_income", None)
+        values["schedule_se_filer_profit"] = model.filer_self_employment_income
+        values["schedule_se_ss_wages"] = _amount(model.filer_social_security_wages)
+    return [[name, _bits(values[name])] for name in sorted(values)]
 
 
 def solve_row(

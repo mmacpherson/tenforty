@@ -30,6 +30,11 @@ calculating US taxes.
    a OTS input file. The function returns the text of the output file generated
    by OTS.
 
+   Each OTS program expects a process to itself. Before every call,
+   `_evaluate_form` puts the program's file-scope variables back to their
+   initial values, so a call's result does not depend on the calls before it
+   ([docs/ots-patches.md](ots-patches.md#fresh-process-state-is-restored-in-the-binding-not-patched)).
+
 2. The middle layer is responsible for mapping "line-level" data into valid OTS
    input files, and for parsing OTS output files back into line-level data.
    Like the real-life forms, OTS' input files are specified in terms of the
@@ -166,6 +171,67 @@ Local developer workflow:
 - `make spec-lint` runs `hlint` and prints suggestions (non-blocking).
 - `make spec-lint-strict` runs `hlint` and fails on any hints.
 
+### Distribution isolation and 2026 activation
+
+The Python release index currently names 149 JSON assets for 2024 and
+2025. The wheel and source distribution carry the same files under
+`tenforty/forms/` and `src/tenforty/forms/`, respectively. Both exclude the
+2026 development graph and manifest, their tables, the preparation and
+solver fixtures, and the independent cases. Neither defines a CLI.
+
+| Artifact | Engine contents relevant to development |
+| --- | --- |
+| Graph wheel, including graph-only | The compiled graph extension exposes `Runtime._decision_trace`, `_ExactRuntime._decision_trace`, `_ExactRuntime._planning_rate`, `_ExactRuntime._planning_rates` and `_ExactRuntime._solve_2026`. These methods operate on a supplied graph. |
+| Source distribution | `crates/tenforty-graph/src/decisions.rs`, `python.rs`, `python_exact.rs` and `exact_runtime/solver/development.rs` provide those methods when built with graph support. |
+| Browser package and Pages | The WASM runtime and the 2024 and 2025 graph and manifest pairs. The npm package also has its package metadata. |
+
+The archive and installation checks pin the private solver inventory.
+Public routing still refuses 2026. Check the archives with
+`python scripts/check_form_archives.py dist/*.whl dist/*.tar.gz`.
+In clean environments install each wheel, including one built from the
+sdist. Run `python -I scripts/smoke_installed.py` (add
+`--expect-backends graph` for graph-only) and, with test dependencies,
+`python -I -m pytest tests/distribution_isolation_test.py`. For graph-only
+add `--graph-only --require-graph` to pytest.
+
+**Year selection.** For 2026 the typed scalar, rate, solve and state-fact
+validation errors name the year. Batch dispatch and the guide raise
+`UnsupportedReturnError` for the integer year. The guide includes a rejected string or
+float year in its type error message. Raw OTS evaluation raises `ValueError` naming
+2026 when installed and `BackendUnavailableError` on graph-only installs.
+Coverage and discovery may return false, an empty collection or `None`.
+The Pages scenario and runtime errors name 2026. The npm API raises
+`BrowserContractError` listing the supported years and the rejected
+numeric or string year.
+
+The year selectors use declared identities. A path, changed working
+directory, environment override or renamed development pair cannot
+register a year. The demo fetches assets before checking their identity.
+The generic Python `Graph.from_json` and WASM `Graph.fromJson` parsers
+can evaluate caller-supplied graph text, including a development graph
+obtained separately. They do not resolve a filename as a year.
+
+**Activation checklist** (requires Mike's decision)
+
+- [ ] Resolve the provisional catalog against final instructions and
+      confirm federal parity, scope refusals and the ready-state list.
+      Keep refund and balance due outside this release.
+- [ ] Promote the year in `YearCatalog.hs`, run `make spec-graphs` and
+      `make forms-sync`, then verify the release index, generated Python
+      declarations, manifest digests and Rust `shipped.rs` identities.
+- [ ] Enable the input year, production preparation, graph and auto
+      routing, state scope, guides and discovery together. Refuse
+      unavailable states even with `allow_unvalidated`. Keep OTS year
+      support separate from graph activation.
+- [ ] Run the private routing, batch, exact value, marginal rate and
+      solve cases through production entry points. Replace the test
+      adapters and check mixed years, errors and assumptions.
+- [ ] Update Python inventory and smoke expectations, the browser
+      contract, npm and Pages assets and supported-year documentation.
+      Repeat archive checks, clean installs, packed Node and Chromium
+      tests and the Pages smoke test. Retain negative tests for the
+      next unreleased year and for undeclared graph identities.
+
 ### Building a tax year
 
 [YearCatalog.hs](../tenforty-spec/forms/YearCatalog.hs) selects the ordered
@@ -180,22 +246,364 @@ out of the build directory before retrying.
 Run `make spec-development` separately. Commit the resolved graph and
 manifest under `tenforty-spec/development/` for tests. Read the manifest's
 `coverage` field to see what the graph can do. For 2026, `wage_households`
-describes Single, joint and Head of Household returns with one W-2 per
-filer. The only output is Form 1040 line 24a, total tax. Public callers
-still cannot select 2026.
+covers all five filing statuses within the declared household limits. Total
+tax is Form 1040 line 24a. The EIC variants also return lines 27a and 28
+separately. Public callers still cannot select 2026.
+
+The [private scalar adapter](../tests/fixtures/development_preparation.py) binds the
+released `evaluate_return` signature. Pass the verified development year,
+`HouseholdFacts` and the scalar arguments, including an explicit `year=2026`.
+Supply confirmations, exclusions and each owner's box 5. For joint returns
+supply the spouse's box 1 as well. The adapter subtracts it from household
+`w2_income` in cents. It selects ordinary wages, interest and ordinary
+dividends, or dependents with an explicit child count and provisional
+Schedule 8812 line 13. These paths return line 24a. The
+[signature test](../tests/development_preparation_test.py) requires a policy
+for each parameter and checks that unsupported values name the field.
+
+The runner evaluates each row with the released exact runtime. It reads
+a float using its shortest decimal spelling and accepts a Decimal only
+when the native input transport preserves that spelling's value. Whole-cent
+policies still apply. Each worksheet uses the exact upstream amounts,
+including when picking a Tax Table row. A value on a row boundary takes
+the row starting there. The runner returns floats for requested outputs.
+
+For these private comparisons, the existing absolute fixture allowance
+of $0.00000001 covers conversion of the final line values to binary64.
+Even at $5 million one unit in the last place is less than $0.000000001.
+No allowance enters a worksheet decision. Test discontinuities directly
+using the printed table cell, and check tiny positive balances by equality.
+
+For the same private calls, `CombinedFacts` takes one `WageOwners`
+and optional groups. Pass the household confirmations, exclusions,
+spouse confirmations and credit limit in `household=HouseholdPolicy(...)`.
+Alternatively pass the relevant manifest confirmations as `ordinary`,
+`business` or `itemized`. The call arguments still carry the dollar
+amounts. `CombinedFacts.from_legacy(facts)` translates any of the four
+fixture types. The [replay checks](../tests/fixtures/combined_replay.py)
+compare raw assignments and result metadata or the refusal stage and field.
+
+For a [claimable filer](../tests/fixtures/claimable-2026/evidence.md),
+set `filer_claimable_as_dependent=True` and replace `NotClaimable` in
+ordinary confirmations with `ClaimableStatusVerified`. Verify eligibility
+separately. The private worksheet covers Single, Head of Household and
+Married/Sep without dependent or family credit claims. When the spouse
+itemizes, supply `SpouseItemizes` and Schedule A facts. The available
+standard deduction is zero. Supply the living answer for separate
+filers aged 65 or older below the Schedule R income cutoff.
+
+Either claimable flag on a joint return, claimable surviving spouses
+and unearned income over $2,700 on a claimable return trigger named
+refusals. The last limit is a conservative Form 8615 screen for all ages.
+The worksheet also excludes aggregate Schedule 1 other income, Social
+Security benefits and ISO adjustments pending evidence on earnings,
+taxable benefits and child AMT.
+
+For [retirement income and unemployment](../tests/fixtures/retirement-2026/evidence.md),
+pass the manifest's seven retirement confirmations in `CombinedFacts.retirement`
+alongside ordinary facts. They require qualified plans, an IRA rollover
+or basis recovery for any untaxed IRA amount, pension cost recovery under
+the Code for any untaxed pension amount, no other Schedule R exclusions,
+no early or missed distribution tax and no disability pension before
+minimum retirement age. Supply the taxable amount explicitly for each
+positive gross distribution, even when taxable income from it is zero.
+Each amount must be in whole cents from $0 through $1,250,000.
+This group supports itemizing, gains, the business extension and the
+age route of Schedule R.
+
+For [Social Security](../tests/fixtures/benefits-2026/evidence.md), enter
+the household's combined SSA-1099 box 5 as `social_security_benefits`.
+With positive benefits replace the ordinary
+`NoDisabilityOrNontaxableBenefits` flag with the retirement group's
+`benefit_confirmations`. These cover the age route only, with no
+repayments, lump-sum election, worksheet exclusions or special adjustments.
+A separate filer must give `lived_with_spouse` whenever benefits are
+positive. Answer true for any time together during the year. The separate
+AMT screen uses the full benefit as a conservative upper bound.
+
+For one or two verified qualifying children, replace the ordinary
+`NoCreditsBeyondAgeOrOtherTaxes` flag with the retirement group's
+`child_confirmations`. Set both dependent and CTC counts to the number
+of qualifying children and confirm EIC ineligibility with `eitc_eligible=False`.
+For [family credits with distributions and benefits](../tests/fixtures/family-credits-2026/distributions/evidence.md),
+use `FamilyCredits` instead of `child_confirmations`, supply all three
+counts and leave `eitc_eligible` unset. Keep the distribution and benefit
+confirmations. Household, standalone `InvestmentEIC` and the care and
+saver chain remain outside this combination.
+
+Separate filers answer the EIC residence questions independently.
+Sharing a home only in January means `lived_with_spouse=True` and
+`shared_last_six_months=False`. When relying on separate homes at
+year end, confirm `separation_agreement` only if a written agreement
+or decree establishes legal separation under state law.
+
+For [EIC with investment income](../tests/fixtures/eic-actc-2026/investment/evidence.md),
+add `investment_eic=InvestmentEIC(...)` to the preferential-income path.
+Use its manifest confirmations in place of `NoCreditsBeyondAgeOrOtherTaxes`.
+Supply birth dates, consistent age boxes, and matching explicit dependent,
+CTC and EIC counts from zero to three. Leave `eitc_eligible` unset.
+Childless cases cover Single and joint returns. This EIC group requires
+a qualifying child for the separate-filer exception. Childless separate
+filers use the ordinary group with explicit EIC ineligibility. Separate filers supply
+residence and, where needed, legal separation facts. Household wages
+range from $1 to $95,000 with equal boxes 1, 3 and 5 per owner.
+This group uses the standard deduction, excludes business income and
+computes the provisional Schedule 8812 limit. The private scalar and
+batch results include EIC. The line runner keeps lines 27a and 28
+separate from total tax.
+
+For [separate dependent counts and business earnings](../tests/fixtures/family-credits-2026/evidence.md),
+use `FamilyCredits` in `investment_eic`. Replace the same-child and
+equal-box confirmations with the family confirmations and the payroll
+confirmation. For [independent counts](../tests/fixtures/family-credits-2026/counts/evidence.md),
+confirm custody and releases with `CustodyAllocationsVerified`. Use
+`VerifiedEICChildCount` for EIC residence in place of `ChildrenInUSHomeAllYear`.
+A current EIC-only bar requires `EICDisallowedOnly` in place of
+`NoDisallowanceOrForm8862`. The care and saver chain retains the linked
+household confirmations. Schedule 8812 line 6 takes the remaining dependents
+after line 4. The EIC count is separate, including an explicit zero.
+Older wage variants use line 4 when they certify shared eligibility.
+Use the [family combinations](../tests/fixtures/family-credits-2026/gaps/evidence.md)
+for age and blindness, Schedule 1-A amounts and special gains.
+Confirm non-earned, noninvestment Schedule 1 other income with
+`OtherLine9NonEarned`. An unclassified amount, employee pay or farm
+income cannot use this confirmation. Supply the separate-filer living
+answer when Schedule R could apply, in addition to EIC residence facts.
+A childless separate filer on this path has zero EIC.
+
+Use equal boxes 1 and 5 and covered wages capped at the wage base.
+With three or more CTC children and household wages up to $125,000,
+confirm `NoAdditionalMedicareOrRailroadWithholding` and use ordinary
+employee withholding rounded half up annually per owner and box.
+Above that wage range omit the confirmation if wages less business losses
+alone make Schedule 8812 line 20 at least the full $1,700 per child.
+Otherwise keep the confirmation. This additional withholding path is
+available through $184,500 of household wages except on separate returns.
+The ordinary wage and separate-return limits still apply.
+
+For the [combined credit limit worksheets](../tests/fixtures/credit-order-2026/evidence.md),
+supply the `chain` field of `FamilyCredits` with a `CreditChain` for
+Single or joint filers with one or two qualifying children and up to
+$500,000 in wages. Use ordinary facts plus the chain confirmations
+in place of `NoOtherCreditsOrTaxes`
+and the family payroll confirmation. Supply eligible care expenses and
+each earner's elective deferrals (up to $1,000). Here boxes 3 and 5
+equal box 1 plus deferrals. Use no investment income. This path permits
+Schedule A, ISO adjustments and, for joint filers, separate net
+Schedule C amounts per owner.
+
+For [Form 8880, page 1](https://www.irs.gov/pub/irs-pdf/f8880.pdf),
+`EligibleSaversNoDistributions` confirms that each contributor meets the
+birth cutoff, was not a student under the five-month test and is not
+claimed on another return. It also confirms no countable distributions
+on line 4 for either spouse. Preparation checks a positive deferral
+against that person's birth date (January 1, 2009 or earlier).
+A noncontributor may still supply care facts.
+
+The private line tests also supply repayment controls directly on the
+graph. Credits apply in order from care through Schedule R and saver
+to dependent credits. Earned income includes the individual owner's
+Schedule C profit or loss less the deductible half of SE tax.
+
+For qualified dividends or Schedule D with the standard deduction, use
+the `preferential_income` policy. Supply `confirmations` in `ordinary` and
+`gain_confirmations` in `gains`. Separate filers also confirm
+`SpouseNotItemizing`. Enter ordinary dividends including the eligible
+qualified portion. Preparation raises the total to at least that portion.
+Supply signed net short and long gains and final lines 18 and 19 included
+in the latter. A short-term loss with either special component is refused.
+Confirm no Form 4952, carryovers or AMT basis differences. The split
+between special and other gain is supplied, with no transaction reconstruction.
+
+The ordinary bounds apply here too. The line 16
+worksheets, AMT transfers and Form 8960 line 5a remain provisional.
+Use the [independent cases](../tests/gains_2026_test.py) to check all
+three routes. Active businesses and dependent credits remain separate.
+
+To add Schedule A to gains, use `preferential_itemized`. Supply
+`gain_confirmations` in `gains`, move the `deduction_confirmations` keys
+from `confirmations` into `itemized` and supply the rest in `ordinary`.
+Use the spouse election and expense confirmations below. The allowed
+gain or loss enters AGI for the SALT cap. Crossing the common Schedule A
+line 18 screen alone does not cause refusal. The graph checks the
+status-specific section 68 threshold.
+
+For ordinary income with Schedule A, use the `ordinary_itemized` policy.
+Pass its `deduction_confirmations` keys in `itemized` and its other
+confirmations in `ordinary`. Supply each answer once. Separate filers
+add the spouse election to `ordinary`. Confirm that non-tax amounts
+precede section 68 and that line 12f charity is zero. Auto uses Standard
+at equality unless the spouse mandates Itemized, even when this results
+in higher tax. A separate filer aged 65 or older below $12,500 AGI
+must supply `lived_with_spouse` when itemizing or reporting an ISO
+adjustment. For Auto the graph checks the selected deduction during
+evaluation. Forced and spouse-mandated elections are known at preparation.
+The combined path uses ordinary income limits and Schedule A election
+guards. It accepts unequal boxes 1 and 5 and eligible spouse boxes.
+Confirm zero investment expenses, including no state tax allocated to
+investment income on Form 8960 line 9b.
+
+Neutral business confirmations are checked even at zero. Explicit
+joint splits and household credit limits stay on their own paths.
+
+Use `result_2026` for an `InterpretedTaxReturn` or `evaluate_returns_2026`
+for the released batch schema. The latter takes one facts bundle for the
+whole call or a list aligned with the expanded rows. Cross follows signature
+order with the last axis varying fastest. Zip broadcasts singletons. The
+adapter admits every row before evaluating the first. A refused row reports
+its zero-based position, stage and field. Only `on_error="raise"` is admitted.
+
+The bracket is the rate at line 15, including the upper endpoint of the
+bracket. The effective rate uses line 24a divided by positive taxable
+income. EIC is undetermined for `HouseholdFacts`. These households supply Medicare wages and any
+qualifying child count explicitly. The Schedule A path reports the
+legacy AMT convention when it applies. The underlying runner also supports separate EIC variants.
+
+Use `OrdinaryFacts` with `eitc_eligible=False` for the
+[ordinary-income cases](../tests/fixtures/ordinary-2026/evidence.md)
+and [NIIT, ISO and age credit cases](../tests/fixtures/ordinary-limits-2026/evidence.md).
+Confirm status and standard deduction eligibility, all-year residence for
+each filer, no dependency or community allocation, eligibility for each
+amount, passive rent with fully allowed losses, no investment expenses,
+no QBI or carryovers and no other taxes, adjustments or credits. Separate
+filers confirm the spouse does not itemize. A separate filer's spouse
+box requires no spouse gross income, no spouse return and no claim by
+another taxpayer.
+
+Enter tips and overtime within wages. Supply net Schedule E rent and
+noninvestment other income. Negative `schedule_1_income` requires
+`SignedLine9Verified` and is a supplied Schedule 1 line 9 contribution.
+Confirm source-specific adjustments separately before using this path.
+Tax-exempt interest excludes private activity bonds. Enter a nonnegative
+ISO adjustment on Form 6251 line 2i. Separate filers aged 65 or older
+with AGI below $12,500 and an ISO adjustment must give
+`lived_with_spouse` for Schedule R. Only the age route is covered,
+with untaxed Social Security covered by the retirement group.
+
+The [scope cases](../tests/fixtures/remaining-range-2026/evidence.md)
+exercise wages, interest, ordinary dividends, long-term gains, rental
+income, ISO adjustments and Schedule C amounts across their former
+boundaries. Each amount and the derived primary wage must survive
+decimal transport to the exact evaluator. Signed Schedule 1 income,
+Schedule 1-A amounts, qualified dividends, short-term gains and the two
+special-rate amounts retain the $1.25 million magnitude limit pending
+separate high-amount evidence.
+
+For married separate returns, the graph computes Form 6251 line 4
+before the separate adjustment. Above $640,200 the provisional addition
+is positive and evaluation refuses at `us_form_6251_SeparateAdjustment`.
+The tie is admitted. This test uses the chosen deduction, its AMT
+adjustments, Schedule 1-A, deductible half of SE tax and QBI.
+Higher separate-return add-backs and supplied premium tax credit
+repayments are worksheet controls.
+
+Use `ItemizedFacts` with `eitc_eligible=False` for the
+[private Schedule A cases](../tests/fixtures/itemized-2026/evidence.md).
+Supply equal W-2 boxes 1 and 5 per owner, state and local taxes before
+the SALT cap, and `FederalItemized(regular_tax=..., amt=...)` for non-tax
+amounts after component limits and before section 68. Each aggregate
+must be in whole cents from zero to $5 million. The ISO adjustment
+uses the ordinary rules.
+Filer age and blindness boxes require Single or Married/Joint and
+wages of at least $60,000. Confirm the exclusions and provisional
+Schedule A basis in the development manifest. Separate filers also
+confirm exactly one of `SpouseItemizes` and `SpouseNotItemizing`.
+The first requires itemization even at zero and rules out forced Standard.
+Otherwise Auto chooses the larger deduction and Standard on ties, even
+when Itemized would yield less tax. Auto and Itemized refuse above the
+section 68 threshold pending final instructions. The same separate-return
+line 4 test applies.
+
+The private Schedule A adapter also accepts the deprecated
+`itemized_deductions` under the same limits. The released graph convention
+allows the whole non-tax amount for both regular tax and AMT. Supply
+`federal_itemized` instead when the two amounts differ. A nonzero aggregate
+warns once per call and cannot share a call with a structured amount,
+even on different batch rows. Only rows that use the nonzero aggregate
+and actually itemize report `federal.itemized_deductions.legacy_amt`.
+
+Use `ActiveBusinessFacts` with `eitc_eligible=False` for the
+[active business cases](../tests/fixtures/active-business-2026/evidence.md).
+Supply up to $300,000 each in household box 1 and box 5 totals, and one
+active business per owner with a net result from −$100,000 to $400,000.
+The [owner cases](../tests/fixtures/active-business-2026/owners/evidence.md)
+vary wage ownership and the two totals independently. Joint returns need
+both profits and both covered wage amounts (box 3 plus box 7), including
+zeros. Other filers confirm covered wages equal box 1 capped at $184,500.
+Each covered amount must fit within that owner's box 5 and the wage base.
+Confirm full loss allowance and eligibility for the provisional Form 8995
+calculation. Confirm material participation in each business with
+`ActiveNonfarmNonSSTB`. Returns requiring Form 8995-A are refused.
+
+For the [higher-income cases](../tests/fixtures/active-business-2026/high/evidence.md),
+pass `BusinessPolicy` in `CombinedFacts.business` alongside ordinary facts.
+Replace `NoQBIOrCarryovers` with the business extension confirmations.
+Declare each business even at break-even. For a sole spouse business,
+set `spouse_business=True` and `filer_business=False`. The default
+`filer_business=True` retains the primary business. Either sole owner
+can use provisional Form 8995-A. See the [owner composition examples](../tests/fixtures/active-business-2026/composition/evidence.md)
+for how the owner's Schedule SE transfers to joint credits. The scalar
+projection keeps household wages and each owner's covered wages separate.
+It needs no W-2 allocation for lines 19, 24a and 27a. It leaves line 28
+undetermined.
+Above the Form 8995 threshold, supply `qbi_is_sstb=True` for a specified
+service business or `False` for another business. At or below the threshold
+the calculation is the same either way. The provisional
+minimum tests income after the Schedule A service reduction. Using full
+income changes 14 of the higher-income cases. Two non-service businesses can use Form
+8995 up to the joint threshold. The combined path screens aggregate
+business losses under Form 461 before evaluation. It supports gains
+and itemizing within their existing limits.
+
+For [business wages and property](../tests/fixtures/active-business-2026/property/evidence.md),
+replace `NoBusinessWagesOrUBIA` with both `property_confirmations` from
+the business extension. Enter `qbi_w2_wages` as wages paid by the business,
+already expensed in Schedule C profit. Enter `qbi_ubia` as the unadjusted
+basis of qualified property immediately after acquisition. Each input
+takes nonnegative whole cents. A nonzero amount requires a single
+business. The owner's own W-2 wages still enter through `w2_income`.
+
+For a specified service business in the phase-in range, Schedule A of
+Form 8995-A reduces business income, wages and basis by the same
+percentage. Part II selects the greater of half the wages or a quarter
+of wages plus 2.5% of basis. Part III phases in only the excess of
+the tentative deduction over that limit. The private calculation uses
+the reduced service income for the $1,000 minimum test and the $201,750
+threshold for a qualifying surviving spouse. Both readings await final
+2026 instructions.
+
+The [mixed cases](../tests/fixtures/active-business-2026/mixed/evidence.md)
+include age and blind boxes, employee tips and overtime, vehicle interest,
+passive rent and verified other income. Active profit is excluded from
+net investment income. A separate filer aged 65 or older must supply
+`lived_with_spouse` if AGI after the SE deduction is below $12,500 and
+either Schedule A is selected or there is an ISO adjustment. Other
+household credits remain outside this combination.
+
+The [minimum cases](../tests/fixtures/active-business-2026/minimum/evidence.md)
+test the provisional $400 minimum on aggregate active QBI of at least
+$1,000 after each owner's deductible half of SE tax. Crossing that edge
+can lower tax as profit rises. The full deduction enters line 13b even
+when it exceeds income before QBI. Line 15 floors at zero, while Form
+6251 line 1b keeps its sign.
 
 Use the [Single](../tests/fixtures/wages-2026/replay.md),
 [joint](../tests/fixtures/joint-wages-2026/evidence.md),
 [Form 8880](../tests/fixtures/saver-households-2026/evidence.md) and
 [Form 8889](../tests/fixtures/hsa-households-2026/evidence.md) replays to exercise
 the graph. The raw graph computes arithmetic for prepared inputs. Admission
-separately requires the ordinary tax route, all confirmations and exclusions,
+for these replays requires the ordinary tax route, all confirmations and exclusions,
 each owner's boxes 1 and 5, totals within the declared bounds and zero tax
 on Form 6251 line 11 and Form 8959 line 12. The development graph accepts
 the saver credit and HSA deductions in separate scenarios. The HSA path
 also checks owner flags, family allocation, contribution limits and the AGI
 floor for excluding the earned income credit. The compiler checks the input
 and output bindings. A successful raw evaluation alone proves no eligibility.
+
+The `ResidentAllYear` confirmation deliberately does not yet admit a couple
+relying on a section 6013(g) or (h) election. It is a conservative admission
+rule until the election, its effective year and worldwide-income coverage are
+separately confirmed, not a statement that electing couples are ineligible.
 
 Use the [Schedule 8812 cases](../tests/fixtures/dependent-households-2026/evidence.md)
 for the `dependents` variant. Head of Household requires an explicit choice

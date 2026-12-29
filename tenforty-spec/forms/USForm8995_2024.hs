@@ -18,21 +18,27 @@ usForm8995_2024 = form "us_form_8995" 2024 $ do
   -- Part I: Trade, Business, or Aggregation Information
 
   -- Line 1: QBI from trade or business (multiple businesses would be listed separately)
+  -- On a joint return whose self-employment income is split by owner,
+  -- line 1 is the filer's business and line 2 the spouse's.
   l1 <- keyInput "L1" "qbi_business_1" "Qualified business income from trade/business 1"
-  bindsConcept browserInput "L1" "business-income"
+  bindsConcept browserInput "L1" "se-filer-profit"
 
   -- Lines 2-4: Additional businesses (simplified - sum of all QBI)
   l2 <- keyInput "L2" "qbi_business_2" "Qualified business income from trade/business 2"
+  bindsConcept pythonInput "L2" "spouse-business-income"
   l3 <- keyInput "L3" "qbi_business_3" "Qualified business income from trade/business 3"
   l4 <- keyInput "L4" "qbi_business_4" "Qualified business income from trade/business 4"
 
   -- Qualified business income is net of the deductible half of the
   -- self-employment tax attributable to the business (IRC 199A(c); the
   -- Schedule C profit that seeds L1 is gross). Import Schedule SE line 11 —
-  -- the deductible part of SE tax — and net it out before the 20%.
+  -- the deductible part of SE tax — and net it out before the 20%. Each
+  -- spouse's half is attributable to that spouse's business (i8995, "deductible
+  -- part of self-employment tax"), so both halves come off the summed profits
+  -- before the zero floor and the taxable income limit.
   seHalfDeduction <-
     interior "se_half_deduction" "Deductible half of SE tax reducing QBI" $
-      importForm usScheduleSeL11
+      importForm usScheduleSeL11 .+. importForm usScheduleSeBL11
 
   -- Line 5: Total qualified business income (net of the half-SE deduction)
   l5 <-
@@ -42,7 +48,10 @@ usForm8995_2024 = form "us_form_8995" 2024 $ do
   -- Form 8995-A uses taxable income before the QBI deduction to phase in the
   -- W-2 wage/UBIA limitation and phase out SSTB amounts. The public inputs
   -- describe one trade or business, or a valid aggregation of businesses.
-  l12 <- interior "L12" "taxable_income_before" $ importForm us1040L15PreQbi
+  -- Line 11 (graph L12): taxable income before the QBI deduction, signed.
+  -- 2024: Form 1040 "line 11, minus Form 1040 ... line 12" (Instructions
+  -- for Form 8995, p.4). Line 13 (graph L14) floors the difference.
+  l12 <- interior "L12" "taxable_income_before" $ importForm us1040L11 .-. importForm us1040L12final
   qbiW2Wages <- keyInput "A_W2" "qbi_w2_wages" "W-2 wages paid by the QBI business or aggregation"
   bindsConcept browserInput "A_W2" "qbi-wages"
   qbiUbia <- keyInput "A_UBIA" "qbi_ubia" "Unadjusted basis immediately after acquisition"
@@ -134,4 +143,4 @@ usForm8995_2024 = form "us_form_8995" 2024 $ do
     keyOutput "L16" "qbi_deduction" "Qualified business income deduction" $
       smallerOf l11 l15
 
-  outputs ["L5", "L6", "L9", "L10", "L11", "L14", "L15", "L16"]
+  outputs ["L5", "L6", "L9", "L10", "L11", "L12", "L14", "L15", "L16"]

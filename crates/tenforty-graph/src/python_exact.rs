@@ -1,6 +1,6 @@
 //! The exact engine behind the public Python evaluate paths.
 //!
-//! Gradients and the legacy float solver keep using `python::Runtime`.
+//! Public rates use exact planning tangents. The legacy solver uses `python::Runtime`.
 use pyo3::prelude::*;
 use pyo3::types::PyDict;
 #[cfg(feature = "parallel")]
@@ -333,6 +333,95 @@ impl ExactRuntime {
         let ids: Vec<&str> = ids.iter().map(String::as_str).collect();
         exact_point::check_invariants(&self.graph, self.status, &self.inputs, &ids)
             .map_err(|error| eval_error(ErrorStage::Invariant, error))
+    }
+
+    /// Internal 2026 search on an already admitted federal point.
+    fn _solve_2026(&self, request: &str) -> PyResult<String> {
+        crate::exact_runtime::solver::development::run(
+            &self.graph,
+            self.status,
+            &self.inputs,
+            request,
+        )
+        .map_err(|error| raise(*error))
+    }
+
+    /// Increasing unit direction across the named inputs. Sum the output
+    /// tangents before rounding the result once to binary64.
+    fn _planning_rate(&self, outputs: Vec<String>, axes: Vec<String>) -> PyResult<f64> {
+        if outputs.is_empty() || axes.is_empty() {
+            return Err(pyo3::exceptions::PyValueError::new_err(
+                "Supply at least one output and one axis",
+            ));
+        }
+        let limits = self.graph.limits;
+        let meter = crate::exact_limits::WorkMeter::new(limits, limits.eval_work);
+        let rate = crate::decisions::planning_sum(
+            &self.graph,
+            self.status,
+            &self.inputs,
+            &meter,
+            &output_nodes(&self.graph, &outputs)?,
+            &output_nodes(&self.graph, &axes)?,
+        )
+        .map_err(|e| eval_error(ErrorStage::Point, e))?;
+        rate.to_f64(&meter).map_err(|kind| {
+            raise(*record(
+                ErrorStage::Output,
+                PointFailure::NoFloatView(None, kind),
+            ))
+        })
+    }
+
+    /// One exact point and an independent planning budget per group.
+    fn _planning_rates(
+        &self,
+        outputs: Vec<String>,
+        groups: Vec<Vec<String>>,
+    ) -> PyResult<Vec<Option<f64>>> {
+        if outputs.is_empty() {
+            return Err(pyo3::exceptions::PyValueError::new_err(
+                "Supply at least one output",
+            ));
+        }
+        let outputs = output_nodes(&self.graph, &outputs)?;
+        let groups: Vec<_> = groups
+            .iter()
+            .map(|axes| {
+                // Empty groups represent unavailable directions. Never seed
+                // only the known members of a composed input.
+                axes.iter()
+                    .map(|name| self.graph.node_id(name))
+                    .collect::<Option<Vec<_>>>()
+                    .unwrap_or_default()
+            })
+            .collect();
+        Ok(crate::decisions::planning_rates(
+            &self.graph,
+            self.status,
+            &self.inputs,
+            &outputs,
+            &groups,
+        ))
+    }
+
+    /// Decision records by node and pass. Empty axes request point decisions only.
+    fn _decision_trace(
+        &self,
+        output: &str,
+        axes: Vec<String>,
+    ) -> PyResult<crate::decisions::Trace> {
+        let limits = self.graph.limits;
+        let meter = crate::exact_limits::WorkMeter::new(limits, limits.eval_work);
+        crate::decisions::trace(
+            &self.graph.data,
+            self.status,
+            &self.inputs,
+            &meter,
+            output,
+            &axes,
+        )
+        .map_err(|e| eval_error(ErrorStage::Point, e))
     }
 
     fn eval(&mut self, name: &str) -> PyResult<f64> {

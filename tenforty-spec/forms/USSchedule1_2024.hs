@@ -20,7 +20,8 @@ usSchedule1_2024 = form "us_schedule_1" 2024 $ do
   l5 <- keyInput "L5" "rental_income" "Rental real estate, royalties, partnerships from Schedule E"
   bindsConcept browserInput "L5" "rental-income"
   l6 <- keyInput "L6" "farm_income" "Farm income or loss from Schedule F"
-  l7 <- keyInput "L7" "unemployment" "Unemployment compensation"
+  l7 <- keyInput "L7" "unemployment" "Unemployment compensation (Form 1099-G box 1, net of repayments)"
+  bindsConcept pythonInput "L7" "unemployment-compensation"
 
   -- Line 8: Other Income
   l8a <- keyInput "L8a" "net_operating_loss" "Net operating loss deduction"
@@ -77,7 +78,7 @@ usSchedule1_2024 = form "us_schedule_1" 2024 $ do
   l12 <- keyInput "L12" "business_expenses_reservists" "Certain business expenses of reservists"
   l13 <- keyInput "L13" "hsa_deduction" "Health savings account deduction"
   l14 <- keyInput "L14" "moving_expenses_military" "Moving expenses for armed forces"
-  l15 <- interior "L15" "self_employment_tax_deduction" $ importForm usScheduleSeL11
+  l15 <- interior "L15" "self_employment_tax_deduction" $ importForm usScheduleSeL11 .+. importForm usScheduleSeBL11
   l16 <- keyInput "L16" "sep_simple_deduction" "Self-employed SEP, SIMPLE, and qualified plans"
   l17 <- keyInput "L17" "self_employed_health" "Self-employed health insurance deduction"
   l18 <- keyInput "L18" "early_withdrawal_penalty" "Penalty on early withdrawal of savings"
@@ -137,6 +138,14 @@ usSchedule1_2024 = form "us_schedule_1" 2024 $ do
         .+. l23
         .+. l25
 
+  -- The Social Security Benefits Worksheet's line 6: "the total of the
+  -- amounts from Schedule 1, lines 11 through 20, and 23 and 25". Line 21
+  -- (student loan interest) is left out, and of line 19 only the amount on
+  -- 19a.
+  _ssAdjustments <-
+    interior "SSWorksheetAdjustments" "social_security_worksheet_adjustments" $
+      sumOf [l11, l12, l13, l14, l15, l16, l17, l18, l19a, l20, l23, l25]
+
   -- Schedule 1 lines 1-8 and 11-24, individually before income/adjustment
   -- netting. This capability output does not change any federal tax line.
   _incomeAdjustmentMagnitude <-
@@ -146,4 +155,4 @@ usSchedule1_2024 = form "us_schedule_1" 2024 $ do
           (\amount -> greaterOf amount (dollars 0 .-. amount))
           [l1, l2a, l2b, l3, l4, l5, l6, l7, l8a, l8b, l8c, l8d, l8e, l8f, l8g, l8h, l8i, l8j, l8k, l8l, l8m, l8n, l8o, l8p, l8q, l8r, l8s, l8z, l11, l12, l13, l14, l15, l16, l17, l18, l19a, l19b, l19c, l20, l21, l22, l23, l24a, l24b, l24c, l24d, l24e, l24f, l24g, l24h, l24i, l24j, l24k, l24z]
 
-  outputs ["L1", "L3", "L5", "L8z", "L9", "L10", "L25", "L26", "IncomeAdjustmentMagnitude"]
+  outputs ["L1", "L3", "L5", "L6", "L7", "L8r", "L8z", "L9", "L10", "L15", "L25", "L26", "IncomeAdjustmentMagnitude", "SSWorksheetAdjustments"]

@@ -39,7 +39,7 @@ from pydantic import (
 )
 
 from .form_declarations_generated import DECLARATIONS_BY_YEAR
-from .form_manifest import FORMS_DIR, jurisdiction_form
+from .form_manifest import FORMS_DIR, concept_fields, jurisdiction_form, manifest_for
 from .graph_scope import NO_INCOME_TAX_STATES, graph_state_in_scope
 from .models import (
     Assumption,
@@ -363,6 +363,8 @@ class Convention:
     text: str
     input_path: str | None
     future_input: str | None
+    unless_supplied: tuple[str, ...] = ()
+    """Inputs whose presence makes the convention unnecessary: none is made."""
 
     def record(self) -> Assumption:
         """Return the assumption record this convention reports."""
@@ -377,7 +379,6 @@ class Convention:
 
 NY_CITY_TAX_ID = "ny.it201.city_resident_tax_not_included"
 MI_CITY_TAX_ID = "mi.city_income_tax_not_included"
-MI_CITY_TAX_BEAD = "tenforty-s48h.98"
 
 WA_CAPITAL_GAINS_EXCISE_FIRST_YEAR = 2022
 WA_CAPITAL_GAINS_EXCISE_ASSUMPTION = Assumption(
@@ -403,40 +404,23 @@ _CONVENTIONS: tuple[Convention, ...] = (
         value="all_wages_to_filer",
         text=(
             "Massachusetts Form 1 line 11 (Social Security, Medicare and "
-            "self-employment tax paid, up to $2,000 per person) is computed as if "
-            "one spouse earned all the household's wages: w2_income is a household "
-            "total, so line 11 is capped at $2,000 rather than up to $2,000 per "
-            "earning spouse. A two-earner couple's Massachusetts tax is then at most "
-            "$100 high, or $180 with the 4% surtax."
+            "self-employment tax paid, up to $2,000 per person) is figured on one "
+            "line, as if one spouse paid it all: w2_income and "
+            "self_employment_income are household totals that do not say whose "
+            "they are. Social Security and Medicare are estimated from w2_income "
+            "(federal wages, W-2 box 1) and, with the household's self-employment "
+            "tax, capped at $2,000. Where both spouses paid, each spouse's own "
+            "line can reach $2,000, so the deduction can be understated and "
+            "Massachusetts tax overstated. Box 1 can also differ from the "
+            "Social Security and Medicare wages (boxes 3 and 5) the contributions "
+            "are paid on, which moves the estimate either way. On the graph "
+            "backend for 2024 and 2025, filer_self_employment_income and "
+            "spouse_self_employment_income, with each spouse's covered wages, "
+            "figure each spouse's line instead."
         ),
         input_path=None,
         future_input="tenforty-r6ap",
-    ),
-    Convention(
-        id=MI_CITY_TAX_ID,
-        state="MI",
-        statuses=(
-            "Single",
-            "Married/Joint",
-            "Married/Sep",
-            "Head_of_House",
-            "Widow(er)",
-        ),
-        years=(2024, 2025),
-        engines=("graph",),
-        value="not_included",
-        text=(
-            "Michigan state_total_tax is the state income tax only (MI-1040 "
-            "line 21, plus use tax). Michigan city income taxes, levied by "
-            "Detroit and about two dozen other cities on their residents and on "
-            "nonresidents who work there, are filed on a separate city return "
-            "and are not computed or included: the return is figured as if the "
-            "filer owed no city income tax. A Detroit resident owes 2.4% of "
-            "city taxable income on top of it (1.2% for a nonresident who works "
-            "in Detroit); the other cities' resident rates are 1% to 2%."
-        ),
-        input_path=None,
-        future_input=MI_CITY_TAX_BEAD,
+        unless_supplied=("filer_self_employment_income",),
     ),
     Convention(
         id=NY_CITY_TAX_ID,
@@ -449,7 +433,7 @@ _CONVENTIONS: tuple[Convention, ...] = (
             "Widow(er)",
         ),
         years=(2018, 2019, 2020, 2021, 2022, 2023, 2024, 2025),
-        engines=("ots", "graph"),
+        engines=("ots",),
         value="not_included",
         text=(
             "New York state_total_tax is New York State tax only (Form IT-201 "
@@ -496,8 +480,11 @@ def federal_medicare_wages_assumption(
     row: FactRow,
     inputs: Mapping[str, object],
 ) -> Assumption | None:
-    """Report when W-2 box 1 wages are taken as box 5 Medicare wages for Form 8959."""
-    if row.year not in FEDERAL_MEDICARE_WAGES_YEARS:
+    """Report when W-2 box 1 wages are taken as box 5 Medicare wages for Form 8959.
+
+    The graph declares this record in its manifest's federal.reported_when.
+    """
+    if row.engine == "graph" or row.year not in FEDERAL_MEDICARE_WAGES_YEARS:
         return None
     w2_income = inputs.get("w2_income")
     if (
@@ -538,6 +525,31 @@ def _decimal_amount(inputs: Mapping[str, object], name: str) -> Fraction:
     return Fraction(str(amount))
 
 
+SE_SPLIT_YEARS: tuple[int, ...] = (2024, 2025)
+_SE_SPLIT_INPUTS_TEXT = (
+    "filer_self_employment_income and spouse_self_employment_income, with "
+    "filer_social_security_wages and spouse_social_security_wages when the "
+    "return has wages"
+)
+
+
+def _joint_schedule_se_remedy(row: FactRow) -> str:
+    """Name the per-spouse inputs that figure a Schedule SE for each spouse."""
+    if row.year not in SE_SPLIT_YEARS:
+        return (
+            " tenforty has no per-spouse inputs for this year: the graph backend "
+            f"takes {_SE_SPLIT_INPUTS_TEXT}, for 2024-2025."
+        )
+    if row.engine == "graph":
+        return (
+            f" To figure a Schedule SE for each spouse, pass {_SE_SPLIT_INPUTS_TEXT}."
+        )
+    return (
+        " OTS figures one Schedule SE. To figure one for each spouse, use "
+        f"backend='graph' and pass {_SE_SPLIT_INPUTS_TEXT}."
+    )
+
+
 def joint_schedule_se_assumption(
     row: FactRow, inputs: Mapping[str, object]
 ) -> Assumption | None:
@@ -563,6 +575,8 @@ def joint_schedule_se_assumption(
     """
     if row.status != OTSFilingStatus.MARRIED_JOINT.value:
         return None
+    if inputs.get("filer_self_employment_income") is not None:
+        return None
     net_profit = _decimal_amount(inputs, "self_employment_income")
     net_earnings = net_profit * SCHEDULE_SE_NET_EARNINGS_RATE
     engine_net_earnings = float(net_profit) * float(SCHEDULE_SE_NET_EARNINGS_RATE)
@@ -579,7 +593,7 @@ def joint_schedule_se_assumption(
         "household: all self_employment_income is treated as one spouse's net "
         "profit and all w2_income as the other spouse's wages, so no wages "
         "reduce the self-employed spouse's social security wage base (Schedule "
-        "SE line 8a is 0). tenforty has no per-spouse inputs for this yet."
+        "SE line 8a is 0)."
     )
     if net_earnings > wage_base:
         text += (
@@ -600,6 +614,7 @@ def joint_schedule_se_assumption(
         "if one spouse's business had a loss, since each spouse's Schedule SE "
         "counts only their own business."
     )
+    text += _joint_schedule_se_remedy(row)
     return Assumption(
         id=JOINT_SCHEDULE_SE_ID,
         state=None,
@@ -609,12 +624,56 @@ def joint_schedule_se_assumption(
     )
 
 
+QBI_LOSS_CARRYFORWARD_ID = "federal.form_8995.qbi_loss_carryforward_not_tracked"
+QBI_JOINT_THRESHOLD = {2024: 383_900, 2025: 394_600}
+"""Form 8995's taxable income limit for a joint return: "Use this form if your
+taxable income, before your qualified business income deduction, is at or below
+$191,950 ($383,900 if married filing jointly)" (2024 Form 8995, p. 1) and
+"$197,300 ($394,600 if married filing jointly)" (2025). Above it Form 8995-A
+applies (i8995 2025 p. 1, Exception 2)."""
+
+
+def qbi_loss_carryforward_assumption(
+    row: FactRow, inputs: Mapping[str, object], net_qbi: float | None
+) -> Assumption | None:
+    """Report a qualified business net loss whose carryforward is not tracked.
+
+    Only on a return whose self-employment income is split by spouse, where the
+    businesses are listed separately on Form 8995: their QBI, net of each
+    spouse's deductible half of self-employment tax, sums to a loss (line 2).
+    The year's deduction is then 0, and the loss carries forward to next year
+    (line 16; i8995, line 4: "The loss will be carried forward to next year").
+    """
+    if inputs.get("filer_self_employment_income") is None:
+        return None
+    if net_qbi is None or net_qbi >= 0:
+        return None
+    return Assumption(
+        id=QBI_LOSS_CARRYFORWARD_ID,
+        state=None,
+        input_path=None,
+        value="not_tracked",
+        text=(
+            "The spouses' businesses have a qualified business net loss: their "
+            "profits less each spouse's deductible half of self-employment tax sum "
+            "to less than zero (Form 8995 line 2), so the qualified business income "
+            "deduction is 0 this year. The loss carries forward to next year (Form "
+            "8995 line 16). tenforty does not track that carryforward, and "
+            "omitting it can overstate a later year's deduction: a later year's "
+            "qualified business income is reduced by it."
+        ),
+    )
+
+
 def ctc_qualifying_children_assumption(
     row: FactRow,
     inputs: Mapping[str, object],
 ) -> Assumption | None:
-    """Report when omitted num_ctc_dependents defaults to all dependents."""
-    if row.year not in _CTC_QUALIFYING_CHILDREN_YEARS:
+    """Report when omitted num_ctc_dependents defaults to all dependents.
+
+    The graph declares this record in its manifest's federal.reported_when.
+    """
+    if row.engine == "graph" or row.year not in _CTC_QUALIFYING_CHILDREN_YEARS:
         return None
     num_dependents = inputs.get("num_dependents")
     if (
@@ -692,6 +751,23 @@ _PA_JOINT_CLASSES_TEXT = (
     "loss against the other's income (PA-40 instructions). If the spouses' "
     "amounts in a class have opposite signs, PA tax is understated."
 )
+_PA_JOINT_CLASSES_SPLIT_TEXT = (
+    "Pennsylvania PA-40 lines 5 (gains from the sale of property) and 6 "
+    "(rents, royalties, patents and copyrights) are computed from household "
+    "totals: the capital gains and rental_income are not split by spouse, so "
+    "on this joint return one spouse's loss in a class is netted against the "
+    "other spouse's income in that class. PA does not allow that netting; it "
+    "ignores one spouse's class loss against the other's income (PA-40 "
+    "instructions). If the spouses' amounts in a class have opposite signs, PA "
+    "tax is understated. Line 4 (business income) is figured for each spouse "
+    "from filer_self_employment_income and spouse_self_employment_income, so "
+    "no business loss offsets the other spouse's business income."
+)
+PA_SPLIT_CLASS_INPUTS: tuple[str, ...] = (
+    "short_term_capital_gains",
+    "long_term_capital_gains",
+    "rental_income",
+)
 
 
 def pa_joint_class_assumption(
@@ -701,13 +777,17 @@ def pa_joint_class_assumption(
 
     It applies to a PA Married/Joint return with a nonzero business,
     capital-gain or rental amount, on OTS and on the graph alike: both enter
-    those on PA-40 lines 4, 5 and 6 as household totals.
+    those on PA-40 lines 4, 5 and 6 as household totals. With self-employment
+    income split by spouse, line 4 is figured per spouse, so only the gain
+    and rental classes can bring the record, and its text says so.
     """
+    split = inputs.get("filer_self_employment_income") is not None
+    classes = PA_SPLIT_CLASS_INPUTS if split else PA_CLASS_INPUTS
     if not (
         row.state == "PA"
         and row.status == "Married/Joint"
         and row.year in _PA_JOINT_CLASSES_YEARS
-        and any(inputs.get(name) for name in PA_CLASS_INPUTS)
+        and any(inputs.get(name) for name in classes)
     ):
         return None
     return Assumption(
@@ -715,7 +795,7 @@ def pa_joint_class_assumption(
         state="PA",
         input_path=None,
         value="household_totals",
-        text=_PA_JOINT_CLASSES_TEXT,
+        text=_PA_JOINT_CLASSES_SPLIT_TEXT if split else _PA_JOINT_CLASSES_TEXT,
     )
 
 
@@ -727,13 +807,10 @@ _PA_FEDERAL_WAGES_TEXT = (
     "compensation (PA-40 IN, Line 1a). With such deferrals, PA tax is "
     "understated. "
 )
-_PA_FEDERAL_WAGES_REMEDY: dict[Engine, str] = {
-    "graph": "Pass state_facts.PA(state_wages=...) with W-2 box 16.",
-    "ots": (
-        "OTS cannot take box 16; backend='graph' takes it as "
-        "state_facts.PA(state_wages=...)."
-    ),
-}
+_PA_FEDERAL_WAGES_OTS_REMEDY = (
+    "OTS cannot take box 16; backend='graph' takes it as "
+    "state_facts.PA(state_wages=...)."
+)
 PA_FEDERAL_GAINS_ID = "pa.pa_40.line_5.federal_gains"
 _PA_FEDERAL_GAINS_TEXT = (
     "PA-40 line 5 takes short_term_capital_gains plus long_term_capital_gains "
@@ -769,16 +846,14 @@ def pa_line_assumptions(
     if not (row.state == "PA" and row.engine and row.year in _PA_JOINT_CLASSES_YEARS):
         return ()
     records = []
-    if inputs.get("w2_income") and (
-        row.engine == "ots" or supplied.get("state_wages") is None
-    ):
+    if row.engine == "ots" and inputs.get("w2_income"):
         records.append(
             Assumption(
                 id=PA_FEDERAL_WAGES_ID,
                 state="PA",
                 input_path="state_facts.PA.state_wages",
                 value="w2_box_1",
-                text=_PA_FEDERAL_WAGES_TEXT + _PA_FEDERAL_WAGES_REMEDY[row.engine],
+                text=_PA_FEDERAL_WAGES_TEXT + _PA_FEDERAL_WAGES_OTS_REMEDY,
             )
         )
     if inputs.get("short_term_capital_gains") or inputs.get("long_term_capital_gains"):
@@ -1395,7 +1470,6 @@ def nj_line_assumptions(
 
 NY_414H_ID = "ny.it201.line_21.no_414h_contributions"
 NY_414H_FACT = "public_employee_414h_contributions"
-_NY_414H_GRAPH_YEARS: tuple[int, ...] = (2024, 2025)
 _NY_414H_TEXT = (
     "New York Form IT-201 line 21 is 0: no public-employee 414(h) retirement "
     "contributions are added back. A public employee of New York State or its "
@@ -1405,32 +1479,21 @@ _NY_414H_TEXT = (
 )
 
 
-def ny_414h_assumption(
-    row: FactRow, inputs: Mapping[str, object], supplied: Mapping[str, object]
-) -> Assumption | None:
-    """Return the no-414(h) reading on a NY return with wages and no such fact.
+def ny_414h_assumption(row: FactRow, inputs: Mapping[str, object]) -> Assumption | None:
+    """Return the OTS no-414(h) reading on a NY return with wages.
 
-    Graph 2024-2025 takes the amount as state_facts.NY.public_employee_414h_contributions;
     OTS has no input for line 21, so every OTS NY return with wages reports it.
     """
-    if not (row.state == "NY" and inputs.get("w2_income")):
+    if not (row.state == "NY" and row.engine != "graph" and inputs.get("w2_income")):
         return None
-    graph_fact = row.engine == "graph" and row.year in _NY_414H_GRAPH_YEARS
-    if graph_fact and supplied.get(NY_414H_FACT) is not None:
-        return None
-    remedy = (
-        f"Pass state_facts.NY({NY_414H_FACT}=...) with the W-2 amount, or 0 to "
-        "state that there are none."
-        if graph_fact
-        else "This backend cannot add them; graph 2024-2025 takes them as "
-        f"state_facts.NY({NY_414H_FACT}=...)."
-    )
     return Assumption(
         id=NY_414H_ID,
         state="NY",
-        input_path=f"state_facts.NY.{NY_414H_FACT}" if graph_fact else None,
+        input_path=None,
         value=0,
-        text=_NY_414H_TEXT + remedy,
+        text=_NY_414H_TEXT
+        + "This backend cannot add them; graph 2024-2025 takes them as "
+        f"state_facts.NY({NY_414H_FACT}=...).",
     )
 
 
@@ -1618,6 +1681,13 @@ _FILING_STATUS_NAMES = {
 }
 
 
+def _finite_amount(inputs: Mapping[str, object], name: str) -> float:
+    amount = inputs.get(name)
+    if not isinstance(amount, (int, float)) or isinstance(amount, bool):
+        return 0.0
+    return float(amount) if math.isfinite(amount) else 0.0
+
+
 def _positive_amount(inputs: Mapping[str, object], name: str) -> float:
     amount = inputs.get(name)
     if not isinstance(amount, (int, float)) or isinstance(amount, bool):
@@ -1738,6 +1808,58 @@ def az_long_term_gain_assumption(
     )
 
 
+MA_COLLECTIBLES_ID = "ma.schedule_b.line_11.collectibles_not_separated"
+_MA_COLLECTIBLES_TEXT = (
+    "The Massachusetts Form 1 instructions put long-term gain on collectibles "
+    "on Schedule B line 11, with its own deduction (line 27) and rate, not "
+    "with other long-term gain on Schedule D. collectibles_gain is left in the "
+    "Schedule D long-term gain here and taxed at 5%, so the Schedule B "
+    "treatment of collectibles is not computed and Massachusetts tax can "
+    "differ. There is no Massachusetts input for it yet."
+)
+MT_SPECIAL_RATE_GAIN_ID = "mt.form_2.line_2.net_long_term_gain_not_entered"
+_MT_SPECIAL_RATE_GAIN_TEXT = (
+    "Montana Form 2 taxes net long-term capital gain (generally the lesser of "
+    "federal Schedule D lines 15 and 16) at its capital gain rates, but no "
+    "input reaches Form 2 line 2 here: it stays zero, and all long-term gain, "
+    "collectibles_gain and unrecaptured_section_1250_gain included, is taxed "
+    "at Montana's ordinary rates, so Montana tax can be too high."
+)
+
+
+def state_special_rate_gain_assumption(
+    row: FactRow, inputs: Mapping[str, object]
+) -> Assumption | None:
+    """Return the record for a state whose own gain rates ignore the federal split.
+
+    The federal Schedule D Tax Worksheet taxes these gains at up to 25% and
+    28%; a state that taxes long-term gain at its own rates does not follow
+    that split here. States that tax gains as ordinary income, or start from
+    federal tax, need no record.
+    """
+    collectibles = _positive_income(inputs, "collectibles_gain")
+    unrecaptured = _positive_income(inputs, "unrecaptured_section_1250_gain")
+    if row.engine != "graph":
+        return None
+    if row.state == "MA" and collectibles > 0:
+        return Assumption(
+            id=MA_COLLECTIBLES_ID,
+            state="MA",
+            input_path="collectibles_gain",
+            value=collectibles,
+            text=_MA_COLLECTIBLES_TEXT,
+        )
+    if row.state == "MT" and collectibles + unrecaptured > 0:
+        return Assumption(
+            id=MT_SPECIAL_RATE_GAIN_ID,
+            state="MT",
+            input_path=None,
+            value=None,
+            text=_MT_SPECIAL_RATE_GAIN_TEXT,
+        )
+    return None
+
+
 AZ_US_INTEREST_ID = "az.form_140.line_28.us_obligation_interest_taxed"
 _AZ_US_INTEREST_YEARS: tuple[int, ...] = (2024, 2025)
 _AZ_US_INTEREST_TEXT = (
@@ -1846,43 +1968,20 @@ def ots_separate_spouse_assumption(row: FactRow) -> Assumption | None:
 MI_US_INTEREST_ID = "mi.schedule_1.line_10.us_obligation_interest_taxed"
 MI_NET_OF_ENTERED_ID = "mi.schedule_1.line_31.net_of_entered_amounts"
 _MI_YEARS: tuple[int, ...] = (2024, 2025)
-_MI_US_INTEREST_TEXT = (
-    "Michigan Schedule 1 line 10 subtracts income from U.S. government "
-    "obligations (Series EE bonds, Treasury bills, notes and bonds, and fund "
-    "dividends from them) included in federal AGI. No input separates it from "
-    "taxable_interest or ordinary_dividends, so none was subtracted: Michigan "
-    "tax is too high by 4.25% of any such income (tenforty-s48h.91). Include "
-    "it in state_facts.MI(subtractions=...), the rest of Schedule 1 line 31; "
-    "supplying that fact, 0 included, settles Schedule 1 and ends this record."
-)
 
 
 def mi_line_assumptions(
     row: FactRow, inputs: Mapping[str, object], supplied: Mapping[str, object]
 ) -> tuple[Assumption, ...]:
-    """Return the MI readings of U.S. obligation income and Schedule 1 line 31.
+    """Return the MI reading of Schedule 1 line 31.
 
-    Graph only (OTS refuses every Michigan return). U.S. obligation income is
-    reported on a return with interest or dividends while
-    state_facts.MI.subtractions is absent. A nonzero supplied subtractions is
-    read net of the exempt part of schedule_1_income tenforty subtracts itself,
-    which is reported where that part is nonzero.
+    Graph only (OTS refuses every Michigan return). A nonzero supplied
+    subtractions is read net of the exempt part of schedule_1_income tenforty
+    subtracts itself, which is reported where that part is nonzero.
     """
     if not (row.state == "MI" and row.engine == "graph" and row.year in _MI_YEARS):
         return ()
     records = []
-    if (inputs.get("taxable_interest") or inputs.get("ordinary_dividends")) and (
-        supplied.get("subtractions") is None
-    ):
-        records.append(
-            Assumption(
-                id=MI_US_INTEREST_ID,
-                state="MI",
-                input_path="state_facts.MI.subtractions",
-                value="taxed",
-                text=_MI_US_INTEREST_TEXT,
-            )
-        )
     other_income = max(_whole_dollars(inputs.get("schedule_1_income")), 0)
     exempt_other = max(
         other_income - _whole_dollars(supplied.get("taxable_other_income")), 0
@@ -1991,6 +2090,82 @@ _ME_EARNED_INCOME_CREDIT_TEXT = (
 )
 
 
+ME_SEPARATE_SPOUSE_EXEMPTION_ID = "me.form_1040me.line_13.spouse_exemption_not_included"
+ME_TWO_EXEMPTIONS: dict[int, int] = {2024: 10_000, 2025: 10_300}
+"""Form 1040ME line 18 for two line 13 exemptions ($5,000 or $5,150 each)."""
+
+
+_ME_SPOUSE_BOX_SOURCE = {
+    2024: "line 17 is federal Form 1040 line 12, whose chart counts the box "
+    "only if the spouse had no income, is not filing and cannot be claimed as "
+    "a dependent",
+    2025: "the Maine Standard Deduction Chart note",
+}
+
+
+def _me_separate_spouse_exemption_text(year: int, supplied: int | None) -> str:
+    total = ME_TWO_EXEMPTIONS[year]
+    if supplied is None:
+        line_13 = (
+            "line 13 counts one exemption by default, so Maine taxable income "
+            f"can be too high by up to ${total // 2:,}"
+        )
+    else:
+        line_13 = (
+            f"the dependent_exemptions total supplied (${supplied:,} after "
+            "rounding to whole dollars) is used as given and is less than the "
+            f"two-exemption total of ${total:,}, so Maine taxable income can be "
+            f"too high by up to ${total - supplied:,}"
+        )
+    return (
+        "On a married-filing-separately return, a spouse box (spouse_65_or_older "
+        "or spouse_blind) counts on Form 1040ME line 17 only if you can claim an "
+        f"exemption for your spouse ({_ME_SPOUSE_BOX_SOURCE[year]}), and that "
+        "same exemption makes line 13 two exemptions. The spouse's box enters "
+        f"the line 17 standard deduction calculation, but {line_13}. Pass "
+        f"dependent_exemptions={total} (the line 18 total for two exemptions) to "
+        "include the spouse's exemption."
+    )
+
+
+def me_separate_spouse_exemption_assumption(
+    row: FactRow, inputs: Mapping[str, object]
+) -> Assumption | None:
+    """Record a Maine separate return that takes a spouse box without the spouse's exemption.
+
+    Graph only (OTS has no Maine program). The chart counts boxes 12c and 12d
+    on a separate return only when the spouse's exemption can be claimed,
+    which also gives line 13 two exemptions. The forms round
+    dependent_exemptions to whole dollars and take the greater of it and one
+    exemption (MEME1040_2024.hs and MEME1040_2025.hs, lines 134-140), so the
+    record is suppressed once the rounded total reaches two exemptions. A
+    total at or below one exemption leaves the one-exemption default
+    (one_exemption); one between is used as given (below_two_exemptions).
+    """
+    if not (
+        row.state == "ME"
+        and row.engine == "graph"
+        and row.year in ME_TWO_EXEMPTIONS
+        and row.status == OTSFilingStatus.MARRIED_SEPARATE.value
+        and (inputs.get("spouse_65_or_older") or inputs.get("spouse_blind"))
+    ):
+        return None
+    total = ME_TWO_EXEMPTIONS[row.year]
+    supplied = _whole_dollars(inputs.get("dependent_exemptions"))
+    if supplied >= total:
+        return None
+    above_default = supplied > total // 2
+    return Assumption(
+        id=ME_SEPARATE_SPOUSE_EXEMPTION_ID,
+        state="ME",
+        input_path="dependent_exemptions",
+        value="below_two_exemptions" if above_default else "one_exemption",
+        text=_me_separate_spouse_exemption_text(
+            row.year, supplied if above_default else None
+        ),
+    )
+
+
 def me_line_assumptions(
     row: FactRow, inputs: Mapping[str, object]
 ) -> tuple[Assumption, ...]:
@@ -2010,6 +2185,9 @@ def me_line_assumptions(
     ):
         return ()
     records = []
+    separate_spouse = me_separate_spouse_exemption_assumption(row, inputs)
+    if separate_spouse is not None:
+        records.append(separate_spouse)
     if inputs.get("num_dependents"):
         records.append(
             Assumption(
@@ -2456,6 +2634,1096 @@ def state_tax_exempt_interest_assumption(
     )
 
 
+RETIREMENT_DISTRIBUTIONS_ID = "federal.retirement_distributions.no_additional_tax"
+RETIREMENT_DISTRIBUTIONS_ASSUMPTION = Assumption(
+    id=RETIREMENT_DISTRIBUTIONS_ID,
+    state=None,
+    input_path=None,
+    value="qualified",
+    text=(
+        "taxable_ira_distributions and taxable_pensions are taken as ordinary "
+        "income only: tenforty adds no additional tax on them. Additional tax "
+        "can be due: the 10% tax on a distribution before age 59 1/2 unless an "
+        "exception applies (Form 5329, Schedule 2 line 8), and the excise tax "
+        "on a required minimum distribution not taken unless it is waived, "
+        "which applies to the amount not distributed rather than to a "
+        "distribution. If either applies, the federal tax is understated."
+    ),
+)
+
+
+def retirement_distributions_assumption(
+    row: FactRow, inputs: Mapping[str, object]
+) -> Assumption | None:
+    """Report that a taxable IRA or pension distribution owes no additional tax.
+
+    The graph declares this record in its manifest's federal.reported_when.
+    """
+    if row.engine == "graph" or row.year not in (2024, 2025):
+        return None
+    if any(
+        _positive_amount(inputs, name) > 0
+        for name in ("taxable_ira_distributions", "taxable_pensions")
+    ):
+        return RETIREMENT_DISTRIBUTIONS_ASSUMPTION
+    return None
+
+
+STATE_RETIREMENT_INCOME_ID = "state.retirement_income.not_applied"
+_RETIREMENT_INCOME_INPUTS: tuple[str, ...] = (
+    "social_security_benefits",
+    "taxable_ira_distributions",
+    "taxable_pensions",
+    "unemployment_compensation",
+)
+_STATE_APPLIES_RETIREMENT_RULE: dict[str, frozenset[str]] = {
+    # IT-201 line 27 subtracts federal Form 1040 line 6b.
+    "NY": frozenset({"social_security_benefits"}),
+    # Form 1 builds income from its own lines and has none for Social Security.
+    "MA": frozenset({"social_security_benefits"}),
+    # Form 80-105 builds income from its own lines and has none for Social
+    # Security, which Mississippi exempts; unemployment is refused instead.
+    "MS": frozenset({"social_security_benefits"}),
+    # NJ-1040 builds income from its own lines and has none for Social
+    # Security, which New Jersey exempts; taxable IRA and pension amounts are
+    # refused instead.
+    "NJ": frozenset(
+        {"social_security_benefits", "taxable_ira_distributions", "taxable_pensions"}
+    ),
+}
+_STATE_BUILDS_OWN_INCOME = frozenset({"MS", "NJ", "PA"})
+"""Graph state returns that never read federal AGI, so a federal input not
+carried to one of their own lines is left out of state income."""
+_GROSS_AND_TAXABLE = (
+    ("ira_distributions", "taxable_ira_distributions"),
+    ("pensions", "taxable_pensions"),
+)
+
+
+def _state_retirement_text(
+    state: str, engine: str, taxed: list[str], untaxed_gross: list[str]
+) -> tuple[str, str]:
+    """Return the record's value and text for one state return."""
+    parts: list[str] = []
+    builds_own = engine == "graph" and state in _STATE_BUILDS_OWN_INCOME
+    if taxed and builds_own and state == "MS":
+        parts.append(
+            f"{', '.join(taxed)} not included in MS income: Form 80-105 builds "
+            "income from its own lines and none carries them. Mississippi exempts "
+            "qualified retirement income, but an early (nonqualified) "
+            "distribution is taxable, so Mississippi tax can be understated if "
+            "any of it was early."
+        )
+    elif taxed and builds_own:
+        parts.append(
+            f"{', '.join(taxed)} not included in {state} income: the {state} "
+            "return builds income from its own lines, and no input carries this "
+            f"income to them. {state}'s treatment of it was not researched, so "
+            "state tax may be understated or overstated."
+        )
+    elif taxed and engine == "graph" and state == "MA":
+        parts.append(
+            f"{', '.join(taxed)} reach MA income at their federal taxable "
+            "amounts: pensions on Form 1 line 4, IRA distributions on Schedule X "
+            "line 2 (Form 1 line 9) and unemployment compensation on line 8a. "
+            "Massachusetts's own treatment "
+            "(contributory and Massachusetts public pensions, and a different "
+            "taxable amount or basis) was not applied or researched, so "
+            "Massachusetts tax may be overstated or understated."
+        )
+    elif taxed:
+        parts.append(
+            f"{', '.join(taxed)} reach {state} income at their federal taxable "
+            f"amounts, through federal adjusted gross income. {state}'s own "
+            "treatment of Social Security, pensions, IRA distributions and "
+            "unemployment compensation (exclusions, subtractions, credits, or a "
+            "different taxable amount or basis) was not applied or researched, "
+            "so state tax may be overstated or understated."
+        )
+    if untaxed_gross:
+        parts.append(
+            f"The part of {', '.join(untaxed_gross)} that is not federally "
+            f"taxable does not reach {state} income; {state} may tax some of it, "
+            "so state tax may be understated."
+        )
+    parts.append("Treat the state figures as provisional.")
+    value = "not_included" if builds_own else "federal_treatment"
+    return value, " ".join(parts)
+
+
+def state_retirement_income_assumption(
+    row: FactRow, inputs: Mapping[str, object]
+) -> Assumption | None:
+    """Report retirement and unemployment income whose state treatment is not applied."""
+    if not (row.state and row.year in (2024, 2025)):
+        return None
+    if OTSState(row.state) in NO_INCOME_TAX_STATES:
+        return None
+    applied = (
+        _STATE_APPLIES_RETIREMENT_RULE.get(row.state, frozenset())
+        if row.engine == "graph"
+        else frozenset()
+    )
+    taxed = [
+        name
+        for name in _RETIREMENT_INCOME_INPUTS
+        if name not in applied and _positive_amount(inputs, name) > 0
+    ]
+    untaxed_gross = [
+        gross
+        for gross, taxable in _GROSS_AND_TAXABLE
+        if _positive_amount(inputs, gross) > _positive_amount(inputs, taxable)
+    ]
+    if not (taxed or untaxed_gross):
+        return None
+    value, text = _state_retirement_text(row.state, row.engine, taxed, untaxed_gross)
+    return Assumption(
+        id=STATE_RETIREMENT_INCOME_ID,
+        state=row.state,
+        input_path=None,
+        value=value,
+        text=text,
+    )
+
+
+_STATE_RETIREMENT_REFUSALS: dict[str, tuple[tuple[str, ...], str]] = {
+    "NJ": (
+        ("taxable_ira_distributions", "taxable_pensions"),
+        (
+            "NJ-1040 line 20a (taxable pensions, annuities and IRA withdrawals) has "
+            "no input that carries them, and the New Jersey taxable amount can "
+            "differ from the federal one, so New Jersey tax would leave the income "
+            "out."
+        ),
+    ),
+    "MS": (
+        ("unemployment_compensation",),
+        (
+            "Form 80-105 builds Mississippi income from its own lines and taxes "
+            "unemployment compensation (line 47), but tenforty carries it there "
+            "only through schedule_1_income and state_facts.MS.taxable_other_income, "
+            "so Mississippi tax would leave it out. Pass the unemployment in "
+            "schedule_1_income and state_facts.MS.taxable_other_income instead."
+        ),
+    ),
+}
+
+
+def state_retirement_income_refusal(
+    state: str | None, year: int, inputs: Mapping[str, object]
+) -> str | None:
+    """Say why a graph state return cannot carry a positive retirement input."""
+    if state is None or year not in (2024, 2025):
+        return None
+    refusal = _STATE_RETIREMENT_REFUSALS.get(state)
+    if refusal is None:
+        return None
+    names, reason = refusal
+    positive = [name for name in names if _positive_amount(inputs, name) > 0]
+    if not positive:
+        return None
+    amounts = ", ".join(f"{name}={inputs[name]!r}" for name in positive)
+    return f"{state} {year} cannot take {amounts}: {reason}"
+
+
+def va_social_security_conflict(
+    state: str | None, inputs: Mapping[str, object], supplied: Mapping[str, object]
+) -> str | None:
+    """Say why Social Security in both social_security_benefits and VA facts conflicts."""
+    if state != "VA" or not _positive_amount(inputs, "social_security_benefits"):
+        return None
+    taxable = supplied.get("taxable_social_security")
+    if not _positive_amount(supplied, "taxable_social_security"):
+        return None
+    return (
+        f"social_security_benefits={inputs['social_security_benefits']!r} and "
+        f"state_facts.VA.taxable_social_security={taxable!r} both carry Social "
+        "Security: taxable_social_security is the Social Security part of "
+        "schedule_1_income, for returns that put taxable benefits there. Pass "
+        "benefits once: as social_security_benefits (Form SSA-1099 box 5) with "
+        "taxable_social_security=0 and no benefits in schedule_1_income, or "
+        "only through schedule_1_income."
+    )
+
+
+@dataclass(frozen=True)
+class BlindnessProvision:
+    """A state's own provision for a blind filer or spouse that tenforty does not apply.
+
+    ``texts`` gives the record text for each year whose state instructions were
+    read (2024 and 2025, tests/fixtures/blind-filers/evidence.md). ``earlier`` is
+    the text for 2018-2023, the OTS years, where OTS's own state template has a
+    blindness line but the year's instructions were not read; None when
+    tenforty computes no earlier year of the state. ``spouse_joint_only``: the
+    spouse's blindness counts only on a joint return. ``federal_box``: the
+    provision is the federal additional standard deduction itself, so a spouse's
+    box on a separate return counts as the federal return counts it; otherwise a
+    record raised by the spouse's box alone on a separate return is a possible
+    omission that depends on the state's own rule for that spouse.
+    """
+
+    ident: str
+    state: str
+    value: str
+    spouse_joint_only: bool
+    texts: Mapping[int, str]
+    earlier: str | None = None
+    federal_box: bool = False
+
+    def text(self, year: int) -> str | None:
+        """Return the record text for ``year``, or None when the provision is not recorded."""
+        if year in self.texts:
+            return self.texts[year]
+        if year < 2024:
+            return self.earlier
+        return None
+
+
+def _per_year(template: str, amounts: Mapping[int, str]) -> dict[int, str]:
+    return {year: template.format(amount=amount) for year, amount in amounts.items()}
+
+
+_NOT_CHECKED = "The instructions for this year were not checked; "
+
+BLINDNESS_PROVISIONS: tuple[BlindnessProvision, ...] = (
+    BlindnessProvision(
+        "ar.ar1000f.line_7a.blind_personal_credit_not_applied",
+        "AR",
+        "not_applied",
+        False,
+        dict.fromkeys(
+            (2024, 2025),
+            "Arkansas's $29 personal tax credit for each blind filer or spouse "
+            "(AR1000F line 7A) is not applied, so Arkansas tax can be overstated.",
+        ),
+    ),
+    BlindnessProvision(
+        "az.form_140.line_39.blind_exemption_not_applied",
+        "AZ",
+        "not_applied",
+        False,
+        dict.fromkeys(
+            (2024, 2025),
+            "Arizona's $1,500 exemption for each blind filer or spouse (Form 140 "
+            "box 9, line 39) is not applied, so Arizona tax can be overstated. On "
+            "a separate return the spouse's exemption counts only if the spouse "
+            "has no Arizona income and is not another taxpayer's dependent.",
+        ),
+    ),
+    BlindnessProvision(
+        "ca.form_540.line_8.blind_exemption_credit_not_applied",
+        "CA",
+        "not_applied",
+        False,
+        _per_year(
+            "California's blind exemption credit ({amount} for each visually "
+            "impaired filer or spouse, Form 540 line 8) is not applied, so "
+            "California tax can be overstated. Exemption credits phase out at "
+            "high federal AGI.",
+            {2024: "$149", 2025: "$153"},
+        ),
+        earlier=(
+            "California's blind exemption credit (Form 540 line 8 in the OTS "
+            "template) is not applied, so California tax can be overstated. "
+            + _NOT_CHECKED
+            + "the credit amount is not stated here."
+        ),
+    ),
+    BlindnessProvision(
+        "co.dr_0104.line_4.deduction_addback_not_computed",
+        "CO",
+        "not_computed",
+        False,
+        dict.fromkeys(
+            (2024, 2025),
+            "The federal additional standard deduction for blindness reaches "
+            "Colorado through federal taxable income (DR 0104 line 1). Colorado's "
+            "line 4 addback, which adds back a federal deduction over $12,000 "
+            "($16,000 married filing jointly) when federal AGI exceeds $300,000, "
+            "is not computed, so Colorado tax can be understated if federal AGI "
+            "exceeds $300,000.",
+        ),
+        federal_box=True,
+    ),
+    BlindnessProvision(
+        "dc.d40.line_18.blind_standard_deduction_not_applied",
+        "DC",
+        "not_applied",
+        False,
+        _per_year(
+            "The District's additional standard deduction for blindness "
+            "({amount} per box; Schedule S Calculation G-1, D-40 line 18) is not "
+            "applied, so DC tax can be overstated. On a separate return the "
+            "spouse's box counts only if the spouse had no gross income, is not "
+            "filing and cannot be claimed as a dependent.",
+            {
+                2024: "$1,950 single and head of household, $1,550 otherwise",
+                2025: "$2,000 single and head of household, $1,600 otherwise",
+            },
+        ),
+    ),
+    BlindnessProvision(
+        "de.pit_res.line_21.blind_standard_deduction_not_applied",
+        "DE",
+        "not_applied",
+        False,
+        dict.fromkeys(
+            (2024, 2025),
+            "Delaware's $2,500 additional standard deduction for each blind box "
+            "(PIT-RES line 21; only with the Delaware standard deduction) is not "
+            "applied, so Delaware tax can be overstated.",
+        ),
+    ),
+    BlindnessProvision(
+        "hi.n11.line_25.disability_exemption_not_applied",
+        "HI",
+        "not_applied",
+        False,
+        dict.fromkeys(
+            (2024, 2025),
+            "Hawaii's disability exemption for a blind filer or spouse ($7,000 "
+            "each in place of that person's $1,144 personal exemption, Form N-11 "
+            "line 25, with Form N-172 certification; with it no dependents' "
+            "exemptions or age exemption for the disabled person are claimed, "
+            "while a non-disabled spouse's amounts still count) is not applied "
+            "unless dependent_exemptions gives the final line 25 total that "
+            "includes it, so Hawaii tax can be overstated.",
+        ),
+    ),
+    BlindnessProvision(
+        "ia.ia_1040.line_8.blind_exemption_credit_not_applied",
+        "IA",
+        "not_applied",
+        True,
+        dict.fromkeys(
+            (2024, 2025),
+            "The federal additional standard deduction for blindness reaches Iowa "
+            "through federal taxable income (IA 1040 line 2). Iowa's $20 exemption "
+            "credit for each blind filer or, on a joint return, spouse (Step 3 "
+            "line b, line 8) is not applied, so Iowa tax can be overstated.",
+        ),
+    ),
+    BlindnessProvision(
+        "id.form_40.line_16.blind_standard_deduction_not_applied",
+        "ID",
+        "not_applied",
+        True,
+        _per_year(
+            "Idaho's additional standard deduction for blindness ({amount} per "
+            "box for a blind filer or, on a joint return, spouse; Form 40 line "
+            "12b, Standard Deduction Worksheet line 5, line 16) is not applied, "
+            "so Idaho tax can be overstated.",
+            {
+                2024: "$1,950 single and head of household, $1,550 otherwise",
+                2025: "$2,000 single and head of household, $1,600 otherwise",
+            },
+        ),
+    ),
+    BlindnessProvision(
+        "il.il_1040.line_10c.blind_exemption_not_applied",
+        "IL",
+        "not_applied",
+        True,
+        dict.fromkeys(
+            (2024, 2025),
+            "Illinois's $1,000 exemption for each legally blind filer or, on a "
+            "joint return, spouse (IL-1040 line 10c) is not applied, so Illinois "
+            "tax can be overstated. The whole line 10 allowance is zero above "
+            "$500,000 ($250,000 unless married filing jointly) of federal AGI.",
+        ),
+    ),
+    BlindnessProvision(
+        "in.it40.schedule_3_line_4.blind_exemption_not_applied",
+        "IN",
+        "not_applied",
+        True,
+        dict.fromkeys(
+            (2024, 2025),
+            "Indiana's $1,000 exemption for each legally blind filer or, on a "
+            "joint return, spouse (Schedule 3 line 4, IT-40 line 6) is not "
+            "applied unless dependent_exemptions gives a Schedule 3 total that "
+            "includes it, so Indiana tax can be overstated.",
+        ),
+    ),
+    BlindnessProvision(
+        "ks.k40.line_4.blind_standard_deduction_not_applied",
+        "KS",
+        "not_applied",
+        False,
+        dict.fromkeys(
+            (2024, 2025),
+            "Kansas's standard deduction for people 65 or older or blind (K-40 "
+            "line 4: $850 more per box for single and head of household, $700 for "
+            "married filers) is not applied to the blind boxes, so Kansas tax can "
+            "be overstated.",
+        ),
+    ),
+    BlindnessProvision(
+        "ky.form_740.blind_personal_tax_credit_not_applied",
+        "KY",
+        "not_applied",
+        False,
+        dict.fromkeys(
+            (2024, 2025),
+            "Kentucky's $40 personal tax credit for each legally blind filer or "
+            "spouse (Schedule ITC Section B, Form 740 line 17) is not applied, so "
+            "Kentucky tax can be overstated.",
+        ),
+    ),
+    BlindnessProvision(
+        "la.it540.line_6.blind_exemption_not_applied",
+        "LA",
+        "not_applied",
+        False,
+        {
+            2024: "Louisiana's additional exemption for a blind filer or spouse "
+            "(IT-540 lines 6A and 6B, which set the tax table column) is not "
+            "applied unless dependent_exemptions gives the full exemption dollar "
+            "total, status base included, that includes it, so Louisiana tax can "
+            "be overstated.",
+        },
+    ),
+    BlindnessProvision(
+        "ma.form_1.line_2d.blindness_exemption_not_applied",
+        "MA",
+        "not_applied",
+        True,
+        dict.fromkeys(
+            (2024, 2025),
+            "Massachusetts's $2,200 exemption for each legally blind filer or, on "
+            "a joint return, spouse (Form 1 line 2d) is not applied, so "
+            "Massachusetts tax can be overstated. Massachusetts defines legal "
+            "blindness itself (20/200, or a field contracted to a 10-degree "
+            "radius).",
+        ),
+        earlier=(
+            "Massachusetts's blindness exemption (Form 1; a blindness line in the "
+            "OTS template) is not applied, so Massachusetts tax can be "
+            "overstated. " + _NOT_CHECKED + "the amount is not stated here."
+        ),
+    ),
+    BlindnessProvision(
+        "md.form_502.line_19.blind_exemption_not_applied",
+        "MD",
+        "not_applied",
+        False,
+        dict.fromkeys(
+            (2024, 2025),
+            "Maryland's $1,000 exemption for each blind filer or spouse (Form 502 "
+            "line 19, not reduced by the income phase-down) is not applied unless "
+            "dependent_exemptions gives a line 19 total that includes it, so "
+            "Maryland tax can be overstated.",
+        ),
+    ),
+    BlindnessProvision(
+        "mi.mi_1040.line_9b.special_exemption_not_applied",
+        "MI",
+        "not_applied",
+        False,
+        _per_year(
+            "Michigan's special exemption for a blind filer or spouse ({amount} "
+            "each, MI-1040 line 9b; one per person) is not applied, so Michigan "
+            "tax can be overstated.",
+            {2024: "$3,300", 2025: "$3,400"},
+        ),
+    ),
+    BlindnessProvision(
+        "mn.form_m1.line_4.blind_standard_deduction_not_applied",
+        "MN",
+        "not_applied",
+        False,
+        _per_year(
+            "Minnesota's standard deduction table adds {amount} per blind box "
+            "(Form M1 line 4); those boxes are not applied, so Minnesota tax can "
+            "be overstated.",
+            {
+                2024: "$1,950 (single, head of household) or $1,550 (married)",
+                2025: "$2,000 (single, head of household) or $1,550 (married)",
+            },
+        ),
+    ),
+    BlindnessProvision(
+        "mo.mo_1040.line_14.blind_standard_deduction_not_applied",
+        "MO",
+        "not_applied",
+        False,
+        _per_year(
+            "Missouri's additional standard deduction for blindness (MO-1040 line "
+            "14: {amount} per box) is not applied, so Missouri tax can be "
+            "overstated.",
+            {
+                2024: "$1,950 single and head of household, $1,550 otherwise",
+                2025: "$2,000 single and head of household, $1,600 otherwise",
+            },
+        ),
+    ),
+    BlindnessProvision(
+        "ms.form_80_105.line_8.blind_exemption_not_applied",
+        "MS",
+        "not_applied",
+        False,
+        dict.fromkeys(
+            (2024, 2025),
+            "Mississippi's $1,500 additional exemption for each blind box (Form "
+            "80-105 lines 8-10; halved on a separate return with the other "
+            "exemptions) is not applied, so Mississippi tax can be overstated.",
+        ),
+    ),
+    BlindnessProvision(
+        "nd.nd_1.line_1b.federal_blind_deduction_not_applied",
+        "ND",
+        "not_applied",
+        False,
+        _per_year(
+            "North Dakota starts from federal taxable income (Form ND-1 line 1b), "
+            "which includes the federal additional standard deduction for "
+            "blindness, but tenforty's ND-1 subtracts a standard deduction by "
+            "filing status from federal AGI, so the blind amount ({amount} per "
+            "box) is not applied and North Dakota tax can be overstated.",
+            {
+                2024: "$1,950 single and head of household, $1,550 otherwise",
+                2025: "$2,000 single and head of household, $1,600 otherwise",
+            },
+        ),
+        federal_box=True,
+    ),
+    BlindnessProvision(
+        "ne.form_1040n.line_6.blind_standard_deduction_not_applied",
+        "NE",
+        "not_applied",
+        False,
+        _per_year(
+            "Nebraska's standard deduction chart adds {amount} per blind box "
+            "(Form 1040N line 2a, line 6); those boxes are not applied, so "
+            "Nebraska tax can be overstated. On a separate return the spouse's "
+            "box counts only if you can claim an exemption for the spouse.",
+            {
+                2024: "$1,950 (single, head of household) or $1,600 (married, "
+                "qualifying surviving spouse)",
+                2025: "$2,000 (single, head of household) or $1,650 (married, "
+                "qualifying surviving spouse)",
+            },
+        ),
+    ),
+    BlindnessProvision(
+        "nh.dp10.line_8.blind_exemption_not_applied",
+        "NH",
+        "not_applied",
+        False,
+        {
+            2024: "New Hampshire's $1,200 exemption for each blind filer or "
+            "spouse, at any age (Form DP-10 line 8), is not applied, and "
+            "dependent_exemptions is refused for New Hampshire, so the interest "
+            "and dividends tax can be overstated.",
+        },
+    ),
+    BlindnessProvision(
+        "nj.nj_1040.line_8.blind_exemption_not_applied",
+        "NJ",
+        "not_applied",
+        True,
+        dict.fromkeys(
+            (2024, 2025),
+            "New Jersey's $1,000 exemption for a blind or disabled filer or, on a "
+            "joint return, spouse (NJ-1040 line 8) is not applied unless "
+            "dependent_exemptions gives a line 13 total that includes it, so New "
+            "Jersey tax can be overstated.",
+        ),
+        earlier=(
+            "New Jersey's exemption for a blind or disabled filer or, on a joint "
+            "return, spouse (NJ-1040; a blindness line in the OTS template) is not "
+            "applied, so New Jersey tax can be overstated. "
+            + _NOT_CHECKED
+            + "the amount is not stated here."
+        ),
+    ),
+    BlindnessProvision(
+        "nm.pit_adj.line_13.blind_exemption_not_applied",
+        "NM",
+        "not_applied",
+        False,
+        dict.fromkeys(
+            (2024, 2025),
+            "The federal standard deduction, which includes the additional amount "
+            "for blindness, reaches New Mexico on PIT-1 line 12. New Mexico's own "
+            "exemption for a person 65 or older or blind (PIT-ADJ line 13, PIT-1 "
+            "line 15: up to $8,000 per person, falling to $0 as federal AGI rises; "
+            "one per person) is not applied, so New Mexico tax can be overstated.",
+        ),
+    ),
+    BlindnessProvision(
+        "ok.form_511.line_11.blind_exemption_not_applied",
+        "OK",
+        "not_applied",
+        False,
+        dict.fromkeys(
+            (2024, 2025),
+            "Oklahoma's $1,000 additional exemption for each legally blind filer "
+            "or spouse (Form 511 line 11) is not applied, so Oklahoma tax can be "
+            "overstated.",
+        ),
+    ),
+    BlindnessProvision(
+        "or.or_40.line_17.blind_standard_deduction_not_applied",
+        "OR",
+        "not_applied",
+        False,
+        dict.fromkeys(
+            (2024, 2025),
+            "Oregon's additional standard deduction for blindness (OR-40 lines "
+            "17b and 17d: $1,200 per box single and head of household, $1,000 "
+            "otherwise) is not applied, so Oregon tax can be overstated.",
+        ),
+    ),
+    BlindnessProvision(
+        "or.or_40.line_6.severe_disability_exemption_not_applied",
+        "OR",
+        "not_applied",
+        False,
+        _per_year(
+            "Oregon's severe disability exemption credit ({amount} more for a "
+            "permanently blind filer or spouse with a physician's letter, OR-40 "
+            "lines 6a and 6b; none above $100,000 of federal AGI) is not applied, "
+            "so Oregon tax can be overstated if the blindness is permanent.",
+            {2024: "$249", 2025: "$256"},
+        ),
+    ),
+    BlindnessProvision(
+        "va.form_760.line_12.blind_exemption_not_applied",
+        "VA",
+        "not_applied",
+        False,
+        dict.fromkeys(
+            (2024, 2025),
+            "Virginia's $800 exemption for each filer or spouse blind for federal "
+            "purposes (Form 760 Section B, line 12) is not applied, so Virginia "
+            "tax can be overstated.",
+        ),
+        earlier=(
+            "Virginia's exemption for a blind filer or spouse (Form 760; a "
+            "blindness line in the OTS template) is not applied, so Virginia tax "
+            "can be overstated. " + _NOT_CHECKED + "the amount is not stated here."
+        ),
+    ),
+    BlindnessProvision(
+        "vt.in111.line_4.blind_standard_deduction_not_applied",
+        "VT",
+        "not_applied",
+        False,
+        _per_year(
+            "Vermont's standard deduction adds {amount} for each standard "
+            "deduction box checked on the federal Form 1040, blind boxes included "
+            "(IN-111 line 4); the blind boxes are not applied, so Vermont tax can "
+            "be overstated.",
+            {2024: "$1,200", 2025: "$1,250"},
+        ),
+    ),
+    BlindnessProvision(
+        "wi.form_1.line_15.blind_worker_transportation_credit_not_computed",
+        "WI",
+        "not_computed",
+        True,
+        dict.fromkeys(
+            (2024, 2025),
+            "Wisconsin's blind worker transportation services credit (Form 1 line "
+            "15: 50% of a blind worker's home-to-work transportation expenses, at "
+            "most $1,500 per person) depends on expenses tenforty has no input "
+            "for, so it is not computed.",
+        ),
+    ),
+)
+"""Each state blindness provision that tenforty does not apply."""
+
+BLINDNESS_NO_PROVISION: frozenset[tuple[str, int]] = frozenset(
+    {
+        (state, year)
+        for state in ("AL", "CT", "GA", "NC", "NY", "OH", "PA", "RI", "WV")
+        for year in (2024, 2025)
+    }
+    | {("LA", 2025), ("NH", 2025)}
+    | {(state, 2023) for state in ("NC", "OH", "PA")}
+    | {("NY", year) for year in range(2018, 2024)}
+)
+"""(state, year) whose instructions have no blindness provision: Louisiana
+repealed its exemption for 2025, and New Hampshire repealed its interest and
+dividends tax from 2025."""
+
+BLINDNESS_THROUGH_FEDERAL: frozenset[tuple[str, int]] = frozenset(
+    (state, year) for state in ("CO", "MT", "SC", "UT") for year in (2024, 2025)
+)
+"""(state, year) whose return reads a federal figure that already carries the
+federal additional standard deduction for blindness and has no provision of its
+own: federal taxable income (CO, MT, SC), or Utah's taxpayer credit base (TC-40
+line 12)."""
+
+BLINDNESS_APPLIED: frozenset[tuple[str, int]] = frozenset(
+    ("ME", year) for year in (2024, 2025)
+)
+"""(state, year) whose own blindness provision tenforty applies: Maine's line 17
+standard deduction counts the blind boxes (Form 1040ME lines 12b and 12d)."""
+
+BLINDNESS_NOT_RESEARCHED_ID = "state.blindness.provision_not_researched"
+CO_ADDBACK_AGI_THRESHOLD = 300_000
+"""DR 0104 line 4 applies only when federal AGI exceeds $300,000."""
+
+
+def _blind_boxes(row: FactRow, inputs: Mapping[str, object], joint_only: bool) -> bool:
+    if inputs.get("filer_blind"):
+        return True
+    if not inputs.get("spouse_blind"):
+        return False
+    if joint_only:
+        return row.status == OTSFilingStatus.MARRIED_JOINT.value
+    return row.status in (
+        OTSFilingStatus.MARRIED_JOINT.value,
+        OTSFilingStatus.MARRIED_SEPARATE.value,
+    )
+
+
+SEPARATE_SPOUSE_CAVEAT = (
+    " Only the spouse's box is set on this separate return: the amount is "
+    "missing only if the state's rules allow it for that spouse on a separate "
+    "return, which the federal box alone does not establish."
+)
+
+
+def _with_separate_spouse_caveat(
+    row: FactRow, inputs: Mapping[str, object], provision: BlindnessProvision
+) -> str:
+    text = provision.text(row.year) or ""
+    spouse_only_separate = (
+        row.status == OTSFilingStatus.MARRIED_SEPARATE.value
+        and not inputs.get("filer_blind")
+        and inputs.get("spouse_blind")
+    )
+    if spouse_only_separate and not provision.federal_box:
+        return text + SEPARATE_SPOUSE_CAVEAT
+    return text
+
+
+def state_blindness_assumptions(
+    row: FactRow, inputs: Mapping[str, object]
+) -> list[Assumption]:
+    """Record each state blindness provision the return does not apply.
+
+    Apart from Maine's line 17 standard deduction (graph, 2024-2025), neither
+    engine applies a state's own exemption, deduction or credit for a blind
+    filer or spouse. A state with such a provision records each one; a
+    state whose return reads a federal figure that carries the federal
+    additional standard deduction takes it with that figure (Colorado also records its
+    uncomputed line 4 addback where federal AGI can exceed $300,000, judged by
+    the positive income inputs, an upper bound); a state whose instructions
+    have no provision, or whose provision tenforty applies, records nothing;
+    and a state not yet researched records that it was not.
+    """
+    if not (row.state and (inputs.get("filer_blind") or inputs.get("spouse_blind"))):
+        return []
+    if OTSState(row.state) in NO_INCOME_TAX_STATES:
+        return []
+    key = (row.state, row.year)
+    if key in BLINDNESS_NO_PROVISION or key in BLINDNESS_APPLIED:
+        return []
+    provisions = [
+        provision
+        for provision in BLINDNESS_PROVISIONS
+        if provision.state == row.state and provision.text(row.year) is not None
+    ]
+    if not provisions and key not in BLINDNESS_THROUGH_FEDERAL:
+        return [
+            Assumption(
+                id=BLINDNESS_NOT_RESEARCHED_ID,
+                state=row.state,
+                input_path=None,
+                value="not_researched",
+                text=(
+                    f"Whether {row.state} has its own exemption, deduction or credit "
+                    f"for a blind filer or spouse for {row.year} was not researched; "
+                    "this is a research gap, not a known omission, and tenforty "
+                    "applies no state blindness provision. The federal additional standard "
+                    "deduction for blindness reaches the state return only through "
+                    "federal figures the state return reads."
+                ),
+            )
+        ]
+    records = []
+    for provision in provisions:
+        if not _blind_boxes(row, inputs, provision.spouse_joint_only):
+            continue
+        if provision.state == "CO" and (
+            sum(_positive_income(inputs, name) for name in NIIT_INCOME_INPUTS)
+            <= CO_ADDBACK_AGI_THRESHOLD
+        ):
+            continue
+        records.append(
+            Assumption(
+                id=provision.ident,
+                state=row.state,
+                input_path=None,
+                value=provision.value,
+                text=_with_separate_spouse_caveat(row, inputs, provision),
+            )
+        )
+    return records
+
+
+FORM_8615_ID = "federal.form_8615.not_applied"
+FORM_8615_THRESHOLD: Mapping[int, int] = {
+    2018: 2_100,
+    2019: 2_200,
+    2020: 2_200,
+    2021: 2_200,
+    2022: 2_300,
+    2023: 2_500,
+    2024: 2_600,
+    2025: 2_700,
+}
+"""Form 8615 condition 1, "more than $K of unearned income" (Instructions for
+Form 8615, Who Must File, each year; tests/fixtures/claimable-dependent/evidence.md)."""
+
+FORM_8615_UNEARNED_INPUTS: tuple[str, ...] = (
+    "taxable_interest",
+    "ordinary_dividends",
+    "rental_income",
+    "schedule_1_income",
+)
+"""Inputs whose positive amounts count toward the Form 8615 screen, with the
+positive net of the two capital gain inputs."""
+
+FORM_8615_ELECTIVE_PARENT_RATE_YEARS = frozenset({2018, 2019})
+"""Years whose Form 8615 taxes the child's net unearned income at the rates for
+estates and trusts, or at the parent's rate by election, and whose Form 6251
+suspends the special exemption limit for these children (Instructions for
+Form 8615 (2019), p. 1; Instructions for Form 6251 (2019), p. 10)."""
+
+
+def _form_8615_unearned_income(inputs: Mapping[str, object]) -> Fraction:
+    """Sum the unearned-income inputs as the decimals the caller wrote."""
+    gains = _decimal_amount(inputs, "short_term_capital_gains") + _decimal_amount(
+        inputs, "long_term_capital_gains"
+    )
+    dividends = max(
+        _decimal_amount(inputs, "ordinary_dividends"),
+        _decimal_amount(inputs, "qualified_dividends"),
+        Fraction(0),
+    )
+    others = sum(
+        (
+            max(_decimal_amount(inputs, name), Fraction(0))
+            for name in FORM_8615_UNEARNED_INPUTS
+            if name != "ordinary_dividends"
+        ),
+        Fraction(0),
+    )
+    return max(gains, Fraction(0)) + dividends + others
+
+
+def _form_8615_effect(year: int) -> str:
+    if year in FORM_8615_ELECTIVE_PARENT_RATE_YEARS:
+        return (
+            f"If it applies, part of the unearned income is taxed on Form 8615 "
+            f"(for {year} at the rates for estates and trusts, or at the parent's "
+            "rate if elected), so federal tax can be understated."
+        )
+    return (
+        "If it applies, part of the unearned income is taxed at the parent's "
+        "rate, and the child's AMT exemption can be limited (Form 6251), so "
+        "federal tax can be understated."
+    )
+
+
+def form_8615_assumption(
+    row: FactRow, inputs: Mapping[str, object]
+) -> Assumption | None:
+    """Report the uncomputed Form 8615 for a claimable filer with unearned income.
+
+    Form 8615 applies to a child with more than the year's threshold of
+    unearned income who must file a return, does not file jointly, has a
+    living parent at year end, and at year end was under 18, or was 18 or a
+    full-time student aged 19 to 23 whose earned income was not more than half
+    of their support. tenforty has no input for an age under 65, support or
+    the parent, so the
+    record appears for a filer who can be claimed as a dependent, not filing
+    jointly, whose unearned-income inputs pass the screen: positive interest,
+    dividends (the larger of ordinary and qualified), rents and other Schedule
+    1 income, plus the positive net of the capital gain inputs, summed exactly
+    as written and compared strictly with the threshold. The screen is not the
+    form's line 1: an offsetting loss or the kind of other income can change
+    it. ``filer_65_or_older=True`` rules out the age condition and suppresses
+    the record; no other supplied fact does. The return is not refused.
+    """
+    threshold = FORM_8615_THRESHOLD.get(row.year)
+    if (
+        threshold is None
+        or not inputs.get("filer_claimable_as_dependent")
+        or inputs.get("filer_65_or_older") is True
+        or row.status == OTSFilingStatus.MARRIED_JOINT.value
+    ):
+        return None
+    unearned = _form_8615_unearned_income(inputs)
+    if unearned <= threshold:
+        return None
+    return Assumption(
+        id=FORM_8615_ID,
+        state=None,
+        input_path=None,
+        value="not_applied",
+        text=(
+            "Form 8615 (tax for certain children who have unearned income) is not "
+            f"computed. The unearned-income inputs pass its screen of more than "
+            f"${threshold:,} for {row.year} (here up to ${float(unearned):,.2f}, "
+            "before any offsetting loss). Form 8615 applies only to a filer who "
+            "must file a return, does not file jointly, has a parent alive at the "
+            "end of the year, and at the end of the year was under 18, or was 18 "
+            "or a full-time student aged 19 to 23 whose earned income was not "
+            f"more than half of their support. {_form_8615_effect(row.year)} "
+            "tenforty has no input for an age under 65, support or the parent's "
+            "return."
+        ),
+    )
+
+
+DEPENDENT_JOINT_RETURN_ID = "federal.dependent_filer.joint_return_with_tax"
+
+
+def dependent_joint_return_assumption(
+    row: FactRow, inputs: Mapping[str, object], federal_total_tax: float | None
+) -> Assumption | None:
+    """Report a joint return with tax whose filer or spouse is flagged claimable.
+
+    A married person who files jointly can be claimed as a dependent only if
+    the joint return is filed only to claim a refund of withheld income tax or
+    estimated tax paid (Form 1040 instructions, Who Qualifies as Your
+    Dependent), which a return that shows tax is not. The return is computed
+    as the flags say.
+    """
+    if (
+        row.status != OTSFilingStatus.MARRIED_JOINT.value
+        or not (
+            inputs.get("filer_claimable_as_dependent")
+            or inputs.get("spouse_claimable_as_dependent")
+        )
+        or federal_total_tax is None
+        or not federal_total_tax > 0
+    ):
+        return None
+    return Assumption(
+        id=DEPENDENT_JOINT_RETURN_ID,
+        state=None,
+        input_path=None,
+        value="computed_as_flagged",
+        text=(
+            "This joint return shows tax, so neither spouse can normally be "
+            "claimed as a dependent: a married person who files jointly can be "
+            "claimed only if the joint return is filed only to claim a refund of "
+            "withheld income tax or estimated tax paid. The return applies the "
+            "Standard Deduction Worksheet for Dependents as "
+            "filer_claimable_as_dependent and spouse_claimable_as_dependent say; "
+            "check that someone can claim you or your spouse."
+        ),
+    )
+
+
+CLAIMABLE_NOT_RESEARCHED_ID = "state.claimable_dependent.provision_not_researched"
+CLAIMABLE_FOLLOWS_FEDERAL_ID = "state.claimable_dependent.follows_federal_figure"
+
+CLAIMABLE_FEDERAL_FIGURES: Mapping[tuple[str, int], str] = {
+    **{
+        (state, year): "federal taxable income (Form 1040 line 15)"
+        for state in ("CO", "IA", "MT", "SC")
+        for year in (2024, 2025)
+    },
+    **{
+        (state, year): "the federal standard or itemized deduction (Form 1040 line 12)"
+        for state in ("NM", "UT")
+        for year in (2024, 2025)
+    },
+}
+"""(state, year) whose graph reads a federal figure that carries the worksheet's
+limit, and that figure. Established from the specs: COForm104, IAIA1040,
+MTForm2 and SCForm1040 import us_1040 L15; NMPIT1 and UTTC40 import L12Final."""
+
+CLAIMABLE_FEDERAL_TAX_OR_ELECTION: Mapping[tuple[str, int], str] = {
+    **{
+        (state, year): "the federal income tax (Form 1040 line 22)"
+        for state in ("MO", "OR")
+        for year in (2024, 2025)
+    },
+    **{
+        (state, year): "whether the federal return itemizes"
+        for state in ("MA", "MD", "ME", "VA")
+        for year in (2024, 2025)
+    },
+}
+"""(state, year) whose graph has its own deduction but reads a federal figure
+the worksheet can change: the federal tax (MO line 6 subtraction, OR line 9
+federal tax subtraction) or the federal itemize election."""
+
+
+def state_claimable_dependent_assumptions(
+    row: FactRow, inputs: Mapping[str, object]
+) -> list[Assumption]:
+    """Record that a state's own rule for a claimable filer is not applied.
+
+    No state provision for a filer (or joint spouse) who can be claimed as a
+    dependent was researched. A state whose return reads federal taxable income
+    or the federal deduction takes the worksheet's limit with it; every other
+    taxing state applies none.
+    """
+    if not (
+        row.state
+        and (
+            inputs.get("filer_claimable_as_dependent")
+            or (
+                inputs.get("spouse_claimable_as_dependent")
+                and row.status == OTSFilingStatus.MARRIED_JOINT.value
+            )
+        )
+    ):
+        return []
+    if OTSState(row.state) in NO_INCOME_TAX_STATES:
+        return []
+    key = (row.state, row.year)
+    figure = CLAIMABLE_FEDERAL_FIGURES.get(key) if row.engine == "graph" else None
+    if figure is not None:
+        return [
+            Assumption(
+                id=CLAIMABLE_FOLLOWS_FEDERAL_ID,
+                state=row.state,
+                input_path=None,
+                value="follows_federal",
+                text=(
+                    f"The {row.state} {row.year} return reads {figure}, which "
+                    "carries the federal Standard Deduction Worksheet for "
+                    f"Dependents. Whether {row.state} has its own rule for a filer "
+                    "who can be claimed as a dependent was not researched, and "
+                    "none is applied."
+                ),
+            )
+        ]
+    moved = (
+        CLAIMABLE_FEDERAL_TAX_OR_ELECTION.get(key) if row.engine == "graph" else None
+    )
+    reach = (
+        f" The federal limit reaches the state return only through {moved}."
+        if moved is not None
+        else ""
+    )
+    return [
+        Assumption(
+            id=CLAIMABLE_NOT_RESEARCHED_ID,
+            state=row.state,
+            input_path=None,
+            value="not_researched",
+            text=(
+                f"Whether {row.state} has its own rule for a filer who can be "
+                f"claimed as a dependent for {row.year} (for example a reduced "
+                "standard deduction, personal exemption or credit) was not "
+                "researched; this is a research gap, and tenforty applies none." + reach
+            ),
+        )
+    ]
+
+
 @dataclass(frozen=True)
 class DefaultDecision:
     """The recorded category of one default.
@@ -2546,10 +3814,38 @@ DEFAULT_INVENTORY: tuple[DefaultDecision, ...] = (
         "Spouse under 65 unless set.",
     ),
     DefaultDecision(
-        "not_blind",
+        "filer_blind",
         "baseline",
+        "filer_blind",
+        "Filer not blind unless set.",
+    ),
+    DefaultDecision(
+        "spouse_blind",
+        "baseline",
+        "spouse_blind",
+        "Spouse not blind unless set.",
+    ),
+    *(
+        DefaultDecision(
+            ident,
+            "transition",
+            None,
+            "Mike, 2026-12-24 (conductor rule): a blind filer's return is computed "
+            "with the federal additional standard deduction; a state's own "
+            "blindness provision that tenforty does not apply is reported, one "
+            "record per provision, until the state applies it.",
+        )
+        for ident in dict.fromkeys(
+            provision.ident for provision in BLINDNESS_PROVISIONS
+        )
+    ),
+    DefaultDecision(
+        BLINDNESS_NOT_RESEARCHED_ID,
+        "transition",
         None,
-        "Neither filer is blind; blindness is not modelled (unsupported regime).",
+        "Mike, 2026-12-24 (conductor rule): a blind filer's state return in a "
+        "state whose blindness provisions were not researched reports that "
+        "tenforty applies none of its own.",
     ),
     DefaultDecision(
         "full_year_resident",
@@ -2559,10 +3855,50 @@ DEFAULT_INVENTORY: tuple[DefaultDecision, ...] = (
         "returns are not modelled.",
     ),
     DefaultDecision(
-        "not_claimable_dependent",
+        "filer_claimable_as_dependent",
         "baseline",
+        "filer_claimable_as_dependent",
+        "Nobody can claim the filer as a dependent unless set.",
+    ),
+    DefaultDecision(
+        "spouse_claimable_as_dependent",
+        "baseline",
+        "spouse_claimable_as_dependent",
+        "Nobody can claim the spouse on a joint return as a dependent unless set.",
+    ),
+    DefaultDecision(
+        FORM_8615_ID,
+        "transition",
         None,
-        "Nobody can claim the filer as a dependent; that regime is not modelled.",
+        "Mike, 2026-12-24 (conductor rule): a claimable filer's return is "
+        "computed without Form 8615, whose age, support and parent conditions "
+        "have no input, and reports it whenever unearned income is over the "
+        "year's threshold.",
+    ),
+    DefaultDecision(
+        DEPENDENT_JOINT_RETURN_ID,
+        "transition",
+        None,
+        "Mike, 2026-12-24 (conductor rule): a joint return with tax and a "
+        "claimable flag is computed as flagged and reports that the dependency "
+        "claim is normally unavailable then.",
+    ),
+    DefaultDecision(
+        CLAIMABLE_NOT_RESEARCHED_ID,
+        "transition",
+        None,
+        "Mike, 2026-12-24 (conductor rule): a claimable filer's state return "
+        "applies no state rule for dependent filers, which were not "
+        "researched, and reports it.",
+    ),
+    DefaultDecision(
+        CLAIMABLE_FOLLOWS_FEDERAL_ID,
+        "transition",
+        None,
+        "Mike, 2026-12-24 (conductor rule): a claimable filer's state return "
+        "that reads the federal deduction or taxable income takes the federal "
+        "limit with it and reports that the state's own rule was not "
+        "researched.",
     ),
     DefaultDecision(
         "tax_exempt_interest",
@@ -2601,6 +3937,24 @@ DEFAULT_INVENTORY: tuple[DefaultDecision, ...] = (
         "Schedule A follow-ups land.",
     ),
     DefaultDecision(
+        RETIREMENT_DISTRIBUTIONS_ID,
+        "transition",
+        None,
+        "Take taxable IRA and pension distributions as owing no additional tax "
+        "(early distribution, Form 5329) on 2024-2025 returns, and report it "
+        "whenever either taxable amount is positive, until inputs for the "
+        "distribution code and Form 5329 exist.",
+    ),
+    DefaultDecision(
+        STATE_RETIREMENT_INCOME_ID,
+        "transition",
+        None,
+        "Design brief 2026-12-24 (retirement income): state retirement-income "
+        "provisions are not researched in the first tier; a served state that "
+        "does not demonstrably apply the rule from a federal line reports this "
+        "record whenever a new retirement or unemployment input is positive.",
+    ),
+    DefaultDecision(
         FEDERAL_MEDICARE_WAGES_ID,
         "transition",
         None,
@@ -2617,6 +3971,16 @@ DEFAULT_INVENTORY: tuple[DefaultDecision, ...] = (
         "the household (all self-employment income one spouse's, all wages the "
         "other's); reported wherever net earnings reach $400, from which a "
         "different split can change the tax, until per-spouse inputs exist.",
+    ),
+    DefaultDecision(
+        QBI_LOSS_CARRYFORWARD_ID,
+        "transition",
+        None,
+        "2026-12-24 per-spouse Schedule SE design: when the businesses of a "
+        "return split by spouse sum to a qualified business net loss, the year's "
+        "deduction is 0 and the Form 8995 line 16 carryforward to next year is "
+        "not tracked; reported on every such return until a carryforward input "
+        "exists.",
     ),
     DefaultDecision(
         CTC_QUALIFYING_CHILDREN_ID,
@@ -2932,6 +4296,15 @@ DEFAULT_INVENTORY: tuple[DefaultDecision, ...] = (
         "dependents, not computed (2025 needs each dependent's age).",
     ),
     DefaultDecision(
+        ME_SEPARATE_SPOUSE_EXEMPTION_ID,
+        "transition",
+        "dependent_exemptions",
+        "Review decision, 2026-12-25: a Maine married-filing-separately return "
+        "with a spouse box takes it on line 17 while line 13 keeps one exemption; "
+        "the default count is the owner's decision, so the omitted spouse "
+        "exemption is reported until dependent_exemptions supplies it.",
+    ),
+    DefaultDecision(
         ME_EARNED_INCOME_CREDIT_ID,
         "transition",
         "eitc_eligible",
@@ -3033,7 +4406,8 @@ DEFAULT_INVENTORY: tuple[DefaultDecision, ...] = (
         "transition",
         None,
         "Shipped in #425 on OTS and in the graph spec; reported on every MA joint "
-        "return until per-spouse earnings (tenforty-r6ap) exist.",
+        "return that does not split self-employment income and covered wages by "
+        "spouse (graph, 2024-2025), until per-spouse wages (tenforty-r6ap) exist.",
     ),
 )
 
@@ -3292,11 +4666,47 @@ def _eitc_determined(inputs: Mapping[str, object]) -> bool:
     )
 
 
+def _report_condition_holds(
+    condition: Mapping[str, object],
+    fields: Mapping[str, tuple[str, ...]],
+    inputs: Mapping[str, object],
+    present: frozenset[str],
+    supplied: Mapping[str, object],
+) -> bool:
+    ((kind, operand),) = condition.items()
+
+    def holds(inner: object) -> bool:
+        return _report_condition_holds(inner, fields, inputs, present, supplied)
+
+    if kind == "always":
+        return True
+    if kind == "all":
+        return all(holds(item) for item in operand)
+    if kind == "any":
+        return any(holds(item) for item in operand)
+    if kind == "not":
+        return not holds(operand)
+    if kind == "nonzero":
+        return bool(inputs.get(fields[operand["concept"]][0]))
+    if kind == "positive":
+        value = inputs.get(fields[operand["concept"]][0])
+        return (
+            isinstance(value, (int, float))
+            and not isinstance(value, bool)
+            and value > 0
+        )
+    if kind == "present":
+        field = fields[operand][0]
+        return field in present and inputs.get(field) is not None
+    return supplied.get(operand) is not None
+
+
 def recorded_assumptions(
     row: FactRow,
     supplied: Mapping[str, object],
     inputs: Mapping[str, object] | None = None,
     reported_lines: tuple[str, ...] = (),
+    present: frozenset[str] = frozenset(),
 ) -> tuple[Assumption, ...]:
     """Return the conventions and declared reported baselines used by this row.
 
@@ -3305,15 +4715,36 @@ def recorded_assumptions(
     reported only while the inputs leave the federal earned income credit
     undetermined. On OTS it holds the graph form's line-conditional ids that
     the same test applied to the OTS result selected (ca_ots_reported_lines),
-    reported with the graph's text.
+    reported with the graph's text. On the graph, each ``reported_when``
+    entry whose condition holds is reported: ``inputs`` are the validated
+    (normalized) inputs, ``present`` the input fields the caller supplied
+    non-null and ``supplied`` the active state facts.
     """
-    records = [
+    if row.engine == "graph" and (manifest := manifest_for(row.year)):
+        fields = concept_fields(row.year)
+        records = [
+            Assumption(
+                id=entry["id"],
+                state=None,
+                input_path=entry["input"] or None,
+                value=entry["value"],
+                text=entry["message"],
+            )
+            for entry in manifest["federal"]["reported_when"]
+            if _report_condition_holds(entry["when"], fields, inputs or {}, present, {})
+        ]
+    else:
+        records = []
+    records += [
         convention.record()
         for convention in _CONVENTIONS
         if convention.state == row.state
         and row.status in convention.statuses
         and row.year in convention.years
         and row.engine in convention.engines
+        and not any(
+            (inputs or {}).get(name) is not None for name in convention.unless_supplied
+        )
     ]
     long_term_gains = (inputs or {}).get("long_term_capital_gains")
     if (
@@ -3357,6 +4788,20 @@ def recorded_assumptions(
                         text=convention["message"],
                     )
                 )
+        fields = concept_fields(row.year)
+        records.extend(
+            Assumption(
+                id=entry["id"],
+                state=row.state,
+                input_path=entry["input"] or None,
+                value=entry["value"],
+                text=entry["message"],
+            )
+            for entry in form["reported_when"]
+            if _report_condition_holds(
+                entry["when"], fields, inputs or {}, present, supplied
+            )
+        )
         for convention in form.get("line_conventions", ()):
             if convention["id"] not in reported_lines or (
                 convention["eitc_undetermined_only"] and _eitc_determined(inputs or {})

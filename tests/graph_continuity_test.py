@@ -86,12 +86,23 @@ def test_resolved_graphs_present() -> None:
     assert _resolved_graphs(), "Expected resolved per-year graphs to test"
 
 
+_REPORTED_ONLY_FEDERAL_INPUTS = frozenset({"ira_distributions", "pensions"})
+"""Form 1040 lines 4a and 5a, the gross IRA and pension distributions: the
+return reports them and no line computes from them (the taxable amounts on
+lines 4b and 5b are separate inputs, at most the gross)."""
+
+
 def test_federal_inputs_reach_total_tax() -> None:
     """Every federal user-input node feeds total tax or the refundable EIC."""
     for year, data in _resolved_graphs():
         reachable = _reachable(data, [FEDERAL_TOTAL_TAX, *FEDERAL_PAYMENT_OUTPUTS])
         name_to_id = _name_to_id(data)
         for field in NATURAL_TO_NODES:
+            if field in _REPORTED_ONLY_FEDERAL_INPUTS:
+                for node_name in federal_nodes_for(field, year):
+                    assert name_to_id.get(node_name) is not None
+                    assert name_to_id[node_name] not in reachable
+                continue
             for node_name in federal_nodes_for(field, year):
                 node_id = name_to_id.get(node_name)
                 assert node_id is not None, (

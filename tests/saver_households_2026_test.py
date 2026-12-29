@@ -79,13 +79,14 @@ def _node(field):
 @pytest.mark.requires_graph
 def test_saver_households():
     """Check the Haskell inputs and every completed line against the independent CSV."""
-    from tenforty.graphlib import FilingStatus, Graph, Runtime
+    from tenforty.graphlib import FilingStatus
+    from tests.development_runner import DevelopmentGraph
 
     with (FIXTURES / "cases.csv").open(encoding="utf-8") as stream:
         cases = list(csv.DictReader(stream))
     requests = json.loads((FIXTURES / "requests.json").read_bytes())
     assert [c["id"] for c in cases] == [f"H{i:02}" for i in range(1, 27)]
-    graph = Graph.from_json(GRAPH.read_text(encoding="utf-8"))
+    graph = DevelopmentGraph.from_json(GRAPH.read_text(encoding="utf-8"))
     names = [
         n["name"]
         for n in json.loads(GRAPH.read_bytes())["nodes"].values()
@@ -108,8 +109,8 @@ def test_saver_households():
         assert key == request["id"]
         assert row["status"] in {"single", "mfj"}
         single = row["status"] == "single"
-        runtime = Runtime(
-            graph, FilingStatus.single() if single else FilingStatus.married_joint()
+        runtime = graph.runtime(
+            FilingStatus.single() if single else FilingStatus.married_joint()
         )
         inputs = request["inputs"]
         assert inputs.keys() == bindings.keys()
@@ -120,6 +121,7 @@ def test_saver_households():
                 + coverage["households"][0]["inactive_social_security_zero"]
                 + coverage["households"][0]["inactive_investment_zero"]
                 + coverage["households"][0]["inactive_se_zero"]
+                + coverage["households"][0]["inactive_refund_zero"]
                 + coverage["households"][0]["inactive_care_zero"],
                 0,
             )

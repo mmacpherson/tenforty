@@ -15,11 +15,12 @@ which browsers do not send to the hosting server.
 The calculator offers federal-only returns and states validated for both
 2024 and 2025. The State menu lists the supported jurisdictions. Below the
 estimate, the chart places the current return on a federal/state/combined tax curve,
-draws the exact local tangent, and decomposes
+draws a planning slope, and decomposes
 selected next-dollar sensitivities from a grouped autodiff vector. State and
 combined slopes are shown on state returns. Effective rates remain separate from these local effects, and
 qualified-dividend sensitivity is labeled as a reclassification.
 
+The chart computes slopes in floating point and can differ from Python at ties.
 The calculator evaluates on the exact engine, but its `solve` (find the income
 for a target tax) stays on the float solver for this release, unlike the
 Python `solve_for_income`, which solves exactly.

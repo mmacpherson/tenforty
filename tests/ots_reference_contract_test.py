@@ -86,6 +86,16 @@ PROFILES: dict[str, dict[str, Any]] = {
         "tax_exempt_interest": 500,
     },
     "amt": {"w2_income": 300_000, "incentive_stock_option_gains": 200_000},
+    "retirement": {
+        "w2_income": 20_000,
+        "social_security_benefits": 24_000,
+        "ira_distributions": 9_000,
+        "taxable_ira_distributions": 9_000,
+        "pensions": 15_000,
+        "taxable_pensions": 12_000,
+        "unemployment_compensation": 4_000,
+        "tax_exempt_interest": 1_000,
+    },
     "forced_standard": {
         "w2_income": 95_000,
         "standard_or_itemized": "Standard",
@@ -281,6 +291,8 @@ def test_every_state_status_and_profile_is_refused_publicly(year, state):
     """Every state, status and input profile: refused publicly, run by the entry."""
     for filing_status in FILING_STATUSES:
         for name, profile in PROFILES.items():
+            if name == "retirement" and filing_status == "Married/Sep":
+                profile = dict(profile, lived_with_spouse=False)
             assert_scalar_refused(
                 expected=expected_grid_outcome(year, state, filing_status, name),
                 year=year,
@@ -475,7 +487,11 @@ INPUT_CASES: list = [
         ),
         id="w2_income-nan",
     ),
-    pytest.param({"w2_income": -5.0}, RESULT, id="w2_income-negative"),
+    pytest.param(
+        {"w2_income": -5.0},
+        Refused(ValidationError, "w2_income", before_routing=True),
+        id="w2_income-negative",
+    ),
     pytest.param(
         {"on_error": "explode"},
         Refused(ValueError, r"Unknown on_error policy: 'explode'", before_routing=True),
@@ -747,7 +763,18 @@ def _inputs() -> st.SearchStrategy[dict[str, Any]]:
             "qualified_tips": amounts,
             "filer_65_or_older": st.booleans(),
             "spouse_65_or_older": st.booleans(),
+            "filer_blind": st.booleans(),
+            "spouse_blind": st.booleans(),
+            "filer_claimable_as_dependent": st.booleans(),
+            "spouse_claimable_as_dependent": st.booleans(),
             "incentive_stock_option_gains": amounts,
+            "social_security_benefits": st.integers(0, 60_000).map(float),
+            "ira_distributions": st.integers(0, 60_000).map(float),
+            "taxable_ira_distributions": st.integers(0, 60_000).map(float),
+            "pensions": st.integers(0, 60_000).map(float),
+            "taxable_pensions": st.integers(0, 60_000).map(float),
+            "unemployment_compensation": st.integers(0, 20_000).map(float),
+            "lived_with_spouse": st.booleans(),
             "standard_or_itemized": st.sampled_from(["Auto", "Standard", "Itemized"]),
             "on_error": st.sampled_from(["raise", "warn", "ignore"]),
         },

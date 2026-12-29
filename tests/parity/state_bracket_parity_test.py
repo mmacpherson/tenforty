@@ -25,8 +25,6 @@ YEARS = (2024, 2025)
 STATUSES = ("Single", "Married/Joint", "Married/Sep", "Head_of_House")
 WAGES = (15_000, 40_000, 85_000, 160_000, 320_000, 700_000, 1_300_000, 3_000_000)
 
-# The graph refuses NY married-filing-separately returns (#426).
-GRAPH_UNSUPPORTED_STATUS = {("NY", "Married/Sep")}
 
 NJ_SCHEDULE_B_STATUSES = {"Married/Joint", "Head_of_House", "Widow(er)"}
 
@@ -41,13 +39,15 @@ def _nj_ots_skips_897_band(state, status, taxable_income, graph_rate, ots_rate):
     )
 
 
+# NY married filing separately runs without state_facts.NY spouse_federal_agi
+# and spouse_dependents: the graph then claims no household credit, which
+# moves no bracket.
 CASES = [
     (state, year, status, wages)
     for state in STATES
     for year in YEARS
     for status in STATUSES
     for wages in WAGES
-    if (state, status) not in GRAPH_UNSUPPORTED_STATUS
 ]
 
 pytestmark = [

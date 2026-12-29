@@ -113,14 +113,18 @@ def _set_inputs(runtime, names, inputs):
 @pytest.mark.requires_graph
 def test_wage_replay_2026():
     """Check 22 refusals and the wage and AMT fields on admitted requests."""
-    from tenforty.graphlib import FilingStatus, Graph, Runtime
+    from tenforty.graphlib import FilingStatus
+    from tests.development_runner import DevelopmentGraph
 
-    graph = Graph.from_json(GRAPH.read_text(encoding="utf-8"))
+    graph = DevelopmentGraph.from_json(GRAPH.read_text(encoding="utf-8"))
     assert graph.output_names() == [LINES["L24a"]]
     names = graph.input_names()
-    assert len(names) == 48
+    assert sum(name.startswith("va_760_") for name in names) == 22
+    assert sum(name.startswith("in_it40_") for name in names) == 17
+    assert sum(name.startswith("nj_1040_") for name in names) == 26
+    assert len(names) == 155
     for key, inputs, case, lines in _accepted():
-        runtime = Runtime(graph, FilingStatus.single())
+        runtime = graph.runtime(FilingStatus.single())
         _set_inputs(runtime, names, inputs)
         assert runtime.eval(AMT_LINES["A11"]) == 0
         assert runtime.eval("us_1040_L17_additional_income_tax") == 0
@@ -133,7 +137,8 @@ def test_wage_replay_2026():
 @pytest.mark.requires_graph
 def test_synthetic_amt_flows_back_to_total_tax():
     """S01 stipulates line 16 to make a dropped Schedule 2 edge observable."""
-    from tenforty.graphlib import FilingStatus, Graph, Runtime
+    from tenforty.graphlib import FilingStatus
+    from tests.development_runner import DevelopmentGraph
 
     with (FIXTURES.parent / "form6251-2026/synthetic.csv").open(
         encoding="utf-8"
@@ -143,8 +148,8 @@ def test_synthetic_amt_flows_back_to_total_tax():
     raw = json.loads(GRAPH.read_bytes())
     (regular,) = [n for n in raw["nodes"].values() if n.get("name") == LINES["L16"]]
     regular["op"] = {"type": "literal", "value": {"n": control["L16"], "d": "1"}}
-    graph = Graph.from_json(json.dumps(raw))
-    runtime = Runtime(graph, FilingStatus.single())
+    graph = DevelopmentGraph.from_json(json.dumps(raw))
+    runtime = graph.runtime(FilingStatus.single())
     (inputs,) = [inputs for key, inputs, _, _ in _accepted() if key == "W21"]
     _set_inputs(runtime, graph.input_names(), inputs)
     assert runtime.eval(LINES["L1a"]) == float(control["wages"])

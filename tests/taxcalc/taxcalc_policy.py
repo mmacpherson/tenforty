@@ -54,8 +54,9 @@ class KnownDefect:
     signature: Signature
 
 
-# Optional OBBBA case keys (2025 inputs). Absent keys mean zero / under 65, so
-# every pre-OBBBA case and golden is unchanged.
+# Optional OBBBA case keys (2025 inputs) and the standard deduction boxes.
+# Absent keys mean zero / under 65 / not blind, so every pre-OBBBA case and
+# golden is unchanged.
 OBBBA_CASE_KEYS = {
     "salt": "state_and_local_taxes",
     "tips": "qualified_tips",
@@ -63,11 +64,68 @@ OBBBA_CASE_KEYS = {
     "car_loan": "vehicle_loan_interest",
     "age65": "filer_65_or_older",
     "spouse65": "spouse_65_or_older",
+    "blind": "filer_blind",
+    "spouse_blind": "spouse_blind",
+    "claimable": "filer_claimable_as_dependent",
 }
 # Age that makes TaxCalc treat a person as 65 or older at the end of the year;
 # 40 keeps the adapter's historical under-65 default.
 _AGE_65 = 65
 _AGE_UNDER_65 = 40
+
+
+# Optional retirement income case keys (2024-2025). Absent keys mean none, so
+# every earlier case and golden is unchanged.
+RETIREMENT_CASE_KEYS = {
+    "ss": "social_security_benefits",
+    "ira": "ira_distributions",
+    "ira_taxable": "taxable_ira_distributions",
+    "pension": "pensions",
+    "pension_taxable": "taxable_pensions",
+    "unemp": "unemployment_compensation",
+    "exempt_int": "tax_exempt_interest",
+}
+
+
+def tenforty_retirement_inputs(case: dict) -> dict:
+    """Map a case's retirement keys to tenforty keyword inputs.
+
+    TaxCalc treats every separate filer as having lived apart from the spouse
+    all year, for the Social Security base amount and for Schedule R box 8
+    (calcfunctions.SSBenefits and SchR, 6.9.0), and its records cannot say
+    otherwise. A Married/Sep case with benefits or an age box therefore
+    passes lived_with_spouse=False; the lived-with case has no TaxCalc
+    counterpart and is checked against the retirement income fixture instead.
+    """
+    inputs = {
+        name: case[key] for key, name in RETIREMENT_CASE_KEYS.items() if key in case
+    }
+    if case["status"] == "Married/Sep" and (
+        case.get("ss", 0.0) > 0 or case.get("age65") or case.get("spouse65")
+    ):
+        inputs["lived_with_spouse"] = False
+    return inputs
+
+
+def taxcalc_retirement_fields(case: dict) -> dict:
+    """TaxCalc record fields for the retirement keys (records_variables.json, 6.9.0).
+
+    e02400 is gross Social Security (TaxCalc works out c02500, the taxable
+    part), e01400 taxable IRA distributions, e01700 taxable pensions,
+    e02300 unemployment compensation and e00400 tax-exempt interest. e01500,
+    total pensions, is set to the taxable amount: TaxCalc's SchR takes
+    e01500 - e01700 as Schedule R line 13b, but line 13b is pensions
+    excluded from income by law (veterans' and similar), not the untaxed
+    part of a Form 1099-R distribution, and tenforty takes it as 0.
+    """
+    return {
+        "e02400": case.get("ss", 0.0),
+        "e01400": case.get("ira_taxable", 0.0),
+        "e01500": case.get("pension_taxable", 0.0),
+        "e01700": case.get("pension_taxable", 0.0),
+        "e02300": case.get("unemp", 0.0),
+        "e00400": case.get("exempt_int", 0.0),
+    }
 
 
 def tenforty_obbba_inputs(case: dict) -> dict:
@@ -96,13 +154,18 @@ def taxcalc_obbba_fields(case: dict, mars: int) -> dict:
     where tenforty enters state_and_local_taxes); tip_income, overtime_income and
     auto_loan_interest are the OBBBA-qualified amounts, already inside e00200 as
     tenforty's are inside w2_income. TaxCalc reads ages, so the 65+ flags become
-    age 65; a spouse exists only on a joint return (MARS 2).
+    age 65; the blind flags are blind_head and blind_spouse, and a filer
+    someone can claim as a dependent is DSI. A spouse exists only on a joint
+    return (MARS 2).
     """
     joint = mars == 2
     spouse_age = (_AGE_65 if case.get("spouse65") else _AGE_UNDER_65) if joint else 0
     return {
         "age_head": _AGE_65 if case.get("age65") else _AGE_UNDER_65,
         "age_spouse": spouse_age,
+        "blind_head": int(bool(case.get("blind"))),
+        "blind_spouse": int(bool(case.get("spouse_blind")) and joint),
+        "DSI": int(bool(case.get("claimable"))),
         "e18400": taxcalc_schedule_a_fields(case)["e18400"],
         "tip_income": case.get("tips", 0.0),
         "overtime_income": case.get("overtime", 0.0),
@@ -260,7 +323,7 @@ def _f19_deduction_choice_rule(
     engines file the same return. TaxCalc otherwise chooses best-of
     independently of the requested mode.
     """
-    std = STANDARD_DEDUCTION.get((case.get("year", 2024), case.get("status", "")))
+    std = standard_deduction({"year": 2024, **case})
     if std is None or case.get("itemized", 0) <= std:
         return {}
     if case.get("std_or_item", "Auto") not in {"Auto", "Itemized"}:
@@ -271,15 +334,24 @@ def _f19_deduction_choice_rule(
     # deduction displaces only zero-rate gains. The reference-selection check
     # below already refuses those cases; when TaxCalc kept the standard
     # deduction anyway, the tie is the same. Tax is still compared.
-    if _ordinary_income(case) > std:
-        return {}
-    # If age/blind additions enter this domain, std must include those additions.
     if (
         reference is None
         or reference.get("standard_deduction") != std
         or reference.get("itemized_deduction") != 0.0
     ):
         return {}
+    ordinary = _ordinary_income(case)
+    if ordinary > std:
+        # Schedule 1 line 15 reduces ordinary income before line 12.
+        # Extend the tie only when the reference shows zero income tax
+        # and no QBI deduction that could itself change with the election.
+        if (
+            case.get("se", 0.0) <= 0
+            or ordinary - 0.5 * reference.get("se_tax", 0.0) > std
+            or reference.get("income_tax") != 0
+            or reference.get("qbi_deduction") != 0
+        ):
+            return {}
     difference = min(
         case.get("itemized", 0.0) - std,
         max(0.0, reference["taxable_income"]),
@@ -293,7 +365,7 @@ def _f7_itemized_semantics(
     """F7: tenforty can force itemization; taxcalc always takes best-of."""
     if backend not in {"ots", "graph"} or case.get("std_or_item") != "Itemized":
         return {}
-    std = STANDARD_DEDUCTION.get((case.get("year", 2024), case.get("status", "")))
+    std = standard_deduction({"year": 2024, **case})
     if std is None or case.get("itemized", 0) >= std or reference is None:
         return {}
     if reference.get("standard_deduction") == 0.0:
@@ -334,6 +406,36 @@ def _f7_itemized_semantics(
         "income_tax": DeltaRange(0.0, taxable_delta.maximum),
         "total_tax": DeltaRange(0.0, taxable_delta.maximum),
     }
+
+
+def _f37_ots_joint_37_percent_breakpoint(
+    backend: str, case: dict, reference: dict[str, float] | None
+) -> DeltaModel:
+    """F37: OTS 2024 starts the joint 37% bracket at $731,201, not $731,200.
+
+    The 2024 Tax Computation Worksheet (i1040gi p.76, section B) starts it at
+    $731,200; OTS taxes the dollar between at 35%, so ordinary income above
+    $731,200 is taxed $0.02 low. Married filing jointly and qualifying
+    surviving spouse share the row; 2024 only (the 2025 table is right).
+    Upstream, not patched locally (docs/upstream-ots-reports.md report 31).
+    """
+    if (
+        backend != "ots"
+        or case.get("year") != 2024
+        or case.get("status") not in {"Married/Joint", "Widow(er)"}
+        or reference is None
+    ):
+        return {}
+    ordinary = _ordinary_taxable_income(reference["taxable_income"], case)
+    if ordinary <= 731_200.0:
+        return {}
+    undercharge = -0.02 * min(1.0, ordinary - 731_200.0)
+    if case.get("iso", 0.0):
+        return {
+            "amt": DeltaRange(0.0, -undercharge),
+            **_same_delta({"income_tax", "total_tax"}, DeltaRange(undercharge, 0.0)),
+        }
+    return _same_delta({"income_tax", "total_tax"}, DeltaRange.exact(undercharge))
 
 
 def _f12_itemized_category_amt(
@@ -380,7 +482,7 @@ def _amti_before_mfs_line4_addition(amti: float, threshold: float, cap: float) -
 
 
 def _ots_itemized_amt_addback(case: dict) -> float:
-    standard = STANDARD_DEDUCTION.get((case.get("year"), case.get("status")), 0.0)
+    standard = standard_deduction(case) or 0.0
     itemized = max(0.0, case.get("itemized", 0.0))
     return itemized if itemized > standard else 0.0
 
@@ -614,7 +716,7 @@ def _f28_taxcalc_elects_itemizing_below_the_standard_deduction(
     backends: it is the open deduction-choice contract (tenforty-z31), not an
     engine defect.
     """
-    std = STANDARD_DEDUCTION.get((case.get("year"), case.get("status")))
+    std = standard_deduction(case)
     election = case.get("std_or_item", "Auto")
     # Forced Standard sends TaxCalc no Schedule A, so what it can elect is zero.
     offered = 0.0 if election == "Standard" else max(0.0, case.get("itemized", 0.0))
@@ -679,13 +781,45 @@ _AGE_BOX_2025 = {
 }
 
 
-def _standard_deduction_2025(case: dict) -> float:
-    """f1040 2025 line 12e for the case's 65+ boxes (i1040gi 2025 PDF p.35)."""
-    status = case.get("status", "")
-    boxes = bool(case.get("age65")) + (
-        bool(case.get("spouse65")) and status in {"Married/Joint", "Married/Sep"}
+def standard_deduction_boxes(case: dict) -> int:
+    """Count the age-65 and blind boxes the case checks; a spouse's only when married."""
+    married = case.get("status", "") in {"Married/Joint", "Married/Sep"}
+    return (
+        bool(case.get("age65"))
+        + bool(case.get("blind"))
+        + (bool(case.get("spouse65")) and married)
+        + (bool(case.get("spouse_blind")) and married)
     )
-    return STANDARD_DEDUCTION[(2025, status)] + _AGE_BOX_2025[status] * boxes
+
+
+# Standard Deduction Worksheet for Dependents, line 2: (add-on, minimum)
+# (i1040gi 2024 printed p.34, 2025 PDF p.35; see
+# tests/fixtures/claimable-dependent/evidence.md).
+_DEPENDENT_WORKSHEET = {2024: (450.0, 1_300.0), 2025: (450.0, 1_350.0)}
+
+
+def basic_standard_deduction(case: dict) -> float:
+    """Line 12's basic amount, limited by the dependents' worksheet for a claimable filer.
+
+    The differential draws a claimable filer only without self-employment
+    income, so earned income is the wages (worksheet line 1).
+    """
+    year, status = case.get("year", 2024), case.get("status", "")
+    basic = STANDARD_DEDUCTION[(year, status)]
+    if not case.get("claimable"):
+        return basic
+    assert not case.get("se"), "claimable cases carry no self-employment income"
+    add_on, minimum = _DEPENDENT_WORKSHEET[year]
+    return min(max(case.get("w2", 0.0) + add_on, minimum), basic)
+
+
+def _standard_deduction_2025(case: dict) -> float:
+    """f1040 2025 line 12e for the case's age-65 and blind boxes (i1040gi 2025 PDF p.35)."""
+    status = case.get("status", "")
+    boxes = standard_deduction_boxes(case)
+    return (
+        basic_standard_deduction({**case, "year": 2025}) + _AGE_BOX_2025[status] * boxes
+    )
 
 
 def _line_12e_2025(case: dict, schedule_a: float) -> float:
@@ -978,6 +1112,7 @@ SIGNATURES = [
     KnownDefect("F33", _f33_ots_skips_schedule_1a_for_mfs),
     KnownDefect("F34", _f34_ots_amt_omits_senior_add_back),
     KnownDefect("F36", _f36_ots_schedule_a_with_negative_agi),
+    KnownDefect("F37", _f37_ots_joint_37_percent_breakpoint),
 ]
 
 
@@ -1139,12 +1274,23 @@ def tenforty_inputs(case: dict) -> dict:
         "year": case["year"],
         "filing_status": case["status"],
         "w2_income": case["w2"],
-        "self_employment_income": case["se"],
+        **(
+            {
+                "filer_self_employment_income": case["se_p"],
+                "spouse_self_employment_income": case["se_s"],
+                "filer_social_security_wages": case["w2_p"],
+                "spouse_social_security_wages": case["w2_s"],
+            }
+            if "se_p" in case
+            else {"self_employment_income": case["se"]}
+        ),
         "qbi_w2_wages": case.get("qbi_w2_wages", 0.0),
         "qbi_ubia": case.get("qbi_ubia", 0.0),
         "qbi_is_sstb": case.get("qbi_is_sstb", False),
         "short_term_capital_gains": case["stcg"],
         "long_term_capital_gains": case["ltcg"],
+        "collectibles_gain": case.get("collectibles", 0.0),
+        "unrecaptured_section_1250_gain": case.get("unrec1250", 0.0),
         "taxable_interest": case["interest"],
         "ordinary_dividends": case["ord_div"],
         "qualified_dividends": case["qual_div"],
@@ -1152,6 +1298,7 @@ def tenforty_inputs(case: dict) -> dict:
         "incentive_stock_option_gains": case.get("iso", 0.0),
         "standard_or_itemized": case["std_or_item"],
         **tenforty_obbba_inputs(case),
+        **tenforty_retirement_inputs(case),
     }
 
 
@@ -1220,16 +1367,14 @@ ELECTION_TOL = 1.0
 
 
 def standard_deduction(case: dict) -> float | None:
-    """Form 1040 line 12 standard deduction, with the 65-or-older boxes."""
+    """Form 1040 line 12 standard deduction, with the age-65 and blind boxes."""
     year, status = case.get("year"), case.get("status", "")
     if (year, status) not in STANDARD_DEDUCTION:
         return None
     if year == 2025:
         return _standard_deduction_2025(case)
-    boxes = bool(case.get("age65")) + (
-        bool(case.get("spouse65")) and status in {"Married/Joint", "Married/Sep"}
-    )
-    return STANDARD_DEDUCTION[(year, status)] + _AGE_BOX_2024[status] * boxes
+    boxes = standard_deduction_boxes(case)
+    return basic_standard_deduction(case) + _AGE_BOX_2024[status] * boxes
 
 
 def schedule_a_total(case: dict, magi: float) -> float:

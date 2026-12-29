@@ -106,11 +106,18 @@ Mississippi facts: `taxpayer_adjusted_gross_income`,
 | `state_facts.MS(itemized_deductions=...)` | `itemized_deductions`, `federal_itemized` or `state_and_local_taxes` is nonzero | Mississippi itemized deductions (Form 80-108 Schedule A line 8) leave out state income taxes, taxes in lieu of them and Mississippi gaming losses. Line 14 takes the larger of this and the standard deduction; 0 is valid and means the standard deduction |
 
 A missing fact raises `UnsupportedInputError` naming the field, the reason
-and that 0 is valid. Inputs where a filer has Social Security or a pension:
-pass them in `schedule_1_income` as for the federal return, and pass
-`taxable_other_income` without them. For example, $8,000 of taxable Social
-Security, a $12,000 state retirement pension and $3,000 of unemployment are
-`schedule_1_income=23_000` with `taxable_other_income=3_000`.
+and that 0 is valid. Social Security, IRA and pension income go on their own
+inputs (`social_security_benefits`, `taxable_ira_distributions`,
+`taxable_pensions`): Form 80-105 builds income without them. Mississippi
+exempts Social Security and qualified retirement income, but an early
+(nonqualified) distribution is taxable; tenforty does not ask which, so a
+positive taxable IRA or pension amount records
+`state.retirement_income.not_applied` (value `not_included`), and
+Mississippi tax can be understated if any of it was early. A positive
+`unemployment_compensation` is refused, because no input carries it to line
+47: pass unemployment in `schedule_1_income` and include it in
+`taxable_other_income`. For example, $3,000 of unemployment and nothing else
+on Schedule 1 is `schedule_1_income=3_000` with `taxable_other_income=3_000`.
 
 ## Optional facts
 
@@ -179,23 +186,29 @@ Each appears in `result.assumptions` only where it can change the result.
   each is a federal deduction below AGI or an AMT item with no Mississippi
   line. `num_ctc_dependents`, `num_eitc_children` and `eitc_eligible` have no
   Mississippi effect.
-- `filer_blind` and `spouse_blind` do not exist as inputs (see Known gaps).
+- `filer_blind` and `spouse_blind` give the federal additional standard
+  deduction; Mississippi's blind exemption is not applied (see Known gaps).
 - Raw graph inputs only: farm income (line 42), the line 45 to 48 split, the
   line 50 to 64 adjustments other than the self-employment tax deduction,
   prepared line 10 exemptions, credits and payments.
 
 ## Known gaps
 
+- **Filer someone can claim as a dependent**: the state's own rule for
+  such a filer was not researched and is not applied.
+  `filer_claimable_as_dependent`, or `spouse_claimable_as_dependent` on a
+  joint return, records `state.claimable_dependent.provision_not_researched`.
 - **Credit for tax paid to another state** (line 18, Form 80-160): no input
   (tenforty-s48h.93). A resident with income taxed by another state can owe
   much less than reported, up to the Mississippi tax on that income.
 - **U.S. obligation interest** (Form 80-108 Part II lines 2 and 5): taxed,
   reported above; Mississippi tax is too high by 4.7% (2024) or 4.4% (2025)
   of it (tenforty-s48h.91).
-- **Blindness**: line 8 gives $1,500 for a blind filer and a blind spouse. No
-  input carries blindness, so tax can be too high by $70.50 (2024) or $66
-  (2025) per box, at most two boxes. Raw graph callers can set the prepared
-  line 10 amount (tenforty-s48h.117).
+- **Blindness**: line 8 gives $1,500 for a blind filer and a blind spouse.
+  It is not applied: `filer_blind` or `spouse_blind` records
+  `ms.form_80_105.line_8.blind_exemption_not_applied`, and tax can be too
+  high by $70.50 (2024) or $66 (2025) per box, at most two boxes. Raw graph
+  callers can set the prepared line 10 amount (tenforty-s48h.117).
 - **Losses on Schedule N**: `taxable_other_income` cannot be negative, so a
   Mississippi net operating loss carryforward or other Schedule N loss is not
   expressible; a negative `schedule_1_income` has no Mississippi effect
