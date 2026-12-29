@@ -614,6 +614,26 @@ def test_retirement_income_matches_taxcalc(cases):
     suppress_health_check=[HealthCheck.too_slow, HealthCheck.data_too_large],
 )
 @given(cases=st.lists(_qbi_case_strategy(), min_size=1, max_size=30))
+@example(
+    cases=[
+        _anchor(
+            year=2024,
+            status="Married/Joint",
+            w2=212.0,
+            se=1033.0,
+            ord_div=55_925.0,
+            qual_div=27_962.5,
+            iso=1184.0,
+            std_or_item="Itemized",
+            itemized=32_968.0,
+            blind=False,
+            spouse_blind=False,
+            qbi_w2_wages=10_000.0,
+            qbi_ubia=0.0,
+            qbi_is_sstb=False,
+        )
+    ]
+)
 def test_qbi_business_inputs_match_taxcalc(cases):
     """Generated graph wages, UBIA, and SSTB inputs agree with TaxCalc."""
     _assert_components_match_taxcalc("graph", cases)
