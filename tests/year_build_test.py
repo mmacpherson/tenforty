@@ -151,7 +151,7 @@ def test_development_2026_wage_contract():
     az = {name for name in inputs if name.startswith("az_140_")}
     assert az == {
         "az_140_" + key
-        for key in "OtherMuni Treasury LaterNet PublicA PublicB Military Parents Young Older Itemize Gifts Medical AllowedMedical Care CareCredit Withheld Estimated Extension".split()
+        for key in "OtherMuni Treasury LaterNet GainCap KeepSalt PublicA PublicB Military Parents Young Older Itemize Gifts Medical AllowedMedical Care CareCredit Withheld Estimated Extension".split()
     }
     assert az <= set(coverage["excluded_inputs_zero"])
     assert (

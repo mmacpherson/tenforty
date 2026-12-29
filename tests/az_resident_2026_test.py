@@ -52,8 +52,12 @@ RESIDENT = dict(resident_scope=True, excise_household=True, election="Standard")
         ),
         (
             {"filing_status": STATUS["M"]},
-            {"community_allocated": True, "spouse_itemizes": True},
-            "spouse_itemizes",
+            {
+                "community_allocated": True,
+                "spouse_itemizes": True,
+                "separate_reading": "unknown",
+            },
+            "separate_reading",
         ),
         ({"self_employment_income": 8000}, {}, "ordinary_business"),
         ({"schedule_1_income": 8000}, {}, "cash_prize"),
@@ -170,7 +174,12 @@ def test_arizona_parent_election_preserves_household_count():
         num_ctc_dependents=0,
         w2_income=19_000,
     )
-    state = RESIDENT | dict(under17=0, parent_assistance=True)
+    state = RESIDENT | dict(
+        under17=0,
+        parent_assistance=True,
+        household_costs=True,
+        parent_profile=(73, 12, 100, 0, 0),
+    )
     exempt, dependent = [
         evaluate_arizona(federal, state | dict(parents=count, older=1 - count))
         for count in (1, 0)

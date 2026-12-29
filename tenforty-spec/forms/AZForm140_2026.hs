@@ -7,7 +7,7 @@ import Data.Text (Text)
 import TenForty
 
 arizonaInputs :: [Text]
-arizonaInputs = map ("az_140_" <>) ["OtherMuni", "Treasury", "LaterNet", "PublicA", "PublicB", "Military", "Parents", "Young", "Older", "Itemize", "Gifts", "Medical", "AllowedMedical", "Care", "CareCredit", "Withheld", "Estimated", "Extension"]
+arizonaInputs = map ("az_140_" <>) ["OtherMuni", "Treasury", "LaterNet", "GainCap", "KeepSalt", "PublicA", "PublicB", "Military", "Parents", "Young", "Older", "Itemize", "Gifts", "Medical", "AllowedMedical", "Care", "CareCredit", "Withheld", "Estimated", "Extension"]
 
 az140 :: Either FormError Form
 az140 = form "az_140" 2026 $ do
@@ -22,13 +22,15 @@ az140 = form "az_140" 2026 $ do
   muni <- amount "OtherMuni" "Federally exempt non-Arizona municipal interest"
   treasury <- amount "Treasury" "Direct US obligations included in federal AGI"
   later <- amount "LaterNet" "Signed long-term net from verified post-2011 assets"
+  gainCap <- amount "GainCap" "R4-B: limit the worksheet net to the long-term gain included in federal AGI"
+  keepSalt <- amount "KeepSalt" "SALT_B: carry federal Schedule A without an Arizona Schedule A trigger"
   publicA <- amount "PublicA" "Filer taxable federal or Arizona public pension"
   publicB <- amount "PublicB" "Joint spouse taxable federal or Arizona public pension"
   military <- amount "Military" "Taxable uniformed services retirement"
   parents <- amount "Parents" "Qualifying resident parents claimed on line 41"
   young <- amount "Young" "Box 10a"
   older <- amount "Older" "Box 10b"
-  itemize <- amount "Itemize" "Arizona election on line 43"
+  itemize <- amount "Itemize" "Line 43: standard (0), itemized (1), standard disallowed (2)"
   gifts <- amount "Gifts" "Allowed page 3 gifts after Arizona credits"
   let federalA = roundE (fed "us_schedule_a" "L18")
       salt = roundE (fed "us_schedule_a" "L5e")
@@ -44,10 +46,11 @@ az140 = form "az_140" 2026 $ do
   addition <- cell "L15" muni
   subtotal <- cell "L19" (agi .+. addition)
   -- Page 32 excludes short-term amounts from the acquisition-date worksheet.
-  _ <- cell "L20" (roundE (fed "us_schedule_d" "Allowed"))
+  net <- cell "L20" (roundE (fed "us_schedule_d" "Allowed"))
   _ <- cell "L21" (roundE (fed "us_schedule_d" "L7"))
-  _ <- cell "L22" (roundE (fed "us_schedule_d" "L15"))
-  eligible <- cell "L23" (max0 later)
+  longTerm <- cell "L22" (roundE (fed "us_schedule_d" "L15"))
+  let capped = smallerOf later (smallerOf net longTerm)
+  eligible <- cell "L23" (max0 (ifPos gainCap capped later))
   gain <- cell "L24" (roundE (eligible .*. rate 0.25))
   us <- cell "L28" treasury
   let pension = smallerOf (dollars 2500)
@@ -66,9 +69,9 @@ az140 = form "az_140" 2026 $ do
 
   -- https://azdor.gov/sites/default/files/document/FORMS_INDIVIDUAL_2026_140SCHA_f.pdf
   -- Schedule A lines 1-7 and 12-18, without credit adjustments.
-  saltReduction <- cell "A3" (salt `subtractNotBelowZero` status 10000 10000 5000 10000)
+  saltReduction <- cell "A3" (ifPos keepSalt zero (salt `subtractNotBelowZero` status 10000 10000 5000 10000))
   itemized <- cell "A18" (max0 (federalA .+. medical .-. allowed .-. saltReduction))
-  deduction <- cell "L43" (ifPos itemize itemized (status 16100 32200 16100 24150))
+  deduction <- cell "L43" (ifGte itemize (dollars 2) zero (ifPos itemize itemized (status 16100 32200 16100 24150)))
   charity <- cell "L44" (ifPos itemize zero (smallerOf gifts (status 1000 2000 1000 1000)))
   taxable <- cell "L45" (income `subtractNotBelowZero` (deduction .+. charity))
   tax <- cell "L46" (roundE (taxable .*. rate 0.025))
