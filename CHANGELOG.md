@@ -1,245 +1,122 @@
 ## [Unreleased]
 
-### Fixed — Virginia joint age deductions for 2024 and 2025
+## [2025.16] - 2026-12-29
 
-- When both spouses claim the income-based age deduction, the graph
-  rounds each half to whole dollars on Form 760 line 4. An odd joint
-  allowance now gives one more dollar of deduction and can reduce tax
-  by a dollar.
+### Changes that can affect an existing calculation
 
-### Fixed — special-rate gain directions with a short-term loss
-
-- With a short-term capital loss, `marginal_rates` marks the collectibles
-  and unrecaptured section 1250 directions as `None`. For either input,
-  `marginal_rate` raises the same `special_rate_gain_with_loss` error as
-  evaluating a positive amount.
-
-### Fixed — exact marginal rates for 2024 and 2025 in Python
-
-- `marginal_rate` and `marginal_rates` now use the same exact arithmetic as
-  graph return values. At a threshold, cents that cancel can change the
-  reported rate, especially when ordinary income exactly fills the zero-rate
-  capital gain band. The return amounts are unchanged.
-- Rates for reclassifying long-term gains can change when the collectibles
-  or unrecaptured section 1250 amount starts at zero. For example, with
-  $265,750 in wages and $50,000 in long-term gains (2025 Single), the
+- **Virginia joint returns, 2024 and 2025.** When both spouses claim the
+  income-based age deduction, the graph rounds each half to whole dollars
+  on Form 760 line 4. An odd allowance gives one more dollar of deduction
+  and can reduce tax by $1.
+- **Federal credits for older filers, 2024 and 2025.** The graph now figures
+  the Schedule R credit for taxpayers 65 or older. This can lower tax even
+  with no new inputs, for example for a single filer with $17,000 of wages
+  in 2024. A married filer filing separately must give `lived_with_spouse`
+  if it affects the credit. The child tax credit and credit for other
+  dependents now use only the tax left after higher-priority Schedule 3
+  credits, including Schedule R.
+- **Python marginal rates, 2024 and 2025.** `marginal_rate` and
+  `marginal_rates` use the same exact arithmetic as the return. This can
+  correct the rate at a threshold, especially when ordinary income exactly
+  fills the 0% capital gains band. It can also change the rate for moving
+  the first dollar of a long-term gain into a special rate category. With
+  $265,750 of wages and $50,000 of long-term gains (2025 Single), the
   [Schedule D Tax Worksheet, lines 30–43](https://www.irs.gov/pub/irs-prior/i1040sd--2025.pdf)
-  moves a dollar from 15% to 28% or 25%. That adds 13 or 10 cents of tax.
-- An unavailable exact direction raises `GraphDirectionalError` for a single
-  rate and gives `None` for that entry in the full set. Amounts far below a
-  cent can exhaust the exact calculation's work limit for every direction
-  even when the return itself has a value. Table midpoints,
-  rounding and credit cliffs still use [planning conventions](docs/api-reference.md#marginal-rates-for-every-input).
-  The browser calculator's slopes still use floating point.
-
-### Added — a Schedule SE for each spouse on 2024–2025 joint returns
-
-- `evaluate_return`, `evaluate_returns`, `marginal_rate(s)` and
-  `solve_for_income` take keyword-only `filer_self_employment_income` and
-  `spouse_self_employment_income` (Married/Joint, 2024–2025, graph engine),
-  passed together, zero allowed. Each spouse with $400 of net earnings gets
-  their own Schedule SE, with their own wage base, and the taxes add on
-  Schedule 2 line 4. Their sum is the household `self_employment_income`.
-- `filer_social_security_wages` and `spouse_social_security_wages` (W-2 box 3
-  plus box 7) set each spouse's Schedule SE line 8a. With nonzero
-  `w2_income` both are required (`UnsupportedInputError`, code
-  `required_fact`); they are never inferred from `w2_income`.
-- Form 8995 lists each spouse's business separately, both net of their own
-  deductible half of self-employment tax. Above the Form 8995 limit a return
-  with a business for each spouse is refused (identifier
-  `federal.form_8995a.two_businesses`). A net loss across the two records
-  `federal.form_8995.qbi_loss_carryforward_not_tracked`.
-- On a split return `federal.schedule_se.joint_one_schedule_se` is not
-  recorded. Where it is recorded, its text now names these inputs (and
-  `backend='graph'` on OTS) as the way to figure a Schedule SE for each
-  spouse. OTS refuses the new inputs for every year.
-- Schedule SE line 4a carries a loss unchanged (92.35% applies only to a
-  positive line 3) and line 4c is signed, stopping under $400; the tax lines
-  read the stopped figure, so no tax changes. Form 8995 line 11 (graph
-  `us_form_8995_L12`) is the signed taxable income before the QBI deduction;
-  line 13 still floors it.
-- On a split return, PA-40 line 4 adds each spouse's positive business
-  result, so one spouse's loss no longer offsets the other's income (PA
-  DFO-02); `pa.pa_40.joint_class_household_totals` then covers lines 5 and 6
-  only. MA Form 1 lines 11a and 11b are each spouse's own Social Security
-  and Medicare on their own covered wages plus their own self-employment
-  tax, each capped at $2,000; `ma.form_1.line_11.one_earner` is then not
-  recorded. Medicare is taken on the covered wages (no input carries W-2 box
-  5), reported as `ma.form_1.line_11.covered_wages_as_medicare_wages` where
-  it could matter. Without the split, the `one_earner` text no longer claims
-  a maximum error or that the tax is never low.
-  Both states are checked against an independent derivation of 54 rows
-  (`tests/fixtures/joint-per-spouse-se-states/`).
-- The household sum of the pair, and the whole-dollar rounding of the OTS MA
-  line 11 estimate and the OTS CA line 62 tax, no longer depend on the
-  caller's ambient `decimal` context.
-- `federal_se_tax` now reads Schedule 2 line 4 (both schedules). Calls
-  without the new inputs give the same figures as before; the two record
-  texts above change.
-
-### Fixed — 28% rate gain and unrecaptured section 1250 gain are taxed at their own rates
-
-- `evaluate_return`, `evaluate_returns`, `marginal_rate(s)` and
-  `solve_for_income` take keyword-only `collectibles_gain` (Schedule D line
-  18) and `unrecaptured_section_1250_gain` (line 19), default 0. Each is a
-  part of `long_term_capital_gains`, never added to it. Before, every
-  long-term gain was taxed at 0%, 15% and 20%, which understated tax on
-  these gains with nothing said.
-- The graph (2024 and 2025) uses the Schedule D Tax Worksheet when either is
-  positive, and Form 6251 Part III as printed for the AMT. 2025 Single, wages
-  $700,000, $100,000 of collectibles gain: regular tax $238,192.75 and total
-  tax $246,492.75, $8,000 more than the same gain taxed at 20%.
-- Validation: each is non-negative, and their sum may not exceed
-  `long_term_capital_gains` (`ValueError`). A positive amount with negative
-  `short_term_capital_gains` raises `UnsupportedInputError` (code
-  `special_rate_gain_with_loss`). OTS refuses a positive amount in every year
-  (code `ots_special_rate_gain`), so 2018–2023 cannot compute these gains.
-- Missouri and Oregon allow a deduction for federal tax, so the higher
-  federal tax these gains produce can increase it and lower their state tax. Massachusetts (Schedule B collectibles) and Montana
-  (Form 2 line 2) record what they leave out in `result.assumptions`
-  ([State facts](docs/state-facts.md)).
-- A return with either amount positive records
-  `federal.schedule_d.lines_18_19.final_amounts_as_supplied`: the amounts are
-  used as the final Schedule D lines 18 and 19, with no loss allocation or
-  excluded source worked. A negative short_term_capital_gains is still
-  refused beside either amount.
-- With both inputs 0, results are unchanged.
-
-### Added — `filer_claimable_as_dependent` and `spouse_claimable_as_dependent`
-
-- `evaluate_return`, `evaluate_returns`, `marginal_rate(s)` and
-  `solve_for_income` take keyword-only `filer_claimable_as_dependent` and
-  `spouse_claimable_as_dependent` (default `False`). On the graph
-  (2024–2025) a flag applies the Standard Deduction Worksheet for
-  Dependents: the basic standard deduction is the larger of earned income
-  plus $450 and $1,300 ($1,350 for 2025), at most the basic amount, plus
-  the age and blind boxes. Before, such a filer silently got the full
-  standard deduction.
-- `spouse_claimable_as_dependent` is Married/Joint only; `filer_claimable_as_dependent`
-  is refused for Widow(er); a claimable return with `num_dependents` above 0,
-  or with `eitc_eligible=True` and no EIC child, raises `ValueError`.
-- OTS (2018–2023) has no such worksheet: it raises `UnsupportedInputError`
-  where the worksheet would lower the deduction and computes the return
-  where it gives the full amount.
-- `result.assumptions` records `federal.form_8615.not_applied` (Form 8615 is
-  not computed), `federal.dependent_filer.joint_return_with_tax`, and a
-  state record on every taxing state return; see
-  [State facts](docs/state-facts.md#dependent-filers).
-- With both flags `False`, results are unchanged.
-
-### Added — Social Security, IRA, pension and unemployment income (2024–2025)
-
-- `evaluate_return`, `evaluate_returns`, `marginal_rate(s)` and
-  `solve_for_income` take keyword-only `social_security_benefits` (Form
-  SSA-1099 box 5), `ira_distributions` and `taxable_ira_distributions`
-  (Form 1040 lines 4a and 4b), `pensions` and `taxable_pensions` (lines 5a
-  and 5b), `unemployment_compensation` (Schedule 1 line 7) and
-  `lived_with_spouse`. Taxable Social Security benefits come from the Social
-  Security Benefits Worksheet, line by line, on the graph engine.
-- A positive gross distribution requires its taxable amount (0 allowed);
-  tenforty never takes a distribution as fully taxable. `lived_with_spouse`
-  is required on a Married/Sep return with benefits and refused on any
-  other status.
-- The credit for the elderly (Schedule R) is computed for a filer or spouse
-  65 or older. It also lowers total tax on returns without the new inputs:
-  a 65-or-older filer with a small regular tax or AMT (for example 2024
-  Single with AGI from $16,555 to $17,499, or a forced itemized return) now
-  owes less. A Married/Sep filer 65 or older whose credit depends on it must
-  give `lived_with_spouse`.
-- The child tax credit and credit for other dependents (Schedule 8812) now
-  use only the tax left after the Schedule 3 credits taken first (Credit
-  Limit Worksheet A: Schedule 3 lines 1, 2, 3, 4, 6d and 6f), so Schedule R
-  and the child credit never use the same tax.
-- Positive taxable IRA or pension amounts record
-  `federal.retirement_distributions.no_additional_tax`; state returns
-  record `state.retirement_income.not_applied` and are provisional. New
-  Jersey refuses positive taxable IRA and pension amounts and Mississippi
-  unemployment compensation. OTS 2018–2023 refuses the new inputs.
-- With every new input zero or absent, results are unchanged except for the
-  Schedule R credit above.
-
-### Added — `filer_blind` and `spouse_blind`
-
-- `evaluate_return`, `evaluate_returns`, `marginal_rate(s)` and
-  `solve_for_income` take keyword-only `filer_blind` and `spouse_blind`
-  (default `False`). Each adds one box of the federal additional standard
-  deduction, the amount an age-65 box adds, for every year 2018–2025 on
-  both engines. Blindness never gives the 2025 senior deduction.
-- `spouse_blind` follows `spouse_65_or_older`: Married/Joint or Married/Sep
-  only; any other filing status raises `ValueError`.
-- Maine 2024 and 2025 count each flag as a blind box (Form 1040ME lines 12b
-  and 12d) of the line 17 standard deduction, as the age boxes are counted,
-  so a blind filer's Maine tax can be lower (not where line 17 is fully
-  phased out, the tax is zero either way or Maine itemizes) and Maine
-  records no blindness assumption. A married-filing-separately return with
-  a spouse box and no `dependent_exemptions` total for the spouse's
-  exemption reports `me.form_1040me.line_13.spouse_exemption_not_included`. Single, blind, $40,000 of wages: Maine tax $1,070 for 2024
-  (was $1,186) and $1,035 for 2025 (was $1,151).
-- Any other state's own blindness exemption, deduction or credit is not
-  applied. A blind flag on a state return records each such provision in
-  `result.assumptions`; see
-  [State facts](docs/state-facts.md#blindness).
-- With both flags `False`, results are unchanged.
-
-### Fixed — an OTS result no longer depends on earlier OTS calls in the process
-
-**If one Python process called `tenforty.core.evaluate_form` and made any
-other OTS call, some of its OTS results were wrong and may change.** A
-single call in a fresh process is unchanged. Every wrong figure measured had
-a raw-form call in the sequence: a raw form before a typed return or another
-raw form, or a typed return before a raw form. No sequence of typed returns
-alone was found to change a figure; that was sampled, not proved.
-
-- OpenTaxSolver runs one return per process and never resets its file-scope
-  variables. tenforty runs every return in one process, so a return could
-  inherit what an earlier one left behind.
-- The reported case: `tenforty.core.evaluate_form` with `Collectibles` (or
-  `D19`, where the template has it) and a long-term gain left the Schedule D
-  Tax Worksheet flag set. Later OTS returns that year then came out wrong
-  until the process ended, through `evaluate_return` as well:
-  - 2018, Single, wages $42,000, long-term gain $100,000: AMT $1,519 where a
-    fresh process gives $0.
-  - 2019, Single, wages $42,200, long-term gain $100,000: AMT $1,327.25
-    where a fresh process gives $0.
-  - 2019, Single, wages $80,000 and nothing else: tax $13,464 where a fresh
-    process gives $10,780.
-  - 2025: the same raw fields moved a later raw 1040's Form 6251 lines.
-- After any OTS return with capital gains, typed or raw, a later raw 1040
-  without them listed every Schedule D line at 0.00, and took line 3 of its
-  Qualified Dividends and Capital Gain Tax Worksheet from that empty
-  Schedule D. 2019, Single, raw `L1` 80,000 and `S1_13` 20,000: line 12a
-  $6,380 after a typed return with wages 50,000 and a 20,000 long-term
-  gain, where a fresh process gives $4,408.75.
-- Now the Cython binding copies every file-scope variable of the program and
-  of its year's shared routines back to its initial value before each native
-  call: 1,357 variables across 2018–2025. Every OTS route goes through it:
-  `evaluate_return`, `evaluate_returns`, `evaluate_form`, state and
-  subordinate forms. Each call now gives what it gives alone in a fresh
-  process.
-- No input is refused and no vendored source changes; only `ots.pyx` is
-  regenerated. See
-  [docs/ots-patches.md](docs/ots-patches.md#fresh-process-state-is-restored-in-the-binding-not-patched).
-- Not covered: the restore reclaims nothing. An OTS error path can return
-  with its files still open (two per failing call on the one path
-  measured), and OTS does not free everything it allocates.
+  moves that dollar from 15% to 28% for collectibles or 25% for unrecaptured
+  section 1250 gain. That adds 13 or 10 cents of tax, respectively.
+  The [planning conventions](docs/api-reference.md#marginal-rates-for-every-input)
+  for table midpoints, rounding and credit cliffs still apply. The browser
+  calculator still uses floating point for rates.
+- **Unavailable rates.** With a short-term capital loss, asking for the rate
+  on `collectibles_gain` or `unrecaptured_section_1250_gain` raises
+  `UnsupportedInputError` with code `special_rate_gain_with_loss`.
+  If the exact calculation cannot determine a direction, the single-rate
+  call raises `GraphDirectionalError`. In either case `marginal_rates` gives
+  `None` for the affected entries. Inputs far below a cent can exhaust the
+  work limit for every direction even when the return has a value.
+- **Negative inputs.** Negative `num_dependents` or `w2_income` now raise
+  a validation error (`ValueError`) even with `on_error="ignore"`. Zero
+  remains valid. Other person counts already rejected negative values.
+- **Maine blindness.** The 2024 and 2025 graph counts each new blind box
+  in the Maine standard deduction. For a single filer with $40,000 of wages
+  in 2025, checking the box lowers Maine tax from $1,151 to $1,035.
+- **State facts.** Scalar and batch calls preserve the distinction between
+  an omitted fact and an explicit zero or `False`. This changes no tax figure.
+- **Independent OTS calls.** A raw form run with
+  `tenforty.core.evaluate_form` could affect later OTS returns in the same
+  process, or pick up values from an earlier return. Each call now gives
+  the result it would give alone in a fresh process. If you mixed raw and
+  typed calls, rerun saved calculations, especially those with capital gains.
 
 ### Deprecated — explicit `backend="ots"` for 2024 and later
 
-**The first release that supports tax year 2026 stops running OTS for tax
-years 2024 and later.** From then, `backend="ots"` for those years raises an
-error. The `backend` argument stays, and OTS remains for 2018–2023.
+**The first release supporting tax year 2026 will remove OTS for tax years
+2024 and later.** For those years, omit `backend` to use the default
+(`"auto"`) or pass `backend="graph"`. OTS remains available for 2018–2023.
 
-- `backend="ots"` for 2024 or 2025 now emits
-  `tenforty.OTSBackendDeprecationWarning`, a `FutureWarning`, once per
-  call. A batch warns once and names its 2024-and-later years.
-  `tenforty.backends.get_backend("ots", ...)` and `OTSBackend.evaluate` warn
-  the same way. Results are unchanged.
-- **To move off it, omit `backend`.** The graph engine is already the default
-  for every 2024 and 2025 return OTS computes. Check the
-  [migration guide](docs/migrating-to-graph-default.md) for your state.
-- The deprecated `state_adjustment` for California is read only by OTS. Pass
-  California itemized deductions as `state_facts.CA(itemized_deductions=...)`.
-- See [Explicit OTS for 2024 and later is deprecated](docs/backends.md#explicit-ots-for-2024-and-later-is-deprecated).
+In 2025.16, explicitly requesting OTS for 2024 or 2025 still works and emits
+`tenforty.OTSBackendDeprecationWarning` (a `FutureWarning`) once per call
+or batch. For California itemized deductions, replace `state_adjustment`
+with `state_facts.CA(itemized_deductions=...)`. See the
+[migration guide](docs/migrating-to-graph-default.md).
+
+### New inputs
+
+The following keywords are available on `evaluate_return`, `evaluate_returns`,
+`marginal_rate`, `marginal_rates` and `solve_for_income`.
+
+- **Blindness.** `filer_blind` and `spouse_blind` add a federal standard
+  deduction box each for 2018–2025. Blindness alone does not qualify for
+  the 2025 senior deduction. The spouse flag applies only to joint and
+  married-separate returns. Outside Maine, check
+  [state blindness disclosures](docs/state-facts.md#blindness) for provisions
+  the estimate leaves out.
+- **Claimable filers.** `filer_claimable_as_dependent` and
+  `spouse_claimable_as_dependent` apply the standard deduction worksheet
+  for dependents on the 2024 and 2025 graph. The spouse flag requires a
+  joint return. The filer flag is unavailable for a surviving spouse.
+  A claimable filer cannot claim dependents or a childless earned income
+  credit. OTS refuses a return where the worksheet would reduce the
+  deduction. [Form 8615 and state limitations](docs/state-facts.md#dependent-filers)
+  appear in the assumptions.
+- **Retirement and unemployment, 2024 and 2025.** Supply
+  `social_security_benefits` (SSA-1099 box 5), `ira_distributions` and
+  `taxable_ira_distributions`, `pensions` and `taxable_pensions`, and
+  `unemployment_compensation`. A positive gross distribution requires its
+  taxable amount, even if zero. Married-separate filers with benefits must
+  give `lived_with_spouse`. Check the assumptions for additional distribution
+  taxes and state limits. New Jersey refuses positive taxable IRA and
+  pension amounts, and Mississippi refuses unemployment compensation.
+- **Joint self-employment, 2024 and 2025 graph.** Pass
+  `filer_self_employment_income` and `spouse_self_employment_income` together
+  (zero allowed) for separate Schedules SE. With wages, also supply
+  `filer_social_security_wages` and `spouse_social_security_wages` (W-2
+  boxes 3 plus 7). Two businesses above the Form 8995 limit are unsupported.
+  Pennsylvania keeps one spouse's business loss from offsetting the other's
+  profit. Massachusetts applies its $2,000 contribution deduction limit
+  separately to each spouse.
+- **Special-rate gains, 2024 and 2025 graph.** Give `collectibles_gain`
+  and `unrecaptured_section_1250_gain` as the final Schedule D lines 18 and
+  19 included in `long_term_capital_gains`. Their sum cannot exceed that
+  total. Positive amounts require nonnegative short-term gains. The graph
+  applies the Schedule D Tax Worksheet and Form 6251 Part III.
+
+### Assumptions, errors and guides
+
+- Check `result.assumptions` or the batch assumptions JSON. Joint returns
+  using household self-employment income explain the single Schedule SE
+  convention. For 2018–2023, OTS records applicable gaps in dependent
+  credits, itemizing elections, net investment income tax and Additional
+  Medicare Tax. [State facts](docs/state-facts.md) also explains the
+  conventions for W-2 Medicare wages, qualifying children, city taxes,
+  New York retirement contributions, Michigan interest and Pennsylvania wages.
+- A state field inapplicable to the requested filing statuses or unavailable
+  in a requested year now gives `UnsupportedInputError` with
+  `code="unsupported_input"` and the field path in `identifier`.
+- `print(tenforty.guide(year=2025))` shows the offline federal checklist.
+  Add `state="IN"` for Indiana. Both guides cover 2024 and 2025 and explain
+  residency, inputs, omissions and examples. A year of the wrong type now
+  appears in the guide error message.
 
 ## [2025.15] - 2026-12-23
 
