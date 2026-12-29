@@ -36,6 +36,17 @@ passing `"auto"` or `"graph"`) gives the same results as 2025.16.
   tests that need it.
 - See [Tax years 2024 and later are graph-only](docs/backends.md#tax-years-2024-and-later-are-graph-only).
 
+### State deduction disclosures
+
+- **Separate returns in AZ, CA, MS, NC, NY and OR, 2024 and 2025.** When
+  you say your spouse itemizes and omit your own state itemized amount, the
+  result now reports the zero deduction used in the estimate. Tax figures
+  stay the same.
+
+- **Virginia, 2024 and 2025.** If you force itemizing with zero federal
+  expenses and omit the Virginia amount, the result now records the zero
+  deduction on Virginia Schedule A line 19. Tax figures stay the same.
+
 ## [2025.16] - 2026-12-29
 
 ### Changes that can affect an existing calculation

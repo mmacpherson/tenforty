@@ -12,6 +12,7 @@
 -- absent, the larger is taken and the assumption is reported.
 module SeparateSpouseDeduction
   ( separateSpouseDeduction,
+    reportZeroItemized,
   )
 where
 
@@ -19,12 +20,30 @@ import Data.Text (Text)
 import Data.Text qualified as T
 import TenForty
 
--- | @separateSpouseDeduction state rule source itemized standard@ declares
+-- | The spouse election is valid only on a separate return. A required
+-- state amount is checked before any record is emitted.
+reportZeroItemized :: Text -> Text -> Text -> FormBuilder ()
+reportZeroItemized state formLine election =
+  reportedWhen
+    (T.toLower state <> ".itemized_deductions.zero_assumed")
+    ("state_facts." <> state <> ".itemized_deductions")
+    (ReportInteger 0)
+    (ReportAll [ReportStateTrue "spouse_claims_itemized_deductions", ReportNot (ReportStatePresent "itemized_deductions")])
+    ( election
+        <> " The standard deduction is unavailable, and the estimate uses zero for "
+        <> formLine
+        <> " because no state itemized amount was supplied. Pass state_facts."
+        <> state
+        <> "(spouse_claims_itemized_deductions=True, itemized_deductions=...) to give your amount."
+    )
+
+-- | @separateSpouseDeduction state stateName formLine rule source itemized standard@ declares
 -- @state_facts.<state>.spouse_claims_itemized_deductions@ and returns the
 -- deduction for every filing status. @rule@ quotes the form's rule with its
 -- citation; it opens the fact's description and the reported assumption.
-separateSpouseDeduction :: Text -> Text -> Text -> Expr Dollars -> Expr Dollars -> FormBuilder (Expr Dollars)
-separateSpouseDeduction state rule source itemized standard = do
+separateSpouseDeduction :: Text -> Text -> Text -> Text -> Text -> Expr Dollars -> Expr Dollars -> FormBuilder (Expr Dollars)
+separateSpouseDeduction state stateName formLine rule source itemized standard = do
+  reportZeroItemized state formLine ("Your spouse itemizes on a separate " <> stateName <> " return.")
   spouseItemizes <- stateFact BoolUnit "SpouseItemizes" "spouse_claims_itemized_deductions" description [(MarriedSeparate, ZeroIfAbsent)] False source
   reportedConventionUnlessSupplied
     (lower <> ".itemized_deductions.separate_spouse_consistent")

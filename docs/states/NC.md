@@ -80,7 +80,7 @@ says the same).
 | `state_facts.NC(taxable_exempt_interest=...)` | `tax_exempt_interest` is nonzero | Schedule S line 1 adds interest on other states' obligations, including exempt-interest dividends not from North Carolina obligations (D-401 p. 17). The federal amount does not say which bonds paid it. Give the other-state part; 0 is valid; it cannot exceed `tax_exempt_interest`. |
 | `state_facts.NC(taxable_other_income=...)` | `schedule_1_income` is nonzero | Schedule S deducts state and local income tax refunds (line 17) and taxable Social Security and railroad retirement benefits (line 19), D-401 p. 18. Give the part North Carolina taxes; 0 is valid; it cannot be negative or exceed a positive `schedule_1_income`. The rest is deducted on line 9. Unemployment compensation and gambling winnings stay taxed. |
 | `state_facts.NC(spouse_claims_itemized_deductions=...)` | Every Married/Sep return | The D-401 Standard Deduction Chart (p. 14, 2024 and 2025) gives a separate filer $12,750 "If spouse does not claim itemized deductions" and 0 "If spouse claims itemized deductions", and 0 to anyone "not eligible for the federal standard deduction", which a separate filer is when the spouse itemizes on the federal return (IRC 63(c)(6)(A)). Pass True if the spouse itemizes on either the N.C. or the federal return, False if on neither; False is valid. True makes line 11 your N.C. itemized deductions (`itemized_deductions`, 0 when absent). If the spouse itemizes federally, also pass `standard_or_itemized="Itemized"` for your federal return. |
-| `state_facts.NC(itemized_deductions=...)` | The return has federal itemized expenses (`federal_itemized`, `itemized_deductions` or `state_and_local_taxes`), under either federal election | Line 11 takes North Carolina's own Schedule A line 10 (mortgage interest and property taxes together at most $20,000, charitable contributions, medical expenses over 7.5% of AGI, claim-of-right repayments; no state income or sales tax). The larger of it and the N.C. standard deduction is taken. 0 is valid and means the standard deduction. A return with no federal itemized expenses may still pass it. |
+| `state_facts.NC(itemized_deductions=...)` | The return has federal itemized expenses (`federal_itemized`, `itemized_deductions` or `state_and_local_taxes`), under either federal election | Line 11 takes North Carolina's own Schedule A line 10 (mortgage interest and property taxes together at most $20,000, charitable contributions, medical expenses over 7.5% of AGI, claim-of-right repayments; no state income or sales tax). The larger of it and the N.C. standard deduction is taken. An explicit 0 leaves only the available standard deduction, which is zero if the spouse itemizes. A return with no federal itemized expenses may still pass it. |
 
 A missing one raises `UnsupportedInputError` naming the field, why it is
 needed, and that 0 (or False) is valid. The married-filing-separately fact
@@ -93,6 +93,14 @@ nothing else in the inputs says which applies.
 None.
 
 ## Assumptions reported
+
+- `nc.itemized_deductions.zero_assumed` (graph, married filing separately).
+  When the spouse itemizes on the North Carolina or federal return
+  (`spouse_claims_itemized_deductions=True`), the standard deduction is
+  unavailable. If you omit your own itemized amount, the estimate uses zero
+  on Form D-400 line 11. Pass
+  `state_facts.NC(spouse_claims_itemized_deductions=True, itemized_deductions=...)`
+  with your amount. An explicit zero clears the record.
 
 Each appears in `result.assumptions` only where it can change the result.
 

@@ -40,7 +40,7 @@ income, and tax-exempt interest.
 | Result field | OR-40 line | After which credits |
 |---|---|---|
 | `state_adjusted_gross_income` | Line 7, federal adjusted gross income. Oregon has no Oregon AGI line; additions and subtractions come after it (lines 8-15) | not a tax |
-| `state_taxable_income` | Line 19, Oregon taxable income: line 15 (income after additions and subtractions) less the larger of itemized deductions (line 16) and the standard deduction (line 17), not below 0 | not a tax |
+| `state_taxable_income` | Line 19, Oregon taxable income: line 15 (income after additions and subtractions) less the deduction on line 18, floored at 0. Separate filers follow the spouse’s election when supplied | not a tax |
 | `state_tax_bracket` | The rate-chart bracket that holds line 19 | not a tax |
 | `state_total_tax` | Line 31: line 20 tax less the exemption credit (line 25), not below 0 | After the exemption credit, the only standard credit the inputs determine. Before the political contribution credit (line 26), the Schedule OR-ASC standard and carryforward credits (lines 27 and 30, including the credit for tax paid to another state), and every payment and refundable credit (lines 32-39: the 2025 kicker, the earned income credit, the Oregon Kids Credit, the working family household and dependent care credit). **Portland-area local income taxes and transit taxes are not included** |
 
@@ -138,7 +138,7 @@ subtracted.
 | Fact | When | Why |
 |---|---|---|
 | `state_facts.OR(taxable_other_income=...)` | `schedule_1_income` is nonzero | Oregon subtracts Social Security and tier 1 railroad benefits in federal AGI (line 11), an Oregon income tax refund (line 12) and other Schedule OR-ASC subtractions such as tier 2 railroad benefits. It does not subtract unemployment, gambling winnings, or other states' or local refunds. Give the part Oregon taxes; 0 is allowed; it cannot be negative or exceed a positive `schedule_1_income` (it must be 0 when that is not positive). The rest is subtracted. |
-| `state_facts.OR(itemized_deductions=...)` | `federal_itemized`, `itemized_deductions` or `state_and_local_taxes` is nonzero, unless `standard_or_itemized="Standard"` | Schedule OR-A line 23. It rebuilds the federal itemized deductions without Oregon income tax or Oregon withholding (line 5), with income and property taxes limited to $10,000 for 2024 and $40,000 for 2025 (half for married filing separately, line 9); the federal inputs do not separate Oregon income tax. Oregon takes the larger of this and its standard deduction (line 18), whatever the federal return does. 0 is valid when nothing is deductible for Oregon. As for Virginia, the requirement applies to every return with itemized expenses under `"Auto"`, including one whose federal return ends up taking the standard deduction: Oregon's standard deduction is small, so such expenses can still matter. |
+| `state_facts.OR(itemized_deductions=...)` | `federal_itemized`, `itemized_deductions` or `state_and_local_taxes` is nonzero, unless `standard_or_itemized="Standard"` | Schedule OR-A line 23. It rebuilds the federal itemized deductions without Oregon income tax or Oregon withholding (line 5), with income and property taxes limited to $10,000 for 2024 and $40,000 for 2025 (half for married filing separately, line 9); the federal inputs do not separate Oregon income tax. Oregon takes the larger deduction on line 18 unless a separate filer supplies the spouse’s election. 0 is valid when nothing is deductible for Oregon. As for Virginia, the requirement applies to every return with itemized expenses under `"Auto"`, including one whose federal return ends up taking the standard deduction: Oregon's standard deduction is small, so such expenses can still matter. |
 | `state_facts.OR(taxable_exempt_interest=...)` | `tax_exempt_interest` is nonzero | Oregon adds interest and dividends on other states' and their subdivisions' bonds (Schedule OR-ASC addition code 158); Oregon bonds stay exempt. The federal amount does not say which state issued them. 0 is allowed; it cannot exceed `tax_exempt_interest`. |
 
 A missing fact raises `UnsupportedInputError` naming the field and why it is
@@ -157,10 +157,18 @@ needed, and saying that 0 is valid.
   (review decision, 2026-12-19, tenforty-s48h.131).
 - `state_facts.OR(itemized_deductions=...)` on a return with
   `standard_or_itemized="Standard"`: the same Schedule OR-A amount. Oregon
-  still takes the larger of it and the standard deduction; absent, Oregon
-  takes the standard deduction, reported below where it can matter.
+  takes the larger deduction unless a separate filer supplies the spouse’s
+  election. If your spouse itemizes, omitting your amount gives you zero.
 
 ## Assumptions reported
+
+- `or.itemized_deductions.zero_assumed` (graph, married filing separately).
+  When the spouse itemizes on a separate Oregon return
+  (`spouse_claims_itemized_deductions=True`), the standard deduction is
+  unavailable. If you omit your own itemized amount, the estimate uses zero
+  on Form OR-40 line 16. Pass
+  `state_facts.OR(spouse_claims_itemized_deductions=True, itemized_deductions=...)`
+  with your amount. An explicit zero clears the record.
 
 Each appears in `result.assumptions` only where it can change the result.
 
@@ -222,17 +230,14 @@ Each appears in `result.assumptions` only where it can change the result.
   surviving spouse returns (no spouse box), on every state.
 - `dependent_exemptions` and `state_adjustment` are refused when nonzero on
   graph.
-- `standard_or_itemized` decides the federal deduction only; Oregon takes the
-  larger of `itemized_deductions` and its standard deduction.
+- `standard_or_itemized` decides the federal deduction only. For separate
+  filers, the spouse’s Oregon election controls when supplied.
 - These are raw graph inputs only, 0 from the public inputs: the other
   additions (lines 8-11 in the graph's own numbering: other-state interest
   beyond the fact, prior-year federal tax, depreciation, other), the other
   subtractions (Oregon refund, U.S. interest, Social Security, federal and
   military pension, other), the political contribution and other credits, and
   other Oregon taxes.
-
-A married filing separately return takes the full standard deduction: Oregon
-allows none if the spouse itemizes (Table 5), which no input says.
 
 ## Known gaps
 

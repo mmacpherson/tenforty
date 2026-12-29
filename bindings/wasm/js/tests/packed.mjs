@@ -101,6 +101,18 @@ try {
       return evaluateReturn({ year: 2025, state: "CA", w2_income: 100000 });
     });
     assert.ok(result.total_tax > result.federal_total_tax);
+    const va = await page.evaluate(async () => {
+      const { evaluateReturn } = await import("/browser.js");
+      return evaluateReturn({
+        year: 2025,
+        state: "VA",
+        w2_income: 120000,
+        standard_or_itemized: "Itemized",
+      });
+    });
+    assert.ok(
+      va.assumptions.some((a) => a.id === "va.itemized_deductions.zero_assumed"),
+    );
     assert.ok(
       requests.every(
         ([method, host, query]) =>

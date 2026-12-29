@@ -27,6 +27,40 @@ assert.ok(
   ),
 );
 assert.ok(ca.limitations.some((text) => text.includes("dependents")));
+for (const year of [2024, 2025]) {
+  // The browser cannot take a spouse's election or infer it from the federal one.
+  for (const state of ["AZ", "CA", "MS", "NC", "NY", "OR"]) {
+    const inputs = {
+      year,
+      state,
+      filing_status: "married_separate",
+      w2_income: 120000,
+      standard_or_itemized: "Itemized",
+    };
+    await assert.rejects(
+      evaluateReturn({ ...inputs, spouse_claims_itemized_deductions: true }),
+      /Unsupported input: spouse_claims_itemized_deductions/,
+    );
+    if (state === "NC") {
+      await assert.rejects(evaluateReturn(inputs), BrowserContractError);
+      continue;
+    }
+    const result = await evaluateReturn(inputs);
+    assert.ok(!result.assumptions.some((a) => a.id.endsWith(".zero_assumed")));
+  }
+  const va = { year, state: "VA", w2_income: 120000 };
+  for (const election of ["Itemized", "Standard", "Auto"]) {
+    const result = await evaluateReturn({ ...va, standard_or_itemized: election });
+    const records = result.assumptions.filter(
+      (a) => a.id === "va.itemized_deductions.zero_assumed",
+    );
+    assert.equal(records.length, election === "Itemized" ? 1 : 0);
+  }
+  await assert.rejects(
+    evaluateReturn({ ...va, standard_or_itemized: "Itemized", itemized_deductions: 100 }),
+    /state_facts.VA.itemized_deductions/,
+  );
+}
 assert.equal(getCoverage(2025).jurisdictions.IN, undefined);
 assert.ok(!getCoverage(2025).jurisdictions.OH.includes("married_joint"));
 for (const year of [2026, "2026", "forms/us_tax_graph_2026.json"]) {

@@ -37,7 +37,7 @@ interest.
 | Result field | Form 540 line | After which credits |
 |---|---|---|
 | `state_adjusted_gross_income` | Line 17, California AGI: federal AGI (line 13) less Schedule CA (540) column B subtractions (line 14) plus column C additions (line 16) | not a tax |
-| `state_taxable_income` | Line 19: line 17 less the larger of California itemized deductions and the standard deduction (line 18) | not a tax |
+| `state_taxable_income` | Line 19: line 17 less the deduction on line 18. Separate filers follow the spouse’s election when supplied. Otherwise the larger deduction applies. | not a tax |
 | `state_total_tax` | Line 64: line 48 plus line 61 (alternative minimum tax), line 62 (Mental Health Services Tax, renamed Behavioral Health Services Tax for 2025: 1% of taxable income over $1,000,000) and line 63 | After the exemption credits (line 32), the only nonrefundable credits the inputs determine. Before the special credits and renter's credit (lines 40-46), which are not inputs, and before withholding and the refundable credits (CalEITC, Young Child and Foster Youth tax credits), which are payments |
 
 Line 31 is the published Tax Table row at $100,000 or less and the Tax Rate
@@ -45,6 +45,13 @@ Schedules above it. Line 32 is the personal, senior and dependent exemption
 credits ($149 per personal or senior credit in 2024, $153 in 2025), each group
 reduced on the AGI Limitation Worksheet, which keys on federal AGI (line 13).
 Money lines are whole dollars.
+
+The [2025 Form 540 booklet, line 32, p. 14](https://www.ftb.ca.gov/forms/2025/2025-540-booklet.pdf#page=14)
+starts the reduction above $252,203 for single and separate filers, $378,310
+for heads of household and $504,411 for joint filers and qualifying surviving
+spouses. For a joint return with $536,105 of federal AGI, the $31,694 excess
+takes 13 steps of $2,500 or part thereof. Each senior credit falls by
+13 × $6, leaving $75 of the original $153.
 
 ## Required facts
 
@@ -99,6 +106,14 @@ amount tenforty entered in the same column, the result reports
 whenever Schedule P gives a tax.
 
 ## Assumptions reported
+
+- `ca.itemized_deductions.zero_assumed` (graph, married filing separately).
+  When the spouse itemizes on a separate California return
+  (`spouse_claims_itemized_deductions=True`), the standard deduction is
+  unavailable. If you omit your own itemized amount, the estimate uses zero
+  on Form 540 line 18. Pass
+  `state_facts.CA(spouse_claims_itemized_deductions=True, itemized_deductions=...)`
+  with your amount. An explicit zero clears the record.
 
 Each appears in `result.assumptions` only where it applies.
 
@@ -191,7 +206,7 @@ Each appears in `result.assumptions` only where it applies.
 |---|---|---|---|
 | Line 62, 1% over $1,000,000 of taxable income | Computed from line 19 and entered on a second CA_540 run (tenforty-s48h.108; every OTS year, 2018-2025) | Computed | Before this, OTS returns over $1,000,000 were understated by 1% of the excess |
 | Taxable income of exactly $100,000 | Rate schedule: $2-$3 more (2024 Single: 5,693) | Tax Table row (5,691) | Line 31 uses the table at $100,000 or less ([upstream report 24](../upstream-ots-reports.md#24-ca-540-uses-the-tax-rate-schedule-at-exactly-100000-of-taxable-income-finding-ca-ots-schedule-at-100k)) |
-| Senior exemption credit | Not taken; the age boxes are ignored | $149 (2024) / $153 (2025) each | Form 540 line 9 |
+| Senior exemption credit | Not taken; the age boxes are ignored | $149 (2024) / $153 (2025) each before the AGI reduction | Form 540 lines 9 and 32 |
 | Money lines | Cents | Whole dollars | AGI differs by at most $0.26 and tax by $1 |
 | Itemized deductions | Built from the federal aggregates, applying line 29 itself and dropping `state_and_local_taxes` | The prepared Part II line 29 amount | The aggregates cannot separate property tax (allowed, uncapped) from state income tax (disallowed) |
 | `state_adjustment` | Part II itemized addition | Refused | Decision 1 |

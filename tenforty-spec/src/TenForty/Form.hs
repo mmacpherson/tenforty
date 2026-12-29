@@ -422,6 +422,7 @@ checkObligations form =
     requestConcept c = maybe False ((/= Concepts.Derived) . conceptMeaning) (Map.lookup c catalogue)
     validReportCondition condition = case condition of
       ReportAlways -> True
+      ReportForcedItemized -> True
       ReportAll cs -> not (null cs) && all validReportCondition cs
       ReportAny cs -> not (null cs) && all validReportCondition cs
       ReportNot x -> validReportCondition x
@@ -429,6 +430,7 @@ checkObligations form =
       ReportPositive c -> requestConcept c && maybe False ((/= Boolean) . conceptUnit) (Map.lookup c catalogue)
       ReportPresent c -> requestConcept c
       ReportStatePresent field -> not federalForm && field `elem` stateFields
+      ReportStateTrue field -> not federalForm && any (\f -> factKind f == StateFact field && factUnit f == "Bool") facts
     isNoTaxDeclaration NoIndividualIncomeTax {} = True
     isNoTaxDeclaration _ = False
     conditionalFactConcepts =

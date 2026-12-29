@@ -99,8 +99,10 @@ data ReportValue = ReportText Text | ReportInteger Integer
 -- 'ReportPresent' whether
 -- the caller supplied a concept (non-null) and 'ReportStatePresent' whether
 -- the caller supplied one of this form's state facts, 0 or false included.
+-- 'ReportStateTrue' requires an explicitly true Boolean state fact.
 data ReportCondition
   = ReportAlways
+  | ReportForcedItemized
   | ReportAll [ReportCondition]
   | ReportAny [ReportCondition]
   | ReportNot ReportCondition
@@ -108,6 +110,7 @@ data ReportCondition
   | ReportPositive Text
   | ReportPresent Text
   | ReportStatePresent Text
+  | ReportStateTrue Text
   deriving stock (Eq, Show)
 
 -- | A comparison of two count concepts' raw supplied values.

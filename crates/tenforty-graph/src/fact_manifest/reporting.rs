@@ -5,14 +5,15 @@
 //! Each reported entry names the record Python writes (id, input path, value,
 //! text) and a closed condition on the request: a concept's normalized value,
 //! a concept's raw presence, or (on a state form only) whether the caller
-//! supplied one of the form's state facts. The condition reads no graph node.
+//! supplied a state fact or explicitly set a Boolean fact to true.
 
 use super::{
     parse_status, ConceptMeaning, ConceptUnit, ManifestError, ValidatedConcept, COMPONENT_PARTS,
 };
+use crate::fact::FactUnit;
 use crate::graph::FilingStatus;
 use serde::Deserialize;
-use std::collections::{BTreeMap, HashSet};
+use std::collections::{BTreeMap, HashMap, HashSet};
 
 /// Integers a reader can hold exactly as a binary64 number.
 const INTEGER_SAFE_BOUND: i64 = 1 << 53;
@@ -44,6 +45,7 @@ struct RawConceptRef {
 #[serde(rename_all = "snake_case", deny_unknown_fields)]
 enum RawReportCondition {
     Always(bool),
+    ForcedItemized(bool),
     All(Vec<RawReportCondition>),
     Any(Vec<RawReportCondition>),
     Not(Box<RawReportCondition>),
@@ -51,11 +53,13 @@ enum RawReportCondition {
     Positive(RawConceptRef),
     Present(String),
     StatePresent(String),
+    StateTrue(String),
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) enum ReportCondition {
     Always,
+    ForcedItemized,
     All(Vec<ReportCondition>),
     Any(Vec<ReportCondition>),
     Not(Box<ReportCondition>),
@@ -63,6 +67,7 @@ pub(crate) enum ReportCondition {
     Positive(String),
     Present(String),
     StatePresent(String),
+    StateTrue(String),
 }
 
 #[derive(Debug, Clone)]
@@ -120,7 +125,7 @@ pub(crate) struct ValidatedInputInvariant {
 struct Scope<'a> {
     owner: String,
     concepts: &'a BTreeMap<String, ValidatedConcept>,
-    state_fields: Option<&'a HashSet<&'a str>>,
+    state_fields: Option<&'a HashMap<&'a str, FactUnit>>,
     state_prefix: String,
 }
 
@@ -162,6 +167,13 @@ impl Scope<'_> {
     fn condition(&self, raw: RawReportCondition) -> Result<ReportCondition, ManifestError> {
         Ok(match raw {
             RawReportCondition::Always(true) => ReportCondition::Always,
+            RawReportCondition::ForcedItemized(true) => ReportCondition::ForcedItemized,
+            RawReportCondition::ForcedItemized(false) => {
+                return Err(ManifestError::ConditionError(format!(
+                    "reported_when in {} declares forced_itemized: false",
+                    self.owner
+                )));
+            }
             RawReportCondition::Always(false) => {
                 return Err(ManifestError::ConditionError(format!(
                     "reported_when in {} declares always: false",
@@ -191,13 +203,26 @@ impl Scope<'_> {
                 self.request_concept(&concept)?;
                 ReportCondition::Present(concept)
             }
+            RawReportCondition::StateTrue(field) => {
+                if self
+                    .state_fields
+                    .and_then(|fields| fields.get(field.as_str()))
+                    != Some(&FactUnit::Bool)
+                {
+                    return Err(ManifestError::UnitMismatch(format!(
+                        "reported_when in {} requires a Boolean state fact {field:?}",
+                        self.owner
+                    )));
+                }
+                ReportCondition::StateTrue(field)
+            }
             RawReportCondition::StatePresent(field) => {
                 let Some(state_fields) = self.state_fields else {
                     return Err(ManifestError::ConditionError(format!(
                         "federal reported_when reads state fact {field:?}"
                     )));
                 };
-                if !state_fields.contains(field.as_str()) {
+                if !state_fields.contains_key(field.as_str()) {
                     return Err(ManifestError::InvalidReference(format!(
                         "reported_when in {} names unknown state fact {field:?}",
                         self.owner
@@ -215,7 +240,7 @@ impl Scope<'_> {
         let owned = match self.state_fields {
             Some(state_fields) => input
                 .strip_prefix(&self.state_prefix)
-                .is_some_and(|field| state_fields.contains(field)),
+                .is_some_and(|field| state_fields.contains_key(field)),
             None => self.concepts.values().any(|c| c.field == input),
         };
         if !owned {
@@ -268,7 +293,7 @@ pub(super) fn validate_reported_when(
     form: &str,
     jurisdiction: &str,
     concepts: &BTreeMap<String, ValidatedConcept>,
-    state_fields: &HashSet<&str>,
+    state_fields: &HashMap<&str, FactUnit>,
 ) -> Result<Vec<ValidatedReportedWhen>, ManifestError> {
     Scope {
         owner: format!("form {form:?}"),
