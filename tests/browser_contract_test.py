@@ -204,6 +204,15 @@ def test_browser_contract_carries_the_reported_assumptions():
             )
             if code == "WA":
                 expected.append("wa.capital_gains_excise_tax_not_included")
+            if code == "VA":
+                ident = "va.itemized_deductions.zero_assumed"
+                expected = sorted([*expected, ident])
+                (record,) = (r for r in declared["reported_when"] if r["id"] == ident)
+                assert {
+                    "id": ident,
+                    "text": record["message"],
+                    "forced_itemized": True,
+                } in specification["reported_assumptions"][str(year)]
             carried = sorted(
                 note["id"]
                 for note in specification.get("reported_assumptions", {}).get(

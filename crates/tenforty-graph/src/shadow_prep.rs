@@ -695,6 +695,7 @@ impl<'a> Lowering<'a> {
     ) -> Result<bool, ShadowError> {
         Ok(match condition {
             ReportCondition::Always => true,
+            ReportCondition::ForcedItemized => self.request.standard_or_itemized == "Itemized",
             ReportCondition::All(items) => {
                 for item in items {
                     if !self.reported(item, supplied_fields)? {
@@ -716,6 +717,9 @@ impl<'a> Lowering<'a> {
             ReportCondition::Positive(concept) => exact_is_positive(&self.value(concept)?),
             ReportCondition::Present(concept) => self.raw_present(concept),
             ReportCondition::StatePresent(field) => supplied_fields.contains(field),
+            ReportCondition::StateTrue(field) => {
+                self.request.state_facts.get(field).and_then(Value::as_bool) == Some(true)
+            }
         })
     }
 }
@@ -1973,6 +1977,58 @@ mod tests {
             .into_iter()
             .filter(|id| declared.contains(id.as_str()))
             .collect()
+    }
+
+    #[test]
+    fn spouse_itemizing_only_reports_an_omitted_amount() {
+        for year in [2024, 2025] {
+            for state in ["AZ", "CA", "MS", "NC", "NY", "OR"] {
+                let id = format!("{}.itemized_deductions.zero_assumed", state.to_lowercase());
+                for (spouse, amount, expected) in [
+                    (true, None, true),
+                    (true, Some(0), false),
+                    (false, None, false),
+                ] {
+                    let out = run(json!({
+                        "year": year, "jurisdiction": state, "status": "Married/Sep",
+                        "naturals": {"w2_income": 120000}, "supplied_naturals": ["w2_income"],
+                        "state_facts": {"spouse_claims_itemized_deductions": spouse, "itemized_deductions": amount}
+                    }));
+                    assert_eq!(out.outcome, "ok", "{state} {year}: {:?}", out.error);
+                    assert_eq!(
+                        out.assumptions.unwrap().contains(&id),
+                        expected,
+                        "{state} {year}"
+                    );
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn forced_itemizing_distinguishes_missing_and_explicit_zero() {
+        for year in [2024, 2025] {
+            for (choice, facts, expected) in [
+                ("Auto", json!({}), false),
+                ("Standard", json!({}), false),
+                ("Itemized", json!({}), true),
+                ("Itemized", json!({"itemized_deductions": 0}), false),
+            ] {
+                let out = run(json!({
+                    "year": year, "jurisdiction": "VA", "status": "Single",
+                    "standard_or_itemized": choice, "state_facts": facts,
+                    "naturals": {"w2_income": 120000}, "supplied_naturals": ["w2_income"]
+                }));
+                assert_eq!(out.outcome, "ok", "{year}: {:?}", out.error);
+                assert_eq!(
+                    out.assumptions
+                        .unwrap()
+                        .iter()
+                        .any(|id| id == "va.itemized_deductions.zero_assumed"),
+                    expected
+                );
+            }
+        }
     }
 
     #[test]

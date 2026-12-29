@@ -1470,8 +1470,10 @@ fn validate_manifest_against_graph_inner<S, T>(
             }
         }
 
-        let state_field_set: HashSet<&str> =
-            state_facts.iter().map(|sf| sf.field.as_str()).collect();
+        let state_units: HashMap<&str, FactUnit> = state_facts
+            .iter()
+            .map(|sf| (sf.field.as_str(), sf.unit))
+            .collect();
         let mut conventions = Vec::with_capacity(raw_form.conventions.len());
         for conv in raw_form.conventions {
             if conv.id.trim().is_empty() || conv.message.trim().is_empty() {
@@ -1481,7 +1483,7 @@ fn validate_manifest_against_graph_inner<S, T>(
                 )));
             }
             for f in &conv.unless_supplied {
-                if !state_field_set.contains(f.as_str()) {
+                if !state_units.contains_key(f.as_str()) {
                     return Err(ManifestError::InvalidReference(format!(
                         "convention {:?} references unknown state fact {f:?}",
                         conv.id
@@ -1521,7 +1523,7 @@ fn validate_manifest_against_graph_inner<S, T>(
             &raw_form.form,
             &raw_form.jurisdiction,
             &concepts,
-            &state_field_set,
+            &state_units,
         )?;
         let mut reported_ids = HashSet::new();
         for id in conventions
@@ -2150,6 +2152,18 @@ mod tests {
                 declared,
                 vec![
                     (
+                        "AZ",
+                        "az.itemized_deductions.zero_assumed",
+                        Some("state_facts.AZ.itemized_deductions"),
+                        &ReportValue::Integer(0),
+                    ),
+                    (
+                        "CA",
+                        "ca.itemized_deductions.zero_assumed",
+                        Some("state_facts.CA.itemized_deductions"),
+                        &ReportValue::Integer(0),
+                    ),
+                    (
                         "MI",
                         "mi.city_income_tax_not_included",
                         None,
@@ -2160,6 +2174,18 @@ mod tests {
                         "mi.schedule_1.line_10.us_obligation_interest_taxed",
                         Some("state_facts.MI.subtractions"),
                         &text("taxed"),
+                    ),
+                    (
+                        "MS",
+                        "ms.itemized_deductions.zero_assumed",
+                        Some("state_facts.MS.itemized_deductions"),
+                        &ReportValue::Integer(0),
+                    ),
+                    (
+                        "NC",
+                        "nc.itemized_deductions.zero_assumed",
+                        Some("state_facts.NC.itemized_deductions"),
+                        &ReportValue::Integer(0),
                     ),
                     (
                         "NY",
@@ -2174,10 +2200,28 @@ mod tests {
                         &ReportValue::Integer(0),
                     ),
                     (
+                        "NY",
+                        "ny.itemized_deductions.zero_assumed",
+                        Some("state_facts.NY.itemized_deductions"),
+                        &ReportValue::Integer(0),
+                    ),
+                    (
+                        "OR",
+                        "or.itemized_deductions.zero_assumed",
+                        Some("state_facts.OR.itemized_deductions"),
+                        &ReportValue::Integer(0),
+                    ),
+                    (
                         "PA",
                         "pa.pa_40.line_1a.federal_wages",
                         Some("state_facts.PA.state_wages"),
                         &text("w2_box_1"),
+                    ),
+                    (
+                        "VA",
+                        "va.itemized_deductions.zero_assumed",
+                        Some("state_facts.VA.itemized_deductions"),
+                        &ReportValue::Integer(0),
                     ),
                 ],
                 "{year}"
@@ -2603,6 +2647,9 @@ mod tests {
             }),
             ("reported_when_always_false", |v| {
                 reported_mut(v, "NY", 0)["when"] = json!({"always": false});
+            }),
+            ("reported_when_true_amount", |v| {
+                reported_mut(v, "NY", 1)["when"] = json!({"state_true": "itemized_deductions"});
             }),
             ("reported_when_empty_all", |v| {
                 reported_mut(v, "NY", 1)["when"] = json!({"all": []});

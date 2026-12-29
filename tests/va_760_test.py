@@ -13,6 +13,8 @@ https://www.tax.virginia.gov/sites/default/files/vatax-pdf/2024-760-instructions
 and .../2025-760-instructions.pdf, printed pp. 8-13 and 35.
 """
 
+import json
+
 import pytest
 
 from tenforty import evaluate_return, evaluate_returns, marginal_rate
@@ -276,6 +278,75 @@ def test_federal_itemized_expenses_require_the_prepared_schedule_a(year):
         standard_or_itemized="Standard",
         state_and_local_taxes=5_000,
     )
+
+
+ZERO_ITEMIZED = "va.itemized_deductions.zero_assumed"
+
+
+@pytest.mark.parametrize("year", [2024, 2025])
+@pytest.mark.parametrize("amount", [None, 0, 3_210])
+def test_forced_itemized_zero_assumption(year, amount):
+    """Only an omitted Virginia amount on forced Itemized adds the zero record."""
+    facts = None if amount is None else VA(itemized_deductions=amount)
+    inputs = dict(
+        year=year,
+        state="VA",
+        filing_status="Married/Sep",
+        w2_income=440_568,
+        state_facts=facts,
+    )
+    elections = ["Standard", "Itemized", "Auto"]
+    batch = evaluate_returns(**inputs, standard_or_itemized=elections)
+    for election, row in zip(elections, batch.iter_rows(named=True), strict=True):
+        result = evaluate_return(**inputs, standard_or_itemized=election)
+        records = [
+            record for record in result.assumptions if record.id == ZERO_ITEMIZED
+        ]
+        assert [json.loads(s) for s in row["assumptions"]] == [
+            record.model_dump() for record in result.assumptions
+        ]
+        figures = result.model_dump(exclude={"assumptions"})
+        assert {k: row[k] for k in figures} == figures
+        if election == "Itemized" and amount is None:
+            (record,) = records
+            assert record.input_path == "state_facts.VA.itemized_deductions"
+            assert record.value == 0
+            assert "state_facts.VA(itemized_deductions=...)" in record.text
+            explicit = evaluate_return(
+                **(inputs | {"state_facts": VA(itemized_deductions=0)}),
+                standard_or_itemized=election,
+            )
+            assert explicit.model_dump(exclude={"assumptions"}) == figures
+        else:
+            assert not records
+
+
+@pytest.mark.parametrize("year", [2024, 2025])
+@pytest.mark.parametrize(
+    "expense",
+    [
+        {"itemized_deductions": 100},
+        {"state_and_local_taxes": 100},
+        {"federal_itemized": ITEMIZED},
+    ],
+)
+def test_forced_itemized_expenses_still_require_the_fact(year, expense):
+    """Each nonzero federal expense still requires the prepared Virginia amount."""
+    inputs = dict(
+        year=year,
+        state="VA",
+        w2_income=120_000,
+        standard_or_itemized="Itemized",
+        **expense,
+    )
+    for call in (evaluate_return, evaluate_returns):
+        with pytest.raises(UnsupportedInputError, match="itemized_deductions"):
+            call(**inputs)
+    facts = VA(itemized_deductions=0)
+    result = evaluate_return(**inputs, state_facts=facts)
+    assert ZERO_ITEMIZED not in {record.id for record in result.assumptions}
+    batch = evaluate_returns(**inputs, state_facts=facts)
+    assert all(ZERO_ITEMIZED not in s for s in batch["assumptions"][0])
 
 
 @pytest.mark.parametrize("year", [2024, 2025])

@@ -61,7 +61,7 @@ A federal qualifying surviving spouse files as head of household (box 5).
 |---|---|---|
 | `state_facts.AZ(taxable_exempt_interest=...)` | `tax_exempt_interest` is nonzero | Line 15 adds back interest from other states' municipal bonds; Arizona bonds stay exempt (instructions, Line 15, p. 8). The federal amount does not say which paid it. Give the other-state part; 0 is allowed; it cannot exceed `tax_exempt_interest`. |
 | `state_facts.AZ(taxable_other_income=...)` | `schedule_1_income` is nonzero | Arizona subtracts U.S. Social Security and railroad retirement benefits included federally (line 30, p. 15). Give the part Arizona taxes; 0 is allowed; it cannot be negative or exceed a positive `schedule_1_income`. The rest is subtracted. Form 140 has no subtraction for a state income tax refund, so a refund included federally belongs in this part. |
-| `state_facts.AZ(itemized_deductions=...)` | The return has federal itemized expenses (`federal_itemized`, `itemized_deductions` or `state_and_local_taxes`), under either federal election | Line 43 takes Arizona's own itemized amount, which differs from the federal one (no state income tax). The larger of it and the standard deduction is taken. |
+| `state_facts.AZ(itemized_deductions=...)` | The return has federal itemized expenses (`federal_itemized`, `itemized_deductions` or `state_and_local_taxes`), under either federal election | Line 43 takes Arizona's own itemized amount, which differs from the federal one (no state income tax). Arizona takes the larger deduction unless a separate filer supplies the spouse’s election. |
 
 A missing one raises `UnsupportedInputError` naming the field, why it is
 needed, and that 0 is valid.
@@ -84,6 +84,14 @@ needed, and that 0 is valid.
   directs when the date cannot be determined, and that is reported.
 
 ## Assumptions reported
+
+- `az.itemized_deductions.zero_assumed` (graph, married filing separately).
+  When the spouse itemizes on a separate Arizona return
+  (`spouse_claims_itemized_deductions=True`), the standard deduction is
+  unavailable. If you omit your own itemized amount, the estimate uses zero
+  on Form 140 line 43. Pass
+  `state_facts.AZ(spouse_claims_itemized_deductions=True, itemized_deductions=...)`
+  with your amount. An explicit zero clears the record.
 
 Each appears in `result.assumptions` only where it can change the result.
 

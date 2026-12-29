@@ -66,6 +66,14 @@ Each is a field of `state_facts.NY(...)`.
 
 ## Assumptions reported
 
+- `ny.itemized_deductions.zero_assumed` (graph, married filing separately).
+  When the spouse itemizes on a separate New York return
+  (`spouse_claims_itemized_deductions=True`), the standard deduction is
+  unavailable. If you omit your own itemized amount, the estimate uses zero
+  on Form IT-201 line 34. Pass
+  `state_facts.NY(spouse_claims_itemized_deductions=True, itemized_deductions=...)`
+  with your amount. An explicit zero clears the record.
+
 - `ny.itemized_deductions.separate_spouse_consistent` (graph): on a married
   filing separately return without `spouse_claims_itemized_deductions`, the
   larger of the prepared itemized amount and the standard deduction is taken,
@@ -141,6 +149,18 @@ Each is a field of `state_facts.NY(...)`.
 | Line 36 and household size | Dependents not passed | From `num_dependents` | Our OTS map passes neither |
 | `tax_exempt_interest` | Ignored, reported as `state.tax_exempt_interest.not_added` | Read with the required fact | Line 20 |
 | `schedule_1_income` | Taxed in full | Exempt part subtracted, with the required fact | Lines 25, 27 and 31 |
+
+Two exemptions can also change which tax worksheet applies. For a 2025
+married separate filer with $223,793 of New York AGI and the $8,000 standard
+deduction, see [IT-201-I, pp. 33 and 36](https://www.tax.ny.gov/pdf/2025/inc/it201i_2025.pdf#page=36).
+
+- Without dependents, $215,793 on line 38 exceeds $215,400. Worksheet 8
+  gives $12,383 of schedule tax ($12,356 plus 6.85% of $393), a $568 base
+  and $307 more ($1,831 times 0.1679, the rounded ratio of $8,393 to
+  $50,000). Line 39 is $13,258.
+- With two dependents, line 36 takes off $2,000. Worksheet 7 gives 6% of
+  $213,793 at this AGI, or $12,828. That is $430 less than the OTS mapping
+  produces without the dependents.
 
 ## Known gaps
 

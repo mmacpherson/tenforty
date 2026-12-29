@@ -4678,6 +4678,8 @@ def _report_condition_holds(
 
     if kind == "always":
         return True
+    if kind == "forced_itemized":
+        return inputs.get("standard_or_itemized") == "Itemized"
     if kind == "all":
         return all(holds(item) for item in operand)
     if kind == "any":
@@ -4696,6 +4698,8 @@ def _report_condition_holds(
     if kind == "present":
         field = fields[operand][0]
         return field in present and inputs.get(field) is not None
+    if kind == "state_true":
+        return supplied.get(operand) is True
     return supplied.get(operand) is not None
 
 

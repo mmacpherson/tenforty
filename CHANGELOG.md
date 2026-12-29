@@ -21,6 +21,17 @@
   that additional facts cannot resolve. A refused batch returns no rows.
   Its error lists all refusing positions in `details["refusals"]`.
 
+### State deduction disclosures
+
+- **Separate returns in AZ, CA, MS, NC, NY and OR, 2024 and 2025.** When
+  you say your spouse itemizes and omit your own state itemized amount, the
+  result now reports the zero deduction used in the estimate. Tax figures
+  stay the same.
+
+- **Virginia, 2024 and 2025.** If you force itemizing with zero federal
+  expenses and omit the Virginia amount, the result now records the zero
+  deduction on Virginia Schedule A line 19. Tax figures stay the same.
+
 ## [2025.16] - 2026-12-29
 
 ### Changes that can affect an existing calculation

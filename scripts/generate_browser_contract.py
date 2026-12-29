@@ -712,6 +712,22 @@ def _jurisdictions(years: tuple[int, ...]) -> dict[str, object]:
                     }
                     for convention in declared.get("line_conventions", ())
                 ]
+                # Browser requests cannot supply a state amount. The required
+                # fact guard above rejects nonzero federal expenses first.
+                for entry in declared["reported_when"]:
+                    if entry["when"] == {
+                        "all": [
+                            {"forced_itemized": True},
+                            {"not": {"state_present": "itemized_deductions"}},
+                        ]
+                    }:
+                        jurisdiction["reported_assumptions"][str(year)].append(
+                            {
+                                "id": entry["id"],
+                                "forced_itemized": True,
+                                "text": entry["message"],
+                            }
+                        )
             if (
                 state_code == WA_CAPITAL_GAINS_EXCISE_ASSUMPTION.state
                 and year >= WA_CAPITAL_GAINS_EXCISE_FIRST_YEAR

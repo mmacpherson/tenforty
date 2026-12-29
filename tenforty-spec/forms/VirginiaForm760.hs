@@ -221,6 +221,13 @@ virginiaForm760 year = form "va_760" (vyYear year) $ do
   requireThat (Require "va_spouse_born_1939_is_65" [MarriedJoint, MarriedSeparate] [] ["SpouseBornBefore1939"] [Equal (IntegerLine "Spouse65") (IntegerLiteral 1)] "state_facts.VA.spouse_born_on_or_before_january_1_1939=True requires spouse_65_or_older=True.")
   declare (NonnegativePublicAmount "itemized_deductions")
   declare (RequiredWhen "itemized_deductions" "state.itemized_deductions.federal_expenses" ["itemized-deductions", "federal-itemized", "state-and-local-taxes"] True "Nonzero federal itemized expenses require the prepared Virginia Schedule A line 19 amount.")
+  -- RequiredWhen above rules out an omitted amount with any nonzero federal expense.
+  reportedWhen
+    "va.itemized_deductions.zero_assumed"
+    "state_facts.VA.itemized_deductions"
+    (ReportInteger 0)
+    (ReportAll [ReportForcedItemized, ReportNot (ReportStatePresent "itemized_deductions")])
+    "Virginia follows the federal itemizing election (Form 760 lines 10-11). The federal itemized deductions supplied are zero, so Virginia Schedule A line 19 is taken as zero. Pass state_facts.VA(itemized_deductions=...) to give a different amount."
   planningNeedsOwner "va_perturbation_ownership" [MarriedJoint] ["wages", "taxable-interest", "ordinary-dividends", "qualified-dividends", "short-term-gain", "long-term-gain", "business-income", "rental-income", "other-schedule-1-income"] "VA MFJ state/total-tax income derivatives and solves need to know which spouse owns the hypothetical change, because the Spouse Tax Adjustment depends on the spouse's VAGI, which is a fixed fact. Explicit federal-only outputs are supported."
   publicOutput "state_adjusted_gross_income" "L9"
   publicOutput "state_taxable_income" "L15"
