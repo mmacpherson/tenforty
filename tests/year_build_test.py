@@ -148,7 +148,17 @@ def test_development_2026_wage_contract():
         )
     }
     assert nj <= set(coverage["excluded_inputs_zero"])
-    assert len(inputs) == len(graph["inputs"]) == 90 + len(nj) + len(indiana) + len(va)
+    az = {name for name in inputs if name.startswith("az_140_")}
+    assert az == {
+        "az_140_" + key
+        for key in "OtherMuni Treasury LaterNet PublicA PublicB Military Parents Young Older Itemize Gifts Medical AllowedMedical Care CareCredit Withheld Estimated Extension".split()
+    }
+    assert az <= set(coverage["excluded_inputs_zero"])
+    assert (
+        len(inputs)
+        == len(graph["inputs"])
+        == 90 + len(nj) + len(indiana) + len(va) + len(az)
+    )
     assert set(inputs.values()) == {
         graph["nodes"][str(i)]["name"] for i in graph["inputs"]
     }

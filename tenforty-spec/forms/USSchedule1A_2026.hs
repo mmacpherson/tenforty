@@ -46,4 +46,4 @@ schedule1A = form "us_schedule_1a" 2026 $ do
   second <- interior "L42b" "spouse" (joint zero (ifPos spouse amount zero))
   senior <- keyOutput "L43" "senior" "Enhanced senior deduction" (first .+. second)
   _ <- keyOutput "L44" "additional" "Additional deductions" (sumOf [tipDeduction, overtimeDeduction, carDeduction, senior])
-  outputs ["Filer65", "Spouse65", "L43", "L44"]
+  outputs ["L15", "L27", "Filer65", "Spouse65", "L43", "L44"]
