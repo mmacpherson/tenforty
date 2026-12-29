@@ -141,7 +141,7 @@ on Schedule 1 is `schedule_1_income=3_000` with `taxable_other_income=3_000`.
 ## Assumptions reported
 
 - `ms.itemized_deductions.zero_assumed` (graph, married filing separately).
-  When the spouse itemizes on a separate MS return
+  When the spouse itemizes on a separate Mississippi return
   (`spouse_claims_itemized_deductions=True`), the standard deduction is
   unavailable. If you omit your own itemized amount, the estimate uses zero
   on Form 80-105 line 14. Pass

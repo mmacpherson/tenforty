@@ -52,7 +52,7 @@ ca540_2024 = form "ca_540" 2024 $ do
   stdDed <-
     interior "StdDed" "ca_std_deduction" $
       byStatusE (fmap lit caStandardDeduction2024)
-  l18Choice <- separateSpouseDeduction "CA" "Form 540 line 18" "California Form 540 booklet, line 18 (2024 and 2025): \"If married/or an RDP and filing separate tax returns, you and your spouse/RDP must either both itemize your deductions (even if the itemized deductions of one spouse/RDP are less than the standard deduction) or both take the standard deduction.\"" "https://www.ftb.ca.gov/forms/2024/2024-540-booklet.html" itemized stdDed
+  l18Choice <- separateSpouseDeduction "CA" "California" "Form 540 line 18" "California Form 540 booklet, line 18 (2024 and 2025): \"If married/or an RDP and filing separate tax returns, you and your spouse/RDP must either both itemize your deductions (even if the itemized deductions of one spouse/RDP are less than the standard deduction) or both take the standard deduction.\"" "https://www.ftb.ca.gov/forms/2024/2024-540-booklet.html" itemized stdDed
   l18 <- interior "L18" "deduction" l18Choice
 
   -- Line 19: Taxable income (CA AGI minus deductions, not below zero)

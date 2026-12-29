@@ -67,7 +67,7 @@ Each is a field of `state_facts.NY(...)`.
 ## Assumptions reported
 
 - `ny.itemized_deductions.zero_assumed` (graph, married filing separately).
-  When the spouse itemizes on a separate NY return
+  When the spouse itemizes on a separate New York return
   (`spouse_claims_itemized_deductions=True`), the standard deduction is
   unavailable. If you omit your own itemized amount, the estimate uses zero
   on Form IT-201 line 34. Pass

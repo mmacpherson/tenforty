@@ -86,7 +86,7 @@ needed, and that 0 is valid.
 ## Assumptions reported
 
 - `az.itemized_deductions.zero_assumed` (graph, married filing separately).
-  When the spouse itemizes on a separate AZ return
+  When the spouse itemizes on a separate Arizona return
   (`spouse_claims_itemized_deductions=True`), the standard deduction is
   unavailable. If you omit your own itemized amount, the estimate uses zero
   on Form 140 line 43. Pass

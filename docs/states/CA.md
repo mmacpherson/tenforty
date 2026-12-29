@@ -108,7 +108,7 @@ whenever Schedule P gives a tax.
 ## Assumptions reported
 
 - `ca.itemized_deductions.zero_assumed` (graph, married filing separately).
-  When the spouse itemizes on a separate CA return
+  When the spouse itemizes on a separate California return
   (`spouse_claims_itemized_deductions=True`), the standard deduction is
   unavailable. If you omit your own itemized amount, the estimate uses zero
   on Form 540 line 18. Pass

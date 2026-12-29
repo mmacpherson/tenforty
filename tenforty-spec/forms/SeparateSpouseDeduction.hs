@@ -37,13 +37,13 @@ reportZeroItemized state formLine election =
         <> "(spouse_claims_itemized_deductions=True, itemized_deductions=...) to give your amount."
     )
 
--- | @separateSpouseDeduction state formLine rule source itemized standard@ declares
+-- | @separateSpouseDeduction state stateName formLine rule source itemized standard@ declares
 -- @state_facts.<state>.spouse_claims_itemized_deductions@ and returns the
 -- deduction for every filing status. @rule@ quotes the form's rule with its
 -- citation; it opens the fact's description and the reported assumption.
-separateSpouseDeduction :: Text -> Text -> Text -> Text -> Expr Dollars -> Expr Dollars -> FormBuilder (Expr Dollars)
-separateSpouseDeduction state formLine rule source itemized standard = do
-  reportZeroItemized state formLine ("Your spouse itemizes on a separate " <> state <> " return.")
+separateSpouseDeduction :: Text -> Text -> Text -> Text -> Text -> Expr Dollars -> Expr Dollars -> FormBuilder (Expr Dollars)
+separateSpouseDeduction state stateName formLine rule source itemized standard = do
+  reportZeroItemized state formLine ("Your spouse itemizes on a separate " <> stateName <> " return.")
   spouseItemizes <- stateFact BoolUnit "SpouseItemizes" "spouse_claims_itemized_deductions" description [(MarriedSeparate, ZeroIfAbsent)] False source
   reportedConventionUnlessSupplied
     (lower <> ".itemized_deductions.separate_spouse_consistent")

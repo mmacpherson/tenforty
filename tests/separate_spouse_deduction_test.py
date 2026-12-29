@@ -133,12 +133,12 @@ def test_other_statuses_ignore_the_spouse_fact(state, year):
 
 
 DEDUCTION_LINES = {
-    "AZ": "Form 140 line 43",
-    "CA": "Form 540 line 18",
-    "MS": "Form 80-105 line 14",
-    "NC": "Form D-400 line 11",
-    "NY": "Form IT-201 line 34",
-    "OR": "Form OR-40 line 16",
+    "AZ": ("Arizona", "Form 140 line 43"),
+    "CA": ("California", "Form 540 line 18"),
+    "MS": ("Mississippi", "Form 80-105 line 14"),
+    "NC": ("North Carolina", "Form D-400 line 11"),
+    "NY": ("New York", "Form IT-201 line 34"),
+    "OR": ("Oregon", "Form OR-40 line 16"),
 }
 
 
@@ -184,7 +184,9 @@ def test_state_zero_deduction_disclosure(state, year):
                 (record,) = records
                 assert record.input_path == f"state_facts.{state}.itemized_deductions"
                 assert record.value == 0
-                assert DEDUCTION_LINES[state] in record.text
+                name, line = DEDUCTION_LINES[state]
+                assert f"on a separate {name}" in record.text
+                assert line in record.text
                 assert (
                     f"state_facts.{state}(spouse_claims_itemized_deductions=True, itemized_deductions=...)"
                     in record.text

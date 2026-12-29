@@ -125,7 +125,7 @@ azForm140_2025 = form "az_140" 2025 $ do
   l43_std <-
     interior "L43_std" "standard_deduction" $
       byStatusE (fmap lit azStandardDeduction2025)
-  l43Choice <- separateSpouseDeduction "AZ" "Form 140 line 43" "Arizona Form 140 instructions, page 5, Box 6 (2024 and 2025): \"Both you and your spouse must either itemize or not itemize. If one of you itemizes, you both must itemize. If one of you takes a standard deduction, you both must take a standard deduction.\"" "https://azdor.gov/sites/default/files/document/FORMS_INDIVIDUAL_2025_140i.pdf" (roundE l43_itemized) l43_std
+  l43Choice <- separateSpouseDeduction "AZ" "Arizona" "Form 140 line 43" "Arizona Form 140 instructions, page 5, Box 6 (2024 and 2025): \"Both you and your spouse must either itemize or not itemize. If one of you itemizes, you both must itemize. If one of you takes a standard deduction, you both must take a standard deduction.\"" "https://azdor.gov/sites/default/files/document/FORMS_INDIVIDUAL_2025_140i.pdf" (roundE l43_itemized) l43_std
   l43 <- interior "L43" "deduction_amount" l43Choice
 
   -- Line 44: Increased standard deduction for charitable contributions

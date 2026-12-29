@@ -163,7 +163,7 @@ needed, and saying that 0 is valid.
 ## Assumptions reported
 
 - `or.itemized_deductions.zero_assumed` (graph, married filing separately).
-  When the spouse itemizes on a separate OR return
+  When the spouse itemizes on a separate Oregon return
   (`spouse_claims_itemized_deductions=True`), the standard deduction is
   unavailable. If you omit your own itemized amount, the estimate uses zero
   on Form OR-40 line 16. Pass
