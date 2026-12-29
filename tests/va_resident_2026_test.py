@@ -274,7 +274,10 @@ def _family_scope(federal, state):
     ):
         if federal.get(key):
             _refuse(key)
-    if federal["filing_status"] == STATUS["H"] and family.maintained_home is not True:
+    if (
+        federal["filing_status"] in (STATUS["H"], STATUS["Q"])
+        and family.maintained_home is not True
+    ):
         _refuse("maintained_home")
     if type(family.parent_claimed) is not bool:
         _refuse("parent_claimed")
@@ -308,6 +311,13 @@ def _family_scope(federal, state):
     ):
         _refuse("dependent_wages")
     if federal["filing_status"] == STATUS["M"]:
+        # Schedule ADJ counts the couple and their one child. Additional
+        # dependents on the separate spouse's return would also affect line 11.
+        if family.maintained_home is not False:
+            _refuse("maintained_home")
+        for key in ("num_dependents", "num_ctc_dependents", "num_eitc_children"):
+            if federal[key] != 1:
+                _refuse(key)
         if family.residence not in (
             "apart all year",
             "together all year",

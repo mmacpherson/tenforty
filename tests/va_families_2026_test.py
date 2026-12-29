@@ -72,7 +72,7 @@ def _request(row, *, age, credit):
         federal_itemized=None,
     )
     family = Family(
-        maintained_home=row["home_cost_share"].startswith("all"),
+        maintained_home=row["home_cost_share"].startswith(("all", "over half")),
         dependent_wages=wages,
         parent_claimed=parent,
         parent_pension=parent_pension,
