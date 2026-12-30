@@ -145,6 +145,10 @@ def test_development_pair_is_not_a_packaged_year(monkeypatch, tmp_path):
     "member",
     [
         "tenforty/renamed.json",
+        "tenforty/otslib/ots_2024_US_1040.cpp",
+        "tenforty/otslib/ots_2025_US_1040_Sched_1_A.pxd",
+        "tenforty/otslib/ots_2030_US_1040.pxd",
+        "tenforty/otslib_from2024.so",
         "tenforty/tables/2026.bin",
         "tenforty/data/cases.csv",
         "tenforty/fixtures/rows.txt",

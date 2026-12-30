@@ -49,6 +49,23 @@ def purge_ots_artifacts(
     return removed
 
 
+def _purge_unused_sources(root: str | Path) -> None:
+    """Keep stale build trees from contributing sources outside the shipped wrapper."""
+    sources = Path(root) / "tenforty" / "otslib"
+    if not sources.is_dir():
+        return
+    wrapper = Path(__file__).parent / "src/tenforty/otslib/ots.pyx"
+    declarations = {
+        line.split()[1] + ".pxd"
+        for line in wrapper.read_text(encoding="utf-8").splitlines()
+        if line.startswith("cimport ots_")
+    }
+    allowed = {"ots.pyx", "ots_amalgamation.cpp", *declarations}
+    for path in sources.iterdir():
+        if path.is_file() and path.name not in allowed:
+            path.unlink()
+
+
 def graph_only_commands(skip_ots: bool) -> dict[str, type]:
     """Return the ``build_py`` and ``install_lib`` commands for this build mode.
 
@@ -90,5 +107,7 @@ def graph_only_commands(skip_ots: bool) -> dict[str, type]:
             purge_ots_artifacts(self.build_dir, unshipped)
             super().run()
             purge_ots_artifacts(self.install_dir, unshipped)
+            if not skip_ots:
+                _purge_unused_sources(self.install_dir)
 
     return {"build_py": build_py, "install_lib": install_lib}

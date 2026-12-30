@@ -21,6 +21,7 @@ pytestmark = pytest.mark.filterwarnings("ignore:setup.py install is deprecated")
 
 SHIPPED_OTS_FILES = (
     "tenforty/otslib/ots.pyx",
+    "tenforty/otslib/ots_2018_MA_1.pxd",
     "tenforty/otslib/ots_amalgamation.cpp",
     "tenforty/otslib.cpython-315-x86_64-linux-gnu.so",
     "tenforty/otslib.cp315-win_amd64.pyd",
@@ -31,7 +32,12 @@ TEST_ONLY_OTS_FILES = (
     "tenforty/otslib_from2024.cpython-315-x86_64-linux-gnu.so",
     "tenforty/otslib_from2024.cp315-win_amd64.pyd",
 )
-LEFT_BY_A_FULL_BUILD = (*SHIPPED_OTS_FILES, *TEST_ONLY_OTS_FILES)
+UNUSED_FILES = (
+    "tenforty/otslib/ots_2018_MA_1.cpp",
+    "tenforty/otslib/ots_2024_US_1040.cpp",
+    "tenforty/otslib/ots_2025_US_1040_Sched_1_A.pxd",
+)
+LEFT_BY_A_FULL_BUILD = (*SHIPPED_OTS_FILES, *TEST_ONLY_OTS_FILES, *UNUSED_FILES)
 GRAPH_FILES = ("tenforty/__init__.py", "tenforty/graphlib/__init__.py")
 
 
@@ -85,6 +91,7 @@ def test_a_full_build_ships_only_the_shipped_ots(tmp_path, seed_install_dir):
     shipped = _files(install_dir)
     assert set(SHIPPED_OTS_FILES) | set(GRAPH_FILES) <= shipped
     assert not {name for name in shipped if "otslib_from" in name}, shipped
+    assert not set(UNUSED_FILES).intersection(shipped)
 
 
 def test_purge_reports_what_it_removed(tmp_path):

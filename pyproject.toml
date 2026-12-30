@@ -142,7 +142,12 @@ packages = ["tenforty", "tenforty.otslib", "tenforty.backends", "tenforty.forms"
 [tool.setuptools.package-data]
 "tenforty" = [".agents/skills/tenforty/SKILL.md"]
 "tenforty.forms" = ["*.json", "*.md"]
-"tenforty.otslib" = ["*.pyx", "*.pxd", "*.cpp"]
+"tenforty.otslib" = [
+  "ots.pyx",
+  "ots_amalgamation.cpp",
+  "ots_201[89]_*.pxd",
+  "ots_202[0-3]_*.pxd"
+]
 
 # uv reuses a built tenforty unless one of these changes. The build-mode
 # variables decide which extensions setup.py compiles, so switching mode

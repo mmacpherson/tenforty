@@ -14,6 +14,30 @@ else:
 ADAPTER = "crates/tenforty-graph/src/exact_runtime/solver/development.rs"
 
 
+def _check_ots_files(names: list[str]) -> None:
+    """Check OTS data against the 2018-2023 imports, including old build leftovers."""
+    wrapper = SPEC.parent / "src/tenforty/otslib/ots.pyx"
+    allowed = {"ots.pyx", "ots_amalgamation.cpp"}
+    for line in wrapper.read_text(encoding="utf-8").splitlines():
+        if line.startswith("cimport ots_"):
+            module = line.split()[1]
+            if 2018 <= int(module.split("_")[1]) <= 2023:
+                allowed.add(module + ".pxd")
+    shipped = set()
+    for name in names:
+        member = PurePosixPath(name)
+        if any(part.startswith("otslib_from") for part in member.parts):
+            raise ValueError(f"Unexpected OTS file: {name}")
+        if "otslib" in member.parts[:-1] or (
+            member.name.startswith("ots_") and member.name[4:8].isdigit()
+        ):
+            if member.parent.name != "otslib" or member.name not in allowed:
+                raise ValueError(f"Unexpected OTS file: {name}")
+            shipped.add(member.name)
+    if shipped and shipped != allowed:
+        raise ValueError(f"Missing OTS sources: {sorted(allowed - shipped)}")
+
+
 def check_archive(path: Path) -> None:
     """Require exactly the released JSON assets in the package, with no dev copies."""
     if path.suffix == ".whl":
@@ -24,6 +48,7 @@ def check_archive(path: Path) -> None:
         with tarfile.open(path) as sdist:
             names = sdist.getnames()
         prefix = f"{path.name.removesuffix('.tar.gz')}/src/tenforty/forms/"
+    _check_ots_files(names)
     wanted = {
         prefix + name for name in released_files(SPEC / "generated/released.json")
     }
