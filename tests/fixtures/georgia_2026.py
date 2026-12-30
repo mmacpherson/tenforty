@@ -24,7 +24,7 @@ federal_itemized state_and_local_taxes""".split()
 FACTS = set(
     """ordinary_resident filer_birth spouse_birth filer_disability spouse_disability
 treasury other_muni private_retirement filer_share low_credit children joint_limit
-spouse_itemizes ga_or_sales_only itemizer_claim withheld estimated""".split()
+spouse_itemizes ga_or_sales_only withheld estimated""".split()
 )
 LINES = {
     k: f"ga_500_{k}_amount"
@@ -53,7 +53,7 @@ def _amount(field, value, *, whole=True):
     return amount
 
 
-def _adult(owner, facts, values):
+def _adult(owner, facts, values, income):
     key = owner + "_birth"
     birth = facts.get(key)
     if type(birth) is not date or birth > date(2026, 12, 31):
@@ -61,20 +61,20 @@ def _adult(owner, facts, values):
     flag = owner + "_65_or_older"
     if values[flag] != (birth <= date(1962, 1, 1)):
         _refuse(flag)
+    age = 2026 - birth.year
+    if age >= 62 or not income:
+        return age, 0
     disability = owner + "_disability"
     onset = facts.get(disability)
-    if onset is not False and (
-        type(onset) is not date or not birth <= onset <= date(2026, 1, 1)
-    ):
+    if type(onset) is bool:
+        return age, int(onset)
+    if type(onset) is not date or not birth <= onset <= date(2026, 1, 1):
         _refuse(disability)
-    return 2026 - birth.year, int(onset is not False)
+    return age, 1
 
 
 def _owners(v, facts, joint):
-    age, disabled = _adult("filer", facts, v)
-    if joint:
-        age_b, disabled_b = _adult("spouse", facts, v)
-    else:
+    if not joint:
         for key in ("spouse_birth", "spouse_disability", "filer_share"):
             if key in facts:
                 _refuse(key)
@@ -121,6 +121,10 @@ def _owners(v, facts, joint):
 
     first = split("w2_income", wages)
     unearned = sum(split(k, x) for k, x in amounts.items())
+    second = sum(amounts.values()) - unearned
+    age, disabled = _adult("filer", facts, v, first + unearned)
+    if joint:
+        age_b, disabled_b = _adult("spouse", facts, v, wages - first + second)
     return dict(
         AgeA=age,
         AgeB=age_b,
@@ -129,7 +133,7 @@ def _owners(v, facts, joint):
         WagesA=first,
         WagesB=wages - first,
         IncomeA=unearned,
-        IncomeB=sum(amounts.values()) - unearned,
+        IncomeB=second,
         Treasury=treasury,
         OtherMuni=muni,
     )
@@ -141,26 +145,21 @@ def _deduction(v, facts):
         _refuse("standard_or_itemized")
     if v["filing_status"] == STATUS["M"]:
         spouse = facts.get("spouse_itemizes")
-        if type(spouse) is not bool or (spouse and choice != "Itemized"):
+        if (choice == "Standard" and spouse is not False) or (
+            "spouse_itemizes" in facts and type(spouse) is not bool
+        ):
             _refuse("spouse_itemizes")
     elif "spouse_itemizes" in facts:
         _refuse("spouse_itemizes")
     if choice == "Standard":
-        if (
-            v["federal_itemized"] is not None
-            or v["state_and_local_taxes"]
-            or "itemizer_claim" in facts
-        ):
+        if v["federal_itemized"] is not None or v["state_and_local_taxes"]:
             _refuse("standard_or_itemized")
         return 0
     if v["federal_itemized"] is None:
         _refuse("federal_itemized")
     if facts.get("ga_or_sales_only") is not True:
         _refuse("ga_or_sales_only")
-    claim = _amount("itemizer_claim", facts.get("itemizer_claim"))
-    if claim > (600 if v["filing_status"] == STATUS["J"] else 300):
-        _refuse("itemizer_claim")
-    return claim
+    return 600 if v["filing_status"] == STATUS["J"] else 300
 
 
 def evaluate_georgia(federal, facts):
@@ -209,4 +208,16 @@ def evaluate_georgia(federal, facts):
         replace(prepared, node_inputs=prepared.node_inputs | inputs),
         additional_outputs=LINES,
     )
-    return {k: lines[k] for k in LINES}
+    readings = []
+    if any(
+        birth and (birth.month, birth.day) == (1, 1)
+        for birth in (facts["filer_birth"], facts.get("spouse_birth"))
+    ):
+        readings.append("AGE_ANNIVERSARY")
+    if fields["Itemizer"] and lines["L16"] > 0:
+        readings.append("ga.itemizer_credit_claimed_in_full")
+        if joint:
+            readings.append("CREDIT_PER_SPOUSE")
+    if int(lines["L15c"]) > 0 and int(lines["L15c"]) * 499 % 10000 == 5000:
+        readings.append("HALF_UP")
+    return {k: lines[k] for k in LINES} | {"readings": tuple(readings)}

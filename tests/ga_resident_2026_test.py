@@ -71,7 +71,6 @@ ITEM = SINGLE | dict(
         ),
         (JOINT, COUPLE | dict(private_retirement=False), "private_retirement"),
         (ITEM, FACTS, "ga_or_sales_only"),
-        (ITEM, FACTS | dict(ga_or_sales_only=True), "itemizer_claim"),
         (
             ITEM,
             FACTS | dict(ga_or_sales_only=True, itemizer_claim=301),
@@ -124,14 +123,26 @@ def test_interest_classes():
     assert treasury["L10"] == base["L10"] == muni["L10"] < outside["L10"]
 
 
-def test_explicit_itemizer_claim():
-    """The credit changes the balance, leaving the deduction and gross tax alone."""
+def test_itemizer_credit():
+    """Only a resident itemizer with tax uses the credit."""
     facts = FACTS | dict(ga_or_sales_only=True)
-    before = evaluate_georgia(ITEM, facts | dict(itemizer_claim=0))
-    after = evaluate_georgia(ITEM, facts | dict(itemizer_claim=100))
-    assert before["L16"] == after["L16"]
-    assert before["L23"] > after["L23"]
-    assert before["L12a"] > before["L12c"]
+    record = "ga.itemizer_credit_claimed_in_full"
+    result = evaluate_georgia(ITEM, facts)
+    assert result["L23"] < result["L16"]
+    assert result["L12a"] > result["L12c"]
+    assert record in result["readings"]
+    assert record not in evaluate_georgia(ITEM | dict(w2_income=0), facts)["readings"]
+    assert record not in evaluate_georgia(SINGLE, FACTS)["readings"]
+
+
+def test_disability_requires_income():
+    """An onset within the year needs a separate allocation."""
+    assert evaluate_georgia(
+        SINGLE | dict(w2_income=0), FACTS | dict(filer_disability=None)
+    )
+    with pytest.raises(DevelopmentRefusalError) as error:
+        evaluate_georgia(SINGLE, FACTS | dict(filer_disability=date(2026, 7, 1)))
+    assert error.value.field == "filer_disability"
 
 
 def test_credit_child_and_settlement():
