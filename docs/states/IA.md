@@ -46,3 +46,6 @@ alone, the dependent count. Supply `eitc_eligible` and, if eligible,
 `num_eitc_children` to determine the federal credit. The record
 `ia.earned_income_credit.not_included` also flags a positive federal
 credit in 2024. In 2025 the existing line 25 notice covers that case.
+With `eitc_eligible=True` and no child count, the graph checks all possible
+EIC table columns even when you claim no dependents. It reports a possible
+credit if any column passes the income and state screens.

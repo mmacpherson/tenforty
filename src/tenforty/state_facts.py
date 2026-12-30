@@ -2276,10 +2276,7 @@ def me_line_assumptions(
                 text=_ME_DEPENDENT_CREDIT_TEXT[row.year],
             )
         )
-    if (
-        inputs.get("eitc_eligible") is True
-        and inputs.get("num_eitc_children") is not None
-    ):
+    if inputs.get("eitc_eligible") is True:
         records.append(
             Assumption(
                 id=ME_EARNED_INCOME_CREDIT_ID,

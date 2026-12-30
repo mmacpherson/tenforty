@@ -1336,6 +1336,26 @@ def _with_eic_facts(
 def omitted_state_eic_possible(tax_input: TaxReturnInput, credit: float | None) -> bool:
     """Screen a disclosure without changing any filed amount or eligibility fact."""
     if credit is None:
+        if tax_input.eitc_eligible is True:
+            # Maine already reports every affirmative answer. Elsewhere
+            # an unknown count can represent any EIC table column.
+            if tax_input.state == OTSState.ME:
+                return False
+            counts = range(
+                1
+                if tax_input.filer_claimable_as_dependent
+                or tax_input.spouse_claimable_as_dependent
+                else 0,
+                4,
+            )
+            for count in counts:
+                scenario = _with_eic_facts(tax_input, True, count)
+                evaluator, _ = _input_runtime(scenario)
+                if omitted_state_eic_possible(
+                    scenario, evaluator.eval(EIC_OUTPUT_NODE)
+                ):
+                    return True
+            return False
         if not tax_input.num_dependents:
             return False
         # An explicit count, including zero, supersedes the dependent-count

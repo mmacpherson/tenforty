@@ -106,6 +106,9 @@ possible credit if the federal income tests allow one. This check uses the
 stated EIC child count, or the dependent count for the check alone. Supply
 `eitc_eligible` and, if eligible, `num_eitc_children` to determine the federal
 amount. A state-only claim can go unreported. Check the state return separately.
+With `eitc_eligible=True` and no child count, the graph checks all possible
+EIC table columns even when you claim no dependents. It reports a possible
+credit if any column passes the income and state screens.
 
 ## Changes for existing callers (2026-12-18)
 

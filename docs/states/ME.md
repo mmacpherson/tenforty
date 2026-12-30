@@ -111,8 +111,8 @@ The graph also flags a possible Maine earned income credit when dependents
 are claimed and the federal amount is undetermined but could be positive.
 It checks the stated EIC child count or, for this check alone, the dependent
 count. Give `eitc_eligible` and, if eligible, `num_eitc_children` to settle
-the federal amount. A determined federal claim still triggers the Maine
-notice on stated eligibility.
+the federal amount. Stating eligibility always triggers the Maine
+notice, even without a child count or dependents.
 
 ## Changes for existing callers
 

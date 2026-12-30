@@ -48,11 +48,9 @@ def test_refundable_eic_notice_in_single_and_batch(
         records = _notices(scalar.assumptions, state)
         assert _notices([tf.Assumption.from_json(s) for s in encoded], state) == records
         # Maine already discloses on stated eligibility, even above phaseout.
-        wanted = (
-            expected
-            if amount == 20_000 or (state == "ME" and eligible and count == 1)
-            else None
-        )
+        wanted = expected if amount == 20_000 or (state == "ME" and eligible) else None
+        if state == "ME" and eligible:
+            wanted = "not_subtracted"
         assert len(records) == int(wanted is not None)
         if wanted == "not_subtracted" and state == "IA" and year == 2025:
             assert records[0].id == "ia.ia_1040.line_25.earned_income_credit_refundable"
@@ -112,3 +110,32 @@ def test_ny_household_offset_limited_to_tax(year):
         )
         assert result.federal_earned_income_credit > 0
         assert bool(_notices(result.assumptions, "NY")) == expected
+
+
+@pytest.mark.parametrize("year", [2024, 2025])
+@pytest.mark.parametrize("count", [None, 0, 1, 2, 3, 4])
+@pytest.mark.parametrize("wages", [0, 38514, 120000])
+def test_maine_preserves_every_stated_eligibility_notice(year, count, wages):
+    """The released Maine trigger is eligibility alone, including unanswered counts."""
+    answer = tf.evaluate_return(
+        **_options(year, "ME"),
+        filing_status="Married/Joint",
+        w2_income=wages,
+        eitc_eligible=True,
+        num_eitc_children=count,
+    )
+    (notice,) = _notices(answer.assumptions, "ME")
+    assert notice.id == tf.state_facts.ME_EARNED_INCOME_CREDIT_ID
+    assert notice.value == "not_subtracted"
+
+
+@pytest.mark.parametrize("state", "CA IL MA MI NJ NY OR IA".split())
+@pytest.mark.parametrize("year", [2024, 2025])
+def test_unknown_count_can_allow_a_credit_without_dependents(year, state):
+    """The childless column has phased out, but other columns remain possible."""
+    for wages, expected in [(30000, True), (120000, False)]:
+        result = tf.evaluate_return(
+            **_options(year, state), w2_income=wages, eitc_eligible=True
+        )
+        assert result.federal_earned_income_credit is None
+        assert bool(_notices(result.assumptions, state)) == expected
