@@ -1,5 +1,10 @@
 ## [Unreleased]
 
+- **Federal assumption records for 2024 and 2025.** Separate filers see
+  the eligibility conditions when a spouse's age or blindness increases
+  the standard deduction. A net qualified business loss now flags the
+  untracked carryforward on every filing status. Tax figures are unchanged.
+
 - **Iowa 2025, opt-in graph.** Separate filers may now need both
   `partner_income` and `partner_taxable` to compute their exemption and
   alternate tax. The estimate records when it assumes no spouse loss.
