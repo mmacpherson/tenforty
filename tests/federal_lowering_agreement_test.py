@@ -17,7 +17,7 @@ from typing import Any
 from unittest.mock import patch
 
 import pytest
-from hypothesis import given, settings
+from hypothesis import example, given, settings
 from hypothesis import strategies as st
 
 from tenforty.backends.graph import _input_runtime
@@ -270,6 +270,9 @@ def _model_kwargs(naturals: dict[str, Any]) -> dict[str, Any]:
     max_examples=300
 )  # oracle: two preparers per example; agreement, not corner-hunting
 @given(case=federal_returns())
+@example(
+    case=(2025, "Married/Sep", "Auto", {"num_eitc_children": 1, "eitc_eligible": True})
+)
 def test_python_and_manifest_lower_the_same_federal_inputs(case):
     """Python's `_input_runtime` writes and the Rust manifest lowering agree."""
     year, status, choice, naturals = case
