@@ -27,7 +27,7 @@ federal_itemized state_and_local_taxes""".split()
 )
 FACTS = set(
     """resident county district treasury municipal eligible_pension
-addback worksheet_column partner_income partner_taxable partner_senior senior_dec31 textbooks rounding day_care filer_wages child_over_half_year apart_last_six_months legally_separated_by_agreement_or_decree separate_homes_at_year_end""".split()
+addback worksheet_column partner_income partner_taxable partner_senior senior_dec31 textbooks rounding day_care filer_wages apart_last_six_months separation_agreement_or_decree separate_homes_at_year_end""".split()
 )
 LINES = {
     k: f"ia_1040_{k}_amount" if k.startswith("L") else f"ia_1040_{k}"
@@ -52,25 +52,18 @@ def _whole(field, value, *, signed=False):
     return int(amount)
 
 
-def _rule_three(facts):
-    child = "child_over_half_year"
-    apart = "apart_last_six_months"
-    written = "legally_separated_by_agreement_or_decree"
-    homes = "separate_homes_at_year_end"
-    for field in (child, apart, written, homes):
+def _rule_three(facts, children):
+    from tenforty.models import separate_parent_route
+
+    fields = (
+        "apart_last_six_months",
+        "separation_agreement_or_decree",
+        "separate_homes_at_year_end",
+    )
+    for field in fields:
         if facts.get(field) is not None and type(facts[field]) is not bool:
             _refuse(field)
-    if facts.get(child) is False:
-        return False
-    if facts.get(apart) is not True and not (facts.get(written) and facts.get(homes)):
-        if facts.get(apart) is None:
-            _refuse(apart)
-        if facts.get(written) is False or facts.get(homes) is False:
-            return False
-        _refuse(written if facts.get(written) is None else homes)
-    if facts.get(child) is None:
-        _refuse(child)
-    return True
+    return separate_parent_route(children, *(facts.get(k) for k in fields))
 
 
 def evaluate_iowa(federal, facts):
@@ -163,7 +156,8 @@ def evaluate_iowa(federal, facts):
             if taxable > partner:
                 _refuse("partner_taxable")
         if v["eitc_eligible"] and v["num_eitc_children"]:
-            allowed = _rule_three(facts)
+            route = _rule_three(facts, v["num_eitc_children"])
+            allowed = route != "barred"
             supplements["refunds_Barred"] = float(not allowed)
             readings.append(
                 "ia.separated_spouse_eic" if allowed else "ia.rule_3_eic_barred"
@@ -249,4 +243,11 @@ def evaluate_iowa(federal, facts):
         ),
         additional_outputs=outputs,
     )
+    if status == STATUS["M"] and v["eitc_eligible"] and v["num_eitc_children"]:
+        if route not in ("apart", "document", "barred"):
+            if lines["L25"]:
+                _refuse(route)
+            readings.remove("ia.separated_spouse_eic")
+        elif allowed:
+            readings.append("ia.rule_3." + route)
     return {key: lines[key] for key in outputs} | {"readings": tuple(readings)}

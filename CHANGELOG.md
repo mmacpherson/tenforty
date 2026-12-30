@@ -1,5 +1,11 @@
 ## [Unreleased]
 
+- **Earned income credit for separated parents, 2024 and 2025.** On the
+  graph backend a married separate filer with an EIC child can qualify
+  through separate homes or an agreement or decree. A missing answer
+  that could change the credit leaves it undetermined. See
+  [the questions and state effects](docs/evidence-summary.md#separated-parents).
+
 - **State earned income credits, 2024 and 2025.** Graph results for CA,
   IL, MA, MI, NJ, NY and OR flag refundable credits outside the reported
   tax. Returns with dependents can also flag a possible credit while the

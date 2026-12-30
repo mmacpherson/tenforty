@@ -88,6 +88,13 @@ def _validate_projection(v):
         _credit_count(k, v[k])
     if type(v["qbi_is_sstb"]) is not bool:
         _refuse("qbi_is_sstb", "requires a boolean")
+    for key in (
+        "apart_last_six_months",
+        "separation_agreement_or_decree",
+        "separate_homes_at_year_end",
+    ):
+        if v[key] is not None:
+            _refuse(key, "separated-parent claims require a supported worksheet")
     if v["eitc_eligible"] is not None and type(v["eitc_eligible"]) is not bool:
         _refuse("eitc_eligible", "requires a boolean or None")
     if v["state"] is not None:

@@ -141,6 +141,9 @@ def _natural_values(tax_input: TaxReturnInput) -> dict[str, object]:
 _ABSENT_READS_AS_ZERO = (
     "taxable_ira_distributions",
     "taxable_pensions",
+    "apart_last_six_months",
+    "separation_agreement_or_decree",
+    "separate_homes_at_year_end",
     "lived_with_spouse",
 )
 """Optional inputs whose absence the graph reads as 0. The input model already
@@ -656,15 +659,40 @@ def require_form_8995(
     )
 
 
+def _possible_eic(evaluator, tax_input: TaxReturnInput, counts) -> float:
+    # Schedule EIC computes the columns before applying Pub 596 Rule 6.
+    limit = {2024: 11_600, 2025: 11_950}[tax_input.year.value]
+    if evaluator.eval("us_schedule_eic_INVESTMENT_INCOME") > limit:
+        return 0
+    return max(evaluator.eval(f"us_schedule_eic_C{min(n, 3)}") for n in counts)
+
+
+def _separate_credit_known_zero(tax_input: TaxReturnInput) -> bool:
+    """Check for zero outside all possible positive columns."""
+    if tax_input.separate_eic_route is None or tax_input.eitc_determined:
+        return False
+    evaluator, _ = _input_runtime(tax_input)
+    children = tax_input.num_eitc_children
+    return not _possible_eic(
+        evaluator, tax_input, (children,) if children is not None else (1, 2, 3)
+    )
+
+
 def _require_eic_facts(tax_input: TaxReturnInput) -> None:
-    if tax_input.state not in STATES_READING_FEDERAL_EIC or tax_input.eitc_determined:
+    if (
+        tax_input.state not in STATES_READING_FEDERAL_EIC
+        or tax_input.eitc_determined
+        or _separate_credit_known_zero(tax_input)
+    ):
         return
-    missing = "num_eitc_children" if tax_input.eitc_eligible else "eitc_eligible"
+    missing = tax_input.missing_eic_fact
     raise UnsupportedInputError(
         f"{tax_input.state.value} graph returns subtract the federal earned "
         f"income credit, which needs {missing}: pass eitc_eligible=False if the "
         "filer cannot claim it, or eitc_eligible=True with num_eitc_children "
-        "(EIC qualifying children, not dependents). Neither has a default."
+        "(EIC qualifying children, not dependents) and applicable separation facts.",
+        code="required_fact",
+        identifier=missing,
     )
 
 
@@ -1293,7 +1321,7 @@ def _require_eic_determined_for(
         return
     reading = nodes_depending_on(tax_input.year.value, EIC_OUTPUT_NODE)
     if any(node in reading for node in nodes):
-        missing = "num_eitc_children" if tax_input.eitc_eligible else "eitc_eligible"
+        missing = tax_input.missing_eic_fact
         raise UnsupportedInputError(
             f"{output} depends on the federal earned income credit, "
             f"which is not determined without {missing}: pass "
@@ -1326,6 +1354,16 @@ def _with_eic_facts(
 ) -> TaxReturnInput:
     """Copy a return with the EIC determined: not eligible, or with these children."""
     fields = {name: getattr(candidate, name) for name in candidate.model_fields_set}
+    if eligible and candidate.separate_eic_route is not None:
+        if candidate.apart_last_six_months is None:
+            fields["apart_last_six_months"] = True
+        elif candidate.apart_last_six_months is False:
+            for name in (
+                "separation_agreement_or_decree",
+                "separate_homes_at_year_end",
+            ):
+                if fields.get(name) is None:
+                    fields[name] = True
     determined = TaxReturnInput.model_validate(
         fields | {"eitc_eligible": eligible, "num_eitc_children": children}
     )
@@ -1336,24 +1374,19 @@ def _with_eic_facts(
 def omitted_state_eic_possible(tax_input: TaxReturnInput, credit: float | None) -> bool:
     """Screen a disclosure without changing any filed amount or eligibility fact."""
     if credit is None:
-        if tax_input.filing_status == OTSFilingStatus.MARRIED_SEPARATE:
-            return False
+        separate = tax_input.separate_eic_route is not None
         if tax_input.eitc_eligible is True:
             if tax_input.state == OTSState.ME:
                 return False  # Maine already reports every affirmative answer.
-            counts = range(4)
-        elif tax_input.num_dependents:
+            children = tax_input.num_eitc_children
+            counts = (children,) if children is not None else range(int(separate), 4)
+        elif tax_input.num_dependents or (separate and tax_input.num_eitc_children):
             count = tax_input.num_eitc_children
             counts = (min(tax_input.num_dependents if count is None else count, 3),)
         else:
             return False
-        # Schedule EIC computes the columns before applying Pub 596 Rule 6.
-        # Inspect the applicable columns without binding hypothetical facts.
         evaluator, _ = _input_runtime(tax_input)
-        limit = {2024: 11_600, 2025: 11_950}[tax_input.year.value]
-        if evaluator.eval("us_schedule_eic_INVESTMENT_INCOME") > limit:
-            return False
-        credit = max(evaluator.eval(f"us_schedule_eic_C{n}") for n in counts)
+        credit = _possible_eic(evaluator, tax_input, counts)
     elif tax_input.state in (OTSState.CA, OTSState.NY) and credit > 0:
         evaluator, _ = _input_runtime(tax_input)
     else:
@@ -1830,7 +1863,7 @@ class GraphBackend:
         itemizes = evaluator.eval(USES_ITEMIZED_NODE) > 0
         _require_schedule_r_fact(tax_input, evaluator.eval(SCHEDULE_R_CREDIT_NODE))
 
-        if not tax_input.eitc_determined:
+        if not tax_input.eitc_determined and not _separate_credit_known_zero(tax_input):
             result["federal_earned_income_credit"] = None
 
         for field in _STATE_ZERO_FIELDS:
@@ -2077,7 +2110,9 @@ class GraphBackend:
 
         count = len(status_col)
         final_results["federal_earned_income_credit"] = [
-            credit if tax_input.eitc_determined else None
+            credit
+            if tax_input.eitc_determined or _separate_credit_known_zero(tax_input)
+            else None
             for credit, tax_input in zip(
                 final_results["federal_earned_income_credit"], tax_inputs, strict=True
             )
@@ -2235,7 +2270,9 @@ class GraphBackend:
         holds; the solve then checks its answer instead.
         """
         nodes = self._resolve_output_nodes(tax_input, output)
-        if not (eic_may_stay_open and _eic_left_open(tax_input, nodes)):
+        if not (eic_may_stay_open and _eic_left_open(tax_input, nodes)) and not (
+            not eic_may_stay_open and _separate_credit_known_zero(tax_input)
+        ):
             _require_eic_determined_for(tax_input, nodes, output)
         _require_declared_outputs(
             tax_input.state, tax_input.year.value, tax_input.filing_status.value, nodes
@@ -2640,7 +2677,7 @@ class GraphBackend:
         target, scale, field = question
         public_target = Fraction(repr(target))
         seed = float(getattr(tax_input, var))
-        missing = "num_eitc_children" if tax_input.eitc_eligible else "eitc_eligible"
+        missing = tax_input.missing_eic_fact
         if eic_open:
             # An undetermined credit is 0 on these returns, which is exactly
             # the graph's input for a filer who cannot claim it. The answer is
@@ -2687,7 +2724,13 @@ class GraphBackend:
             most 3) must each give the exact output the search found with
             the credit counted as 0.
             """
-            for children in range(4):
+            counts = (
+                (tax_input.num_eitc_children,)
+                if tax_input.separate_eic_route is not None
+                and tax_input.num_eitc_children is not None
+                else range(4)
+            )
+            for children in counts:
                 if not gives(
                     _with_eic_facts(tax_input, True, children), value, exact_output
                 ):

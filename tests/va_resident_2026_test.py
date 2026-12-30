@@ -254,7 +254,9 @@ class Family:
     parent_pension: int | None
     parent_files: bool | None
     age_or_blind_benefits_elsewhere: bool | None
-    residence: str | None
+    apart_last_six_months: bool | None
+    separation_agreement_or_decree: bool | None
+    separate_homes_at_year_end: bool | None
     credit: str | None
 
 
@@ -318,22 +320,29 @@ def _family_scope(federal, state):
         for key in ("num_dependents", "num_ctc_dependents", "num_eitc_children"):
             if federal[key] != 1:
                 _refuse(key)
-        if family.residence not in (
-            "apart all year",
-            "together all year",
-            "shared home January only",
+        for key in (
+            "apart_last_six_months",
+            "separation_agreement_or_decree",
+            "separate_homes_at_year_end",
         ):
-            _refuse("residence")
-        if federal["lived_with_spouse"] is not (family.residence != "apart all year"):
+            value = getattr(family, key)
+            if value is not None and type(value) is not bool:
+                _refuse(key)
+        if (
+            federal["lived_with_spouse"] is False
+            and family.apart_last_six_months is False
+        ):
             _refuse("lived_with_spouse")
-        if federal["eitc_eligible"] and (
-            family.residence == "together all year" or not federal["num_eitc_children"]
+        if (
+            federal["eitc_eligible"]
+            and family.apart_last_six_months is False
+            and family.separate_homes_at_year_end is False
         ):
+            # This family input is a claim of eligibility, including Rule 3.
             _refuse("eitc_eligible")
         if type(state["SeparateVagi"]) is not int or state["SeparateVagi"] < 0:
             _refuse("SeparateVagi")
-    elif family.residence is not None:
-        _refuse("residence")
+
     if family.credit not in ("none", "N", "R"):
         _refuse("credit")
 
@@ -501,8 +510,16 @@ def _evaluate(federal, state):
         and federal["eitc_eligible"]
     )
     if separated:
-        # The scalar convention lacks residence history. This route has checked
-        # the qualifying child and separate homes throughout the last six months.
+        from tenforty.models import separate_parent_route
+
+        route = separate_parent_route(
+            federal["num_eitc_children"],
+            family.apart_last_six_months,
+            family.separation_agreement_or_decree,
+            family.separate_homes_at_year_end,
+        )
+        separated = route not in ("no_child", "barred")
+    if separated:
         prepared = replace(
             prepared,
             node_inputs=prepared.node_inputs | {"refunds_Barred": 0.0},
@@ -526,6 +543,8 @@ def _evaluate(federal, state):
     if choice == "E2" and blind and not family:
         _refuse("age_credit_election")
     values = evaluate(choice == "E2")
+    if separated and route not in ("apart", "document") and values["adj_l14"]:
+        _refuse(route)
     if choice == "E2" and older and not (values["adj_l13"] or values["adj_l14"]):
         _refuse("age_credit_election")
     if older and choice is None and (family or not blind):
@@ -550,14 +569,9 @@ def _evaluate(federal, state):
     if family:
         if family.credit != "none" and values["exB_count"]:
             _refuse("credit")
-        if (
-            federal["filing_status"] == STATUS["M"]
-            and values["adj_l16b"]
-            and state["SeparateVagi"]
-        ):
-            _refuse("separate_eic_share")
-        if separated:
-            values["eic_reading"] = "va.schedule_adj.separate_only_earner"
+        if separated and route in ("apart", "document"):
+            values["separation_route"] = route
+            values["eic_reading"] = "va.schedule_adj.separate_federal_earnings"
         values["credit_choice"] = family.credit
     elif values["tie"]:
         values["election_record"] = "va.schedule_adj.line17.refundable_on_tie"

@@ -107,10 +107,10 @@ def test_separated_parent():
         num_eitc_children=1,
         num_dependents=1,
     )
-    s = POLK | dict(partner_senior=False, child_over_half_year=True)
+    s = POLK | dict(partner_senior=False)
     with pytest.raises(DevelopmentRefusalError):
         evaluate_iowa(f, s)
-    written = s | dict(legally_separated_by_agreement_or_decree=True)
+    written = s | dict(separation_agreement_or_decree=True)
     with pytest.raises(DevelopmentRefusalError):
         evaluate_iowa(f, written)
     a = evaluate_iowa(f, s | dict(apart_last_six_months=True))
@@ -118,10 +118,7 @@ def test_separated_parent():
     assert a["L25"] == b["L25"] > 0
     assert "ia.separated_spouse_eic" in a["readings"]
     for answer in (
-        dict(child_over_half_year=False),
-        dict(
-            apart_last_six_months=False, legally_separated_by_agreement_or_decree=False
-        ),
+        dict(apart_last_six_months=False, separation_agreement_or_decree=False),
         dict(apart_last_six_months=False, separate_homes_at_year_end=False),
     ):
         result = evaluate_iowa(f, s | answer)

@@ -13,6 +13,7 @@ Ask a few relevant questions at a time. Leave out names and identifying numbers.
 - Can someone claim you as a dependent, or your spouse if you file jointly? If so, the standard deduction is limited to earned income plus a small add-on (the Standard Deduction Worksheet for Dependents), and you cannot claim dependents yourself. On a joint return, answer yes only if the return is filed just to get back withheld or estimated tax. (`filer_claimable_as_dependent`, `spouse_claimable_as_dependent`)
 - How many dependents? How many qualify for the child tax credit? Give both counts, even if zero. (`num_dependents`, `num_ctc_dependents`)
 - Have you checked earned income credit eligibility and the separate qualifying child count? (`eitc_eligible`, `num_eitc_children`)
+- Married/Sep with an EIC child living with you over half the year? Did you have different main homes throughout July to December? If no, did you have a qualifying separation agreement or decree and, if so, separate households at year end? (`apart_last_six_months`, `separation_agreement_or_decree`, `separate_homes_at_year_end`)
 - What wages appear in W-2 box 1? (`w2_income`)
 - How much interest was taxable or tax-exempt? (`taxable_interest`, `tax_exempt_interest`)
 - What are the totals in 1099-DIV boxes 1a and 1b? Box 1a already includes 1b. (`ordinary_dividends`, `qualified_dividends`)

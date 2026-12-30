@@ -25,6 +25,9 @@ NATURAL_TO_NODE = {
     # Schedule EIC, derived from num_eitc_children and eitc_eligible; both are
     # 0 when the credit is not determined.
     "schedule_eic_qualifying_children": "us_schedule_eic_NUM_QC",
+    "apart_last_six_months": "us_schedule_eic_Apart",
+    "separation_agreement_or_decree": "us_schedule_eic_Agreement",
+    "separate_homes_at_year_end": "us_schedule_eic_Homes",
     "schedule_eic_eligible": "us_schedule_eic_ELIGIBLE",
     # Schedule D (capital gains/losses)
     "short_term_capital_gains": "us_schedule_d_L1a_short_term_totals",
