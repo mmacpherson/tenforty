@@ -1,7 +1,7 @@
 # Federal income tax for 2026 · development preview
 
 **The activation branch previews federal 2026 estimates and rates in Python.**
-The preview includes eight state estimates. It excludes the browser calculator and inverse solve.
+The preview includes eight state estimates. It includes income solving in Python and excludes the browser calculator.
 This page describes the federal calculations under test. It does not announce
 a release. If a question below needs information you lack, leave the estimate
 undetermined. An unanswered question can change the tax.
@@ -420,18 +420,69 @@ in a group of rates.
 
 ## Solving for income
 
-There is no released 2026 inverse solve. The proposed first scope is
-Single with the standard deduction, ordinary income, matching wage boxes,
-no household credits or claimable status, and at most one active business.
-It excludes retirement, gains and itemized facts and requires an explicit
-business type when a business is present. The proposed targets are federal
-total tax or federal AGI. The whole-cent search varies wages up to
-$5 million, taxable interest up to $1.25 million or nonnegative business
-profit up to $1.25 million. Wages cannot fall below tips plus overtime.
-Wage changes also move Medicare and applicable covered wages.
-A tax step can put the target between adjacent cents. Any proposed hit
-or pair of neighbors needs a fresh forward calculation. A rejected
-trial cannot establish that the target is unreachable.
+To find wages for a target tax, keep the other arguments fixed and ask
+for the assumptions at the answer.
+
+```python
+import tenforty as tf
+
+answer = tf.solve_for_income(
+    20_000, year=2026, taxable_interest=500,
+    on_step="closer", with_assumptions=True,
+)
+print(answer.value, answer.output_value, answer.hit, answer.residual)
+print(answer.assumptions, answer.step, answer.step_assumptions)
+```
+
+**What moves.** Only the argument named by `for_input` changes. The default
+is `w2_income`. Each trial recalculates the whole return, including wage
+boxes inferred from pay, deductions, credits and provisional checks.
+Explicit facts such as a spouse's covered wages stay fixed. Use any filing
+status, federal only or with AK, FL, NV, SD, TN, TX, WA or WY.
+
+You can vary federal dollar inputs for wages, business income (aggregate
+or by owner), covered wages, QBI wages or property, interest, dividends,
+gains and their special parts, rental and other income, ISO gains, gross
+or taxable distributions, benefits, unemployment, tips, overtime,
+vehicle interest, state and local taxes or the legacy itemized amount.
+Use `tf.guide(year=2026)` for the exact names. Counts, elections, structured
+facts, raw graph names and `state_adjustment` are unsupported. Target
+`total_tax` (default), any determined federal dollar output, or
+`federal_tax_bracket` in percentage points. State fields and effective
+rates are unavailable as targets.
+
+**Which answer.** The grid runs from $0 through $2,097,152 in whole cents.
+Tips and overtime must fit within wages, special gains within long-term
+gains, and taxable distributions within gross. These constraints narrow
+the interval. The solver tries the supplied input first if in range,
+then scans upwards across the endpoints, that input and powers of two
+starting at $1,024. It bisects the first sampled crossing in either
+direction and returns the first hit found. The public output must be
+within 0.000001 of the target on fresh evaluation, comparing their
+shortest round-trip decimal representations.
+
+A credit can rise and fall. A tax table can give many wages the same tax.
+The result need not be the lowest or only solution. A `no_bracket` error
+means the sampled values missed a crossing. A refusal stops immediately
+with its own code, `details["axis"]` and `details["trial_income"]`.
+The solver never searches past a refused trial.
+
+**Steps and records.** If adjacent cents straddle the target, both are
+evaluated again. By default `GraphSolverError` with code
+`bracket_exhausted` gives both inputs, outputs and records in
+`details["neighbours"]`. With `on_step="closer"`, the closer output wins
+and the lower input breaks ties. This choice is local. Another income
+may hit the target exactly.
+
+A plain success emits one `ProvisionalSolveWarning` for the draft IRS
+instructions. It returns a float or, with `on_step="closer"`, a
+`SolveResult` even on a hit. With `with_assumptions=True`, you get a
+`ProvisionalSolveResult` without that warning. Its `assumptions` belong
+to the selected income. On a step, `step_assumptions` gives both sets
+in increasing income order. Inspect `search_range` and `sampled` to see
+the bounds and actual trials, including replay. These 2026 options and
+the cent grid leave [2024 and 2025 solving](../exact-solver-runtime.md)
+unchanged.
 
 ## Public argument rehearsal
 

@@ -2443,7 +2443,7 @@ class GraphBackend:
         _require_validated(tax_input.year, tax_input.state, allow_unvalidated)
         if tax_input.year.value == 2026:
             raise UnsupportedReturnError(
-                "Income solving is unavailable for 2026",
+                "Use tenforty.solve_for_income for 2026 so each trial retains the supplied facts",
                 code="federal_out_of_scope",
                 identifier="solve_for_income",
             )

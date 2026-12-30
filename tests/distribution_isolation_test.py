@@ -225,8 +225,6 @@ def test_federal_scope(backend):
             tf.evaluate_return(2026, backend=backend)
     else:
         assert routing.select_backend(backend, 2026, None) == "graph"
-    with pytest.raises(tf.UnsupportedReturnError, match="2026"):
-        tf.solve_for_income(year=2026, target_tax=1)
 
 
 @pytest.mark.requires_graph

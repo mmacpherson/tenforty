@@ -202,7 +202,7 @@ solve_for_income(20_000, year=2025, filing_status="Single")
 
 `for_input=` solves for another input, such as `"long_term_capital_gains"`, and
 `output=` targets another result, such as `"state_total_tax"`.
-`marginal_rate` and `solve_for_income` work for the 2024 and 2025 tax years.
+See [2026 income solving and its assumptions][solve-2026] for the whole-cent search.
 
 Tax often moves in small steps, so a round target can fall between two of
 them: `solve_for_income` then raises an error that says where, and
@@ -379,5 +379,6 @@ how tests use official sources.
 [contributing]: https://github.com/mmacpherson/tenforty/blob/main/CONTRIBUTING.md
 [develop]: https://github.com/mmacpherson/tenforty/blob/main/docs/develop.md
 [irs-validation]: https://github.com/mmacpherson/tenforty/blob/main/docs/irs-validation.md
+[solve-2026]: https://github.com/mmacpherson/tenforty/blob/main/docs/guides/federal-2026.md#solving-for-income
 [solver-steps]: https://github.com/mmacpherson/tenforty/blob/main/docs/exact-solver-runtime.md#when-the-output-steps-over-the-target
 [guides]: https://github.com/mmacpherson/tenforty/blob/main/docs/api-reference.md#preparation-guides

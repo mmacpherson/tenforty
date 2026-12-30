@@ -46,6 +46,8 @@ from .models import (  # noqa: F401
     OTSInputError,
     OTSParseError,
     ProvisionalRateWarning,
+    ProvisionalSolveResult,
+    ProvisionalSolveWarning,
     SolveResult,
     UnsupportedInputError,
     UnsupportedReturnError,

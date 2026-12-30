@@ -3838,6 +3838,23 @@ def marginal_rates(
     return result
 
 
+def _route_federal_solve(function):
+    """Preserve omitted arguments, particularly qbi_is_sstb, on each trial."""
+    signature = inspect.signature(function)
+
+    @functools.wraps(function)
+    def dispatch(*args, **kwargs):
+        year = args[1] if len(args) > 1 else kwargs.get("year")
+        if getattr(year, "value", year) != 2026:
+            return function(*args, **kwargs)
+        from .federal.solve import solve
+
+        return solve(evaluate_return, **signature.bind(*args, **kwargs).arguments)
+
+    return dispatch
+
+
+@_route_federal_solve
 def solve_for_income(
     target_tax: float,
     year: int = 2025,
@@ -3894,11 +3911,32 @@ def solve_for_income(
     for_input: str = "w2_income",
     output: str = "total_tax",
     on_step: str = "raise",
+    with_assumptions: bool = False,
 ) -> float | SolveResult:
     """Solve for an input value that produces a target output (graph backend only).
 
     A state return outside graph scope, which graph is not yet validated for, raises
     ``UnsupportedReturnError`` before computing unless ``allow_unvalidated=True``.
+
+    In 2026, the provisional federal estimate covers all statuses, alone
+    or with AK, FL, NV, SD, TN, TX, WA or WY. Vary one federal dollar
+    argument while holding other arguments fixed. Select total_tax or a
+    determined federal dollar output or bracket. State fields, effective
+    rates, raw nodes and structured facts are unavailable. Search whole
+    cents from $0 through $2,097,152 within component bounds. Try the
+    supplied value first, then sample endpoints and powers of two from
+    $1,024 and bisect the first sampled crossing. Credits can make tax
+    fall. The first hit found need not be unique or lowest. A missed
+    crossing does not rule out other solutions. A refused trial stops
+    with its original code, axis and income. Replay the public output
+    and compare its decimal value within SOLVE_TOLERANCE.
+    Adjacent cents skipping the target raise bracket_exhausted with both
+    neighbours or on_step="closer" returns the closer one (lower on ties).
+    A plain success emits ProvisionalSolveWarning for draft IRS guidance.
+    Pass with_assumptions=True in 2026 for ProvisionalSolveResult with
+    assumptions, step_assumptions, search_range and sampled inputs instead.
+
+    The remaining details apply to 2024 and 2025.
 
     On a natural amount (``w2_income``, ``self_employment_income``, dividends,
     interest, gains and the other dollar inputs) the solve is exact. It
@@ -3970,12 +4008,8 @@ def solve_for_income(
     manifest declaration (``allow_unvalidated``), use the float solver, whose
     ``code`` on failure is ``iteration_limit`` or ``no_progress``.
     """
-    if getattr(year, "value", year) == 2026:
-        raise UnsupportedReturnError(
-            "Income solving is unavailable for 2026",
-            code="federal_out_of_scope",
-            identifier="solve_for_income",
-        )
+    if with_assumptions is not False:
+        raise TypeError("with_assumptions for income solving requires year=2026")
 
     if for_input in _DISCRETE_INPUTS:
         raise GraphInputError(

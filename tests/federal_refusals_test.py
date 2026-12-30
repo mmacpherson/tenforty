@@ -310,13 +310,6 @@ def test_batch_support_refusal_precedes_computation(policy):
     assert caught.value.details["row_index"] == 1
 
 
-def test_income_solve_scope():
-    """The unavailable solve operation is a named scope limit."""
-    with pytest.raises(tf.UnsupportedReturnError) as caught:
-        tf.solve_for_income(1000, year=2026)
-    assert (caught.value.code, caught.value.identifier) == (OUTSIDE, "solve_for_income")
-
-
 @pytest.mark.parametrize("call", [tf.evaluate_return, tf.evaluate_returns])
 def test_invalid_graph_policy(call):
     """The no-op policies still go through the released validator."""
@@ -325,7 +318,7 @@ def test_invalid_graph_policy(call):
 
 
 def test_backend_income_solve_scope():
-    """Direct graph dispatch gives the public solve refusal too."""
+    """Direct graph dispatch lacks the public caller's omission information."""
     from tenforty.backends.graph import GraphBackend
     from tenforty.models import TaxReturnInput
 

@@ -1874,6 +1874,10 @@ class MarginalRatesResult(BaseModel):
 class SolveResult(BaseModel):
     """What ``solve_for_income(..., on_step="closer")`` found, with its miss.
 
+    For 2026, the tolerance and residual use the shortest round-trip
+    decimals of the public output and target. Neighbours are adjacent cents.
+    The exact arithmetic description below applies to 2024 and 2025.
+
     ``value`` is the input; ``output_value`` is the output public evaluation
     reports at it, and ``residual`` is that output minus ``target`` (the
     nearest float to the exact difference). ``hit`` is True when the exact
@@ -1895,6 +1899,22 @@ class SolveResult(BaseModel):
     residual: FiniteFloat
     hit: bool
     step: tuple[tuple[FiniteFloat, FiniteFloat], tuple[FiniteFloat, FiniteFloat]] | None
+
+
+class ProvisionalSolveWarning(UserWarning):
+    """A whole-cent solve depends on draft IRS guidance."""
+
+
+class ProvisionalSolveResult(SolveResult):
+    """Public 2026 evaluation at the selected income and both sides of a step."""
+
+    assumptions: tuple[Assumption, ...]
+    step_assumptions: tuple[tuple[Assumption, ...], tuple[Assumption, ...]] | None
+    axis: str
+    output: str
+    search_range: tuple[float, float]
+    sampled: tuple[float, ...]
+    guidance: str
 
 
 class InterpretedTaxReturn(BaseModel):

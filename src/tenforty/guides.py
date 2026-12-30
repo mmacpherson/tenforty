@@ -567,6 +567,7 @@ def guide(*, year: int, state: str | None = None) -> TaxGuide:
     select_backend("auto", year, state)
     if year == 2026:
         from .federal.policy import RULES
+        from .federal.solve import _AXES, _OUTPUTS, GUIDANCE
         from .graph_scope import NO_INCOME_TAX_STATES
 
         states = ", ".join(sorted(s.value for s in NO_INCOME_TAX_STATES))
@@ -595,7 +596,10 @@ def guide(*, year: int, state: str | None = None) -> TaxGuide:
                 "federal_out_of_scope — Outside this estimate's scope. No additional fact resolves the refusal for the same return.",
                 "state_year_unavailable — The requested state estimate is not yet available. The identifier gives the state code.",
                 'A 2026 federal batch stops atomically. Each entry in error.details["refusals"] gives row_index, code and identifier in original order. In zip mode, fix or omit those positions across all input columns before retrying. Scalars and routing, validation and engine errors have no list.',
-                "Income solving, refunds and balances due are unavailable for 2026.",
+                GUIDANCE,
+                "Solve inputs include " + ", ".join(_AXES) + ".",
+                "Solve outputs include " + ", ".join(_OUTPUTS) + ".",
+                "Refunds and balances due are unavailable for 2026.",
             ),
             _example(year, state),
             (("Form 1040", "https://www.irs.gov/forms-pubs/about-form-1040"),),

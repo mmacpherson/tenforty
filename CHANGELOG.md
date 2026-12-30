@@ -5,8 +5,10 @@
 - Pass `year=2026` for a federal estimate. State estimates are available
   for AK, FL, NV, SD, TN, TX, WA and WY. Washington's capital gains excise
   tax is excluded. Other states raise `state_year_unavailable`, even with
-  `allow_unvalidated=True`. Income solving and the browser calculator
-  do not cover 2026.
+  `allow_unvalidated=True`. The browser calculator excludes 2026.
+- `solve_for_income(year=2026, ...)` searches whole cents and checks the
+  answer through public evaluation. Pass `with_assumptions=True` for the
+  provisional sources and search details instead of a `ProvisionalSolveWarning`.
 - Every estimate depends on draft IRS instructions. Check `result.assumptions`
   or each batch row's assumptions for the sources affecting that return.
   See `tenforty.guide(year=2026)` and the [federal guide](docs/guides/federal-2026.md)

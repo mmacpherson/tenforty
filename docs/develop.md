@@ -184,7 +184,7 @@ the package.
 | Browser package and Pages | The WASM runtime and the 2024 and 2025 graph and manifest pairs. The npm package also has its package metadata. |
 
 The archive and installation checks pin the private solver inventory.
-Public inverse solves still refuse 2026. Check the archives with
+The 2026 Python solve searches public evaluations independently of that private binding. Check the archives with
 `python scripts/check_form_archives.py dist/*.whl dist/*.tar.gz`.
 In clean environments install each wheel, including one built from the
 sdist. Run `python -I scripts/smoke_installed.py` (add
@@ -195,8 +195,8 @@ add `--graph-only --require-graph` to pytest.
 **Year selection.** In this branch Python accepts the integer 2026
 for federal graph and auto estimates, batches, planning rates and the
 offline guide. The projection uses the scalar argument contract and
-records its assumptions. State returns, OTS, inverse solve and the browser
-remain unavailable for 2026. The state-ready manifest and browser
+records its assumptions. The Python solve uses the same projection, including
+the eight no-income-tax states. OTS and the browser remain unavailable for 2026. The state-ready manifest and browser
 inventories remain independent of the Python federal year list.
 
 The year selectors use declared identities. A path, changed working
