@@ -1,0 +1,81 @@
+"""Structural checks for the private Iowa resident graph."""
+
+import pytest
+
+from tests.development_runner import DevelopmentRefusalError
+from tests.fixtures.iowa_2026 import DISTRICTS, evaluate_iowa
+
+pytestmark = pytest.mark.requires_graph
+SINGLE = dict(year=2026, filing_status="Single", w2_income=100000, eitc_eligible=False)
+POLK = dict(resident=True, county="77", district="1737")
+
+
+@pytest.mark.parametrize(
+    ("request_fields", "facts", "field"),
+    [
+        ({}, {"county": None}, "county"),
+        ({}, {"district": "3141"}, "district"),
+        ({"filing_status": "Married/Sep"}, {}, "partner_income"),
+        ({"taxable_interest": 500}, {}, "treasury"),
+        ({"tax_exempt_interest": 500}, {}, "municipal"),
+        ({"pensions": 10000, "taxable_pensions": 10000}, {}, "eligible_pension"),
+        ({"filer_65_or_older": True}, {}, "senior_dec31"),
+        ({"eitc_eligible": None}, {}, "eitc_eligible"),
+        ({"self_employment_income": 3000}, {}, "self_employment_income"),
+        ({}, {"textbooks": 500}, "textbooks"),
+    ],
+)
+def test_refuse(request_fields, facts, field):
+    """Missing allocations and unsupported claims must stay visible."""
+    with pytest.raises(DevelopmentRefusalError) as error:
+        evaluate_iowa(SINGLE | request_fields, POLK | facts)
+    assert error.value.field == field
+
+
+def test_signed_transfer():
+    """A negative reconstructed federal amount absorbs an Iowa addition."""
+    base = evaluate_iowa(
+        SINGLE | dict(w2_income=1000, tax_exempt_interest=500),
+        POLK | dict(municipal=500),
+    )
+    assert base["L2"] < base["L4"] < 0
+    assert base["L20"] == 0
+
+
+def test_district():
+    """Moving to another district changes the surtax only after line 18."""
+    assert len(DISTRICTS) == 736
+    a = evaluate_iowa(SINGLE, POLK)
+    b = evaluate_iowa(SINGLE, POLK | dict(county="52", district="3141"))
+    assert a["L18"] == b["L18"]
+    assert a["L20"] < b["L20"]
+
+
+def test_joint_credits():
+    """Blindness is counted separately for each spouse."""
+    family = SINGLE | dict(filing_status="Married/Joint", num_dependents=1)
+    a = evaluate_iowa(family, POLK)
+    b = evaluate_iowa(family | dict(spouse_blind=True), POLK)
+    c = evaluate_iowa(family | dict(filer_blind=True, spouse_blind=True), POLK)
+    assert a["L8"] < b["L8"] < c["L8"]
+
+
+def test_separate_income():
+    """The partner's worksheet amounts affect the alternate computation only."""
+    f = SINGLE | dict(filing_status="Married/Sep", w2_income=40000)
+    facts = POLK | dict(
+        partner_senior=False, partner_income=10000, partner_taxable=-6100
+    )
+    a = evaluate_iowa(f, facts)
+    b = evaluate_iowa(f, facts | dict(partner_income=50000, partner_taxable=33900))
+    assert a["Regular"] == b["Regular"]
+    assert a["Alternate"] < b["Alternate"]
+
+
+def test_refundable():
+    """A child credit recipient can have negative net liability."""
+    f = SINGLE | dict(
+        w2_income=15000, eitc_eligible=True, num_eitc_children=1, num_dependents=1
+    )
+    r = evaluate_iowa(f, POLK)
+    assert r["L25"] > 0 and r["Net"] < 0

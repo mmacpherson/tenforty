@@ -102,6 +102,7 @@ executable tenforty-compile
     GAForm500_2025
     HIHIN11_2024
     HIHIN11_2025
+    IAForm1040_2026
     IAIA1040_2024
     IAIA1040_2025
     IDFORM40_2024
@@ -457,6 +458,7 @@ test-suite tenforty-spec-test
     HIHIN11_2025
     HsaHouseholds2026
     HsaSpec2026
+    IAForm1040_2026
     IAIA1040_2024
     IAIA1040_2025
     IDFORM40_2024

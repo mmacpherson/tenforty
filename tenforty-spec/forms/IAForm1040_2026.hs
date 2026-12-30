@@ -1,0 +1,61 @@
+-- | IA 1040 steps 3–6, 41-145 and 41-146 (2026).
+-- https://revenue.iowa.gov/taxes/tax-guidance/individual-income-tax/1040-expanded-instructions
+module IAForm1040_2026 (ia1040, iowaInputs) where
+
+import Data.Text (Text)
+import TenForty
+
+iowaInputs :: [Text]
+iowaInputs = map ("ia_1040_" <>) ["Senior", "Boxes", "Dependents", "Treasury", "Municipal", "Retirement", "PartnerIncome", "PartnerTaxable", "School", "Books"]
+
+ia1040 :: Either FormError Form
+ia1040 = form "ia_1040" 2026 $ do
+  let amount k = keyInput k "amount"
+      cell k = interior k "amount"
+      fed f k = importForm (lineRef f k)
+      zero = dollars 0
+      one = dollars 1
+      status s j m h q = byStatusE (fmap dollars (byStatus s j m h q))
+      single = status 1 0 0 0 0
+      separate = status 0 0 1 0 0
+      regular x = roundE (max0 x .*. rate 0.038)
+  senior <- amount "Senior" "At least one adult 65 by December 31"
+  boxes <- amount "Boxes" "Age and blindness boxes claimed"
+  dependents <- amount "Dependents" "Federal dependent count"
+  treasury <- amount "Treasury" "Direct federal obligation interest"
+  muni <- amount "Municipal" "Federally exempt interest taxable in Iowa"
+  pension <- amount "Retirement" "Eligible Iowa retirement subtraction"
+  partner <- amount "PartnerIncome" "Separate spouse line 1g"
+  partnerTaxable <- amount "PartnerTaxable" "Separate spouse line 4"
+  district <- amount "School" "Combined district and EMS percentage"
+  books <- amount "Books" "Eligible K-12 purchases for one child"
+  deduction <- cell "L1d" (roundE (fed "us_1040" "L12e"))
+  enhanced <- cell "L1f" (roundE (fed "us_schedule_1a" "L43"))
+  -- Step 4 explicitly restores a negative amount when federal line 15 is zero.
+  base <- cell "L2" (roundE (fed "us_1040" "L11a" .-. fed "us_1040" "L14"))
+  changes <- cell "L3" (muni .-. sumOf [treasury, pension, roundE (fed "wages" "L6b")])
+  taxable <- cell "L4" (base .+. changes)
+  income <- cell "Adjusted" (sumOf [taxable, deduction, enhanced])
+  let combined = income .+. partner
+      individual = ifPos single (ifPos senior (dollars 24000) (dollars 9000)) (dollars 9000)
+      family = ifPos senior (dollars 32000) (dollars 13500)
+      exempt = ifPos single (ifGte individual income one zero) (ifPos separate (ifGte (dollars 9000) income (ifGte (dollars 13500) combined one zero) zero) (ifGte family income one zero))
+  _ <- cell "Exempt" exempt
+  ordinary <- cell "Regular" (regular taxable)
+  alternate <- cell "Alternate" (roundE ((combined `subtractNotBelowZero` family) .*. rate 0.043))
+  -- Worksheet 41-145 lines 9–10 use the filer's share to 0.1%.
+  let mills = ifPos combined (roundE (dollars 1000 .*. (income ./. combined))) zero
+      share = roundE (alternate .*. (mills ./. dollars 1000))
+      paired = ifPos ((ordinary .+. regular partnerTaxable) .-. alternate) share ordinary
+  tax <- cell "L5" (ifPos exempt zero (ifPos single ordinary (ifPos separate paired (smallerOf ordinary alternate))))
+  credits <- cell "L8" (((status 1 2 1 2 1 .+. dependents) .*. rate 40) .+. boxes .*. rate 20)
+  tuition <- cell "L9" (roundE (smallerOf books (dollars 2000) .*. rate 0.25))
+  total <- cell "L11" (credits .+. tuition)
+  let balance = tax `subtractNotBelowZero` total
+  reduced <- cell "L12" (ifPos single (smallerOf balance (income `subtractNotBelowZero` individual)) balance)
+  net <- cell "L18" (reduced .+. zero)
+  surtax <- cell "L19" (roundE (net .*. (district ./. dollars 100)))
+  state <- cell "L20" (net .+. surtax)
+  eic <- cell "L25" (roundE (fed "refunds" "L27a" .*. rate 0.15))
+  _ <- cell "Net" (state .-. eic)
+  outputs ["L2", "L4", "L5", "L12", "L19", "L20", "L25", "Net"]
