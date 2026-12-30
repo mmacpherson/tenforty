@@ -3995,6 +3995,31 @@ DEFAULT_INVENTORY: tuple[DefaultDecision, ...] = (
         "investment income limit and is not added to state income, which is "
         "reported on state returns.",
     ),
+    *(
+        DefaultDecision(
+            name,
+            "required",
+            None,
+            "Separate filers with qualifying children need the section 32(d)(2) facts only if they can affect the credit.",
+        )
+        for name in (
+            "apart_last_six_months",
+            "separation_agreement_or_decree",
+            "separate_homes_at_year_end",
+        )
+    ),
+    DefaultDecision(
+        "federal.schedule_eic.separate_parent",
+        "transition",
+        "apart_last_six_months",
+        "Report the applicable section 32(d)(2) route or the unresolved eligibility question.",
+    ),
+    DefaultDecision(
+        "va.schedule_adj.separate_federal_earnings",
+        "transition",
+        "eitc_eligible",
+        "Allocate line 14 by the earnings used on this separate federal return.",
+    ),
     DefaultDecision(
         "num_eitc_children",
         "required",
@@ -4808,6 +4833,8 @@ def recorded_assumptions(
     inputs: Mapping[str, object] | None = None,
     reported_lines: tuple[str, ...] = (),
     present: frozenset[str] = frozenset(),
+    *,
+    eic_known: bool | None = None,
 ) -> tuple[Assumption, ...]:
     """Return the conventions and declared reported baselines used by this row.
 
@@ -4905,7 +4932,8 @@ def recorded_assumptions(
         )
         for convention in form.get("line_conventions", ()):
             if convention["id"] not in reported_lines or (
-                convention["eitc_undetermined_only"] and _eitc_determined(inputs or {})
+                convention["eitc_undetermined_only"]
+                and (_eitc_determined(inputs or {}) if eic_known is None else eic_known)
             ):
                 continue
             records.append(

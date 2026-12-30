@@ -521,6 +521,28 @@ def refuse_aggregate_with_owner_split(values: Mapping[str, object]) -> None:
         )
 
 
+def separate_parent_route(
+    num_eitc_children: int | None,
+    apart_last_six_months: bool | None,
+    separation_agreement_or_decree: bool | None,
+    separate_homes_at_year_end: bool | None,
+) -> str:
+    """26 USC 32(d)(2)(B). A decisive answer on either route settles the test."""
+    if num_eitc_children == 0:
+        return "no_child"
+    if apart_last_six_months:
+        return "apart"
+    if separation_agreement_or_decree and separate_homes_at_year_end:
+        return "document"
+    if apart_last_six_months is None:
+        return "apart_last_six_months"
+    if separation_agreement_or_decree is False or separate_homes_at_year_end is False:
+        return "barred"
+    if separation_agreement_or_decree is None:
+        return "separation_agreement_or_decree"
+    return "separate_homes_at_year_end"
+
+
 class TaxReturnInput(BaseModel):
     model_config = ConfigDict(allow_inf_nan=False)
 
@@ -616,6 +638,25 @@ class TaxReturnInput(BaseModel):
             "False. Graph backend only."
         ),
     )
+    apart_last_six_months: bool | None = Field(
+        default=None,
+        description="For Married/Sep EIC, did you and your spouse have different main homes "
+        "throughout July 1 to December 31? num_eitc_children already requires residence "
+        "with you for more than half the year. This is separate from lived_with_spouse.",
+    )
+    separation_agreement_or_decree: bool | None = Field(
+        default=None,
+        description="If you shared a main home in the last six months, did you have a written "
+        "separation agreement, separate maintenance decree or related instrument, or a decree "
+        "requiring support or maintenance payments? Exclude divorce. Sections 32(d)(2) and "
+        "121(d)(3)(C) name these documents. IRS Publication 596 describes legal separation "
+        "under state law more narrowly.",
+    )
+    separate_homes_at_year_end: bool | None = Field(
+        default=None,
+        description="If relying on the agreement or decree, were you and your spouse members "
+        "of different households on December 31?",
+    )
     eitc_eligible: bool | None = Field(
         default=None,
         description=(
@@ -640,9 +681,9 @@ class TaxReturnInput(BaseModel):
             "is None: not determined. Missouri graph returns, whose line 9 "
             "subtracts the credit, need the facts and raise "
             "UnsupportedInputError without them, as do derivatives whose output "
-            "reads the credit and solves whose answer depends on it. Married filing separately is "
-            "always 0 on the graph: the separated-spouse exception (Rule 3) is "
-            "not modeled. Graph backend only."
+            "reads the credit and solves whose answer depends on it. Married/Sep requires a qualifying child and "
+            "either apart_last_six_months or both separation_agreement_or_decree "
+            "and separate_homes_at_year_end. Graph backend only."
         ),
     )
     standard_or_itemized: OTSDeductionType = Field(
@@ -1431,25 +1472,47 @@ class TaxReturnInput(BaseModel):
         return self.num_ctc_dependents
 
     @property
+    def separate_eic_route(self) -> str | None:
+        """Rule 3 route, decisive bar, or first unresolved fact for separate filers."""
+        if self.filing_status != OTSFilingStatus.MARRIED_SEPARATE:
+            return None
+        return separate_parent_route(
+            self.num_eitc_children,
+            self.apart_last_six_months,
+            self.separation_agreement_or_decree,
+            self.separate_homes_at_year_end,
+        )
+
+    @property
+    def missing_eic_fact(self) -> str | None:
+        """First answer that could determine eligibility before the income tests."""
+        route = self.separate_eic_route
+        if self.eitc_eligible is False or route in ("no_child", "barred"):
+            return None
+        if self.eitc_eligible is None:
+            return "eitc_eligible"
+        if self.num_eitc_children is None:
+            return "num_eitc_children"
+        return None if route in (None, "apart", "document") else route
+
+    @property
     def eitc_determined(self) -> bool:
         """Whether the inputs establish the earned income credit (see eitc_eligible)."""
-        return self.eitc_eligible is False or (
-            self.eitc_eligible is True and self.num_eitc_children is not None
-        )
+        return self.missing_eic_fact is None
 
     @computed_field  # type: ignore[prop-decorator]
     @property
     def schedule_eic_qualifying_children(self) -> int:
         """EIC qualifying children (Schedule EIC line 1), 0 when not determined."""
-        if not self.eitc_determined or self.num_eitc_children is None:
+        if self.eitc_eligible is None or self.num_eitc_children is None:
             return 0
         return self.num_eitc_children
 
     @computed_field  # type: ignore[prop-decorator]
     @property
     def schedule_eic_eligible(self) -> float:
-        """1 when the EIC is determined and the filer is eligible; else 0."""
-        return 1.0 if self.eitc_determined and self.eitc_eligible else 0.0
+        """Bind the stated eligibility and child count. Schedule EIC tests separation separately."""
+        return float(self.eitc_eligible is True and self.num_eitc_children is not None)
 
     @computed_field  # type: ignore[prop-decorator]
     @property
@@ -1905,8 +1968,8 @@ class InterpretedTaxReturn(BaseModel):
             "Earned income credit: Form 1040 line 27 (2025: line 27a), read from "
             "the EIC Table as the EIC worksheets direct. Refundable, so it is a "
             "payment, not part of federal_total_tax. None means not determined: "
-            "on the graph backend, eitc_eligible is unset, or True without "
-            "num_eitc_children; the OTS backend never reports it. 0 is a "
+            "on the graph backend, a required eligibility, separation or child "
+            "count answer is missing; the OTS backend never reports it. 0 is a "
             "determined zero; NaN is a failed computation."
         ),
     )

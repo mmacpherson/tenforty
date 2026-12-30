@@ -12,16 +12,16 @@
         "generated_by": "resolveForms",
         "schema_version": 3,
         "year": 2024,
-        "sha256": "e6ab6953d906e97877d00ec597796756b78c730c2afcdbceb45523825ed63799",
-        "manifest_sha256": "7f3ff309826921a69d5d3c2af443f760fd4eb1f011514c9e37be171185fbbb36"
+        "sha256": "2710497088f3c9e257b5e1b542dfdf3591c25f802dbedfb43587784b528f384b",
+        "manifest_sha256": "42bfa2bcd05fa3b63e714ae039b4ec7c32399ebee39d64efe911381b92639ccf"
       },
       "2025": {
         "form_id": "resolved",
         "generated_by": "resolveForms",
         "schema_version": 3,
         "year": 2025,
-        "sha256": "9c986e67ac216f31628c9787eade4686b9b1722f56d3762a95d64437516841f4",
-        "manifest_sha256": "e8be48e7cf81f0fac78d3f1bb3a98930c326873403d6bb436c7e0a26d1f63d80"
+        "sha256": "ed4c6c4676b56b8a8d7d68099572812cc21436d4e1b34fa50cdf525778f3233c",
+        "manifest_sha256": "031a85dd7aa8e65bb810fe899eb618c6a5f21ff08d4d4e133f0e5b42165eca68"
       }
     }
   },
@@ -2277,45 +2277,37 @@
         "2024": {
           "single": {
             "message": "Missouri returns with this filing status need information this calculator doesn't collect yet; the Python library supports them.",
-            "detail": "MO graph returns subtract the federal earned income credit, which needs eitc_eligible: pass eitc_eligible=False if the filer cannot claim it, or eitc_eligible=True with num_eitc_children (EIC qualifying children, not dependents). Neither has a default."
+            "detail": "MO graph returns subtract the federal earned income credit, which needs eitc_eligible: pass eitc_eligible=False if the filer cannot claim it, or eitc_eligible=True with num_eitc_children (EIC qualifying children, not dependents) and applicable separation facts."
           },
           "married_joint": {
             "message": "Missouri returns with this filing status need information this calculator doesn't collect yet; the Python library supports them.",
-            "detail": "MO graph returns subtract the federal earned income credit, which needs eitc_eligible: pass eitc_eligible=False if the filer cannot claim it, or eitc_eligible=True with num_eitc_children (EIC qualifying children, not dependents). Neither has a default."
-          },
-          "married_separate": {
-            "message": "Missouri returns with this filing status need information this calculator doesn't collect yet; the Python library supports them.",
-            "detail": "MO graph returns subtract the federal earned income credit, which needs eitc_eligible: pass eitc_eligible=False if the filer cannot claim it, or eitc_eligible=True with num_eitc_children (EIC qualifying children, not dependents). Neither has a default."
+            "detail": "MO graph returns subtract the federal earned income credit, which needs eitc_eligible: pass eitc_eligible=False if the filer cannot claim it, or eitc_eligible=True with num_eitc_children (EIC qualifying children, not dependents) and applicable separation facts."
           },
           "head_of_household": {
             "message": "Missouri returns with this filing status need information this calculator doesn't collect yet; the Python library supports them.",
-            "detail": "MO graph returns subtract the federal earned income credit, which needs eitc_eligible: pass eitc_eligible=False if the filer cannot claim it, or eitc_eligible=True with num_eitc_children (EIC qualifying children, not dependents). Neither has a default."
+            "detail": "MO graph returns subtract the federal earned income credit, which needs eitc_eligible: pass eitc_eligible=False if the filer cannot claim it, or eitc_eligible=True with num_eitc_children (EIC qualifying children, not dependents) and applicable separation facts."
           },
           "qualifying_widow": {
             "message": "Missouri returns with this filing status need information this calculator doesn't collect yet; the Python library supports them.",
-            "detail": "MO graph returns subtract the federal earned income credit, which needs eitc_eligible: pass eitc_eligible=False if the filer cannot claim it, or eitc_eligible=True with num_eitc_children (EIC qualifying children, not dependents). Neither has a default."
+            "detail": "MO graph returns subtract the federal earned income credit, which needs eitc_eligible: pass eitc_eligible=False if the filer cannot claim it, or eitc_eligible=True with num_eitc_children (EIC qualifying children, not dependents) and applicable separation facts."
           }
         },
         "2025": {
           "single": {
             "message": "Missouri returns with this filing status need information this calculator doesn't collect yet; the Python library supports them.",
-            "detail": "MO graph returns subtract the federal earned income credit, which needs eitc_eligible: pass eitc_eligible=False if the filer cannot claim it, or eitc_eligible=True with num_eitc_children (EIC qualifying children, not dependents). Neither has a default."
+            "detail": "MO graph returns subtract the federal earned income credit, which needs eitc_eligible: pass eitc_eligible=False if the filer cannot claim it, or eitc_eligible=True with num_eitc_children (EIC qualifying children, not dependents) and applicable separation facts."
           },
           "married_joint": {
             "message": "Missouri returns with this filing status need information this calculator doesn't collect yet; the Python library supports them.",
-            "detail": "MO graph returns subtract the federal earned income credit, which needs eitc_eligible: pass eitc_eligible=False if the filer cannot claim it, or eitc_eligible=True with num_eitc_children (EIC qualifying children, not dependents). Neither has a default."
-          },
-          "married_separate": {
-            "message": "Missouri returns with this filing status need information this calculator doesn't collect yet; the Python library supports them.",
-            "detail": "MO graph returns subtract the federal earned income credit, which needs eitc_eligible: pass eitc_eligible=False if the filer cannot claim it, or eitc_eligible=True with num_eitc_children (EIC qualifying children, not dependents). Neither has a default."
+            "detail": "MO graph returns subtract the federal earned income credit, which needs eitc_eligible: pass eitc_eligible=False if the filer cannot claim it, or eitc_eligible=True with num_eitc_children (EIC qualifying children, not dependents) and applicable separation facts."
           },
           "head_of_household": {
             "message": "Missouri returns with this filing status need information this calculator doesn't collect yet; the Python library supports them.",
-            "detail": "MO graph returns subtract the federal earned income credit, which needs eitc_eligible: pass eitc_eligible=False if the filer cannot claim it, or eitc_eligible=True with num_eitc_children (EIC qualifying children, not dependents). Neither has a default."
+            "detail": "MO graph returns subtract the federal earned income credit, which needs eitc_eligible: pass eitc_eligible=False if the filer cannot claim it, or eitc_eligible=True with num_eitc_children (EIC qualifying children, not dependents) and applicable separation facts."
           },
           "qualifying_widow": {
             "message": "Missouri returns with this filing status need information this calculator doesn't collect yet; the Python library supports them.",
-            "detail": "MO graph returns subtract the federal earned income credit, which needs eitc_eligible: pass eitc_eligible=False if the filer cannot claim it, or eitc_eligible=True with num_eitc_children (EIC qualifying children, not dependents). Neither has a default."
+            "detail": "MO graph returns subtract the federal earned income credit, which needs eitc_eligible: pass eitc_eligible=False if the filer cannot claim it, or eitc_eligible=True with num_eitc_children (EIC qualifying children, not dependents) and applicable separation facts."
           }
         }
       },
@@ -3269,7 +3261,7 @@
           {
             "id": "oh.schedule_of_credits.earned_income_credit.federal_eic_not_determined",
             "node": "oh_it1040_ReportEicUndetermined",
-            "text": "The federal earned income credit is not determined (eitc_eligible unset, or True without num_eitc_children), so the Ohio earned income credit (Schedule of Credits line 13: 30% of the federal credit, nonrefundable) is computed as 0. The return has dependents or files as head of household, federal AGI is under the federal credit's limit for three qualifying children, and Ohio tax remains, so the credit could lower state_total_tax. Pass eitc_eligible and num_eitc_children to compute it."
+            "text": "The federal earned income credit is not determined, so the Ohio earned income credit (Schedule of Credits line 13: 30% of the federal credit, nonrefundable) is computed as 0. The return has dependents or files as head of household, federal AGI is under the federal credit's limit for three qualifying children, and Ohio tax remains, so the credit could lower state_total_tax. Supply eitc_eligible, num_eitc_children and applicable separate-parent facts to compute it."
           },
           {
             "id": "oh.schedule_of_credits.retirement_income_credit.not_claimed",
@@ -3286,7 +3278,7 @@
           {
             "id": "oh.schedule_of_credits.earned_income_credit.federal_eic_not_determined",
             "node": "oh_it1040_ReportEicUndetermined",
-            "text": "The federal earned income credit is not determined (eitc_eligible unset, or True without num_eitc_children), so the Ohio earned income credit (Schedule of Credits line 13: 30% of the federal credit, nonrefundable) is computed as 0. The return has dependents or files as head of household, federal AGI is under the federal credit's limit for three qualifying children, and Ohio tax remains, so the credit could lower state_total_tax. Pass eitc_eligible and num_eitc_children to compute it."
+            "text": "The federal earned income credit is not determined, so the Ohio earned income credit (Schedule of Credits line 13: 30% of the federal credit, nonrefundable) is computed as 0. The return has dependents or files as head of household, federal AGI is under the federal credit's limit for three qualifying children, and Ohio tax remains, so the credit could lower state_total_tax. Supply eitc_eligible, num_eitc_children and applicable separate-parent facts to compute it."
           },
           {
             "id": "oh.schedule_of_credits.retirement_income_credit.not_claimed",
@@ -3950,7 +3942,7 @@
           {
             "id": "va.credit.federal_eic_not_determined",
             "node": "va_760_ReportEicUndetermined",
-            "text": "The federal earned income credit is not determined (eitc_eligible unset, or True without num_eitc_children), so Virginia's earned income credit options (Schedule ADJ lines 14-16b) are computed as 0: state_total_tax includes only the Credit for Low-Income Individuals. With a federal credit, the filer may take a larger nonrefundable credit (2024) or the refundable credit instead. Pass eitc_eligible and num_eitc_children to compute them."
+            "text": "The federal earned income credit is not determined, so Virginia's earned income credit options (Schedule ADJ lines 14-16b) are computed as 0: only an available low-income credit enters state_total_tax. With a federal credit, the filer may take a larger nonrefundable credit (2024) or the refundable credit instead. Supply eitc_eligible, num_eitc_children and applicable separate-parent facts to compute them."
           },
           {
             "id": "va.credit.age_benefits_claimed",
@@ -4007,7 +3999,7 @@
           {
             "id": "va.credit.federal_eic_not_determined",
             "node": "va_760_ReportEicUndetermined",
-            "text": "The federal earned income credit is not determined (eitc_eligible unset, or True without num_eitc_children), so Virginia's earned income credit options (Schedule ADJ lines 14-16b) are computed as 0: state_total_tax includes only the Credit for Low-Income Individuals. With a federal credit, the filer may take a larger nonrefundable credit (2024) or the refundable credit instead. Pass eitc_eligible and num_eitc_children to compute them."
+            "text": "The federal earned income credit is not determined, so Virginia's earned income credit options (Schedule ADJ lines 14-16b) are computed as 0: only an available low-income credit enters state_total_tax. With a federal credit, the filer may take a larger nonrefundable credit (2024) or the refundable credit instead. Supply eitc_eligible, num_eitc_children and applicable separate-parent facts to compute them."
           },
           {
             "id": "va.credit.age_benefits_claimed",

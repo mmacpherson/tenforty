@@ -276,15 +276,14 @@ def test_the_age_65_boxes_never_change_the_credit(year):
 
 @skip_if_graph_unavailable
 @pytest.mark.parametrize("year", YEARS)
-def test_married_filing_separately_gets_no_credit(year):
-    """MFS is 0 on the graph: Pub 596 Rule 3's separated-spouse exception is not modeled.
-
-    So this is not a claim about every MFS return under the law.
-    """
+def test_married_filing_separately_without_separation_gets_no_credit(year):
+    """Pub 596 Rule 3 bars a separate filer meeting neither separation test."""
     result = evaluate_return(
         year=year,
         backend="graph",
         filing_status="Married/Sep",
+        apart_last_six_months=False,
+        separation_agreement_or_decree=False,
         w2_income=15_000.0,
         num_eitc_children=2,
         **FACTS,

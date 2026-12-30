@@ -157,7 +157,7 @@ RULES = {
     "eic": Rule(
         "EIC eligibility and child count",
         "Leave federal_earned_income_credit (line 27a) undetermined without both facts, except explicit ineligibility gives zero. Use the independent EIC count even when it exceeds total dependents. Only the EIC table column stops at three. True asserts the demographic rules including childless Rule 11. Separate returns exclude the separated-spouse exception.",
-        "eitc_eligible num_eitc_children",
+        "eitc_eligible num_eitc_children apart_last_six_months separation_agreement_or_decree separate_homes_at_year_end",
         apply=_eic,
     ),
     "rent": Rule(
