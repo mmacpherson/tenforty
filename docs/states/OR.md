@@ -86,6 +86,17 @@ each add $1,200 for a single filer or head of household and $1,000 for every
 other status. The spouse box counts on a joint or separate return, as on the
 federal return; tenforty refuses `spouse_65_or_older` on the other statuses.
 
+On a separate return, the $1,000 increase for a spouse’s age assumes the
+spouse had no gross income and is not another taxpayer’s dependent.
+The OR-40 instructions say “you or your spouse” on page 16 in
+[2024](https://www.oregon.gov/dor/forms/FormsPubs/form-or-40-inst_101-040-1_2024.pdf)
+and [2025](https://www.oregon.gov/dor/forms/FormsPubs/form-or-40-inst_101-040-1_2025.pdf).
+[ORS 316.695(7)(a)(B)](https://www.oregonlegislature.gov/bills_laws/ors/ors316.html)
+requires eligibility under [IRC section 151(b)](https://www.law.cornell.edu/uscode/text/26/151).
+Check `or.or_40.line_17c.spouse_eligibility` in `assumptions` when Oregon
+uses this increase, even if you itemize federally. The record does not
+appear when Oregon itemizes.
+
 For 2025 Oregon subtracts the federal deductions for qualified tips, qualified
 overtime compensation and qualified passenger vehicle loan interest that the
 federal return claims (Schedule OR-ASC codes 390, 391 and 392; Publication
