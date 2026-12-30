@@ -3502,7 +3502,7 @@ DECLARATIONS_BY_YEAR = {
     }
   },
   "2025": {
-    "manifest_sha256": "d8cfe89f4e9374ca2310b152bea98767794fc625aca6634a97f75f23bd2e2d2d",
+    "manifest_sha256": "8502ae6e2874efaaf47ae6300016f90e34b78b8e1c97b3c9f7778c56bf5bd974",
     "forms": {
       "AZ": {
         "form": "az_140",
@@ -4206,7 +4206,7 @@ DECLARATIONS_BY_YEAR = {
             "whole_dollars": false
           },
           {
-            "description": "Filer permanently and totally disabled throughout the year",
+            "description": "Filer permanently and totally disabled throughout the year, unable to do any gainful work",
             "field": "filer_disabled",
             "kind": "state",
             "node": "ga_500_DisabledA",
@@ -4258,7 +4258,7 @@ DECLARATIONS_BY_YEAR = {
             "whole_dollars": false
           },
           {
-            "description": "Spouse permanently and totally disabled throughout the year",
+            "description": "Spouse permanently and totally disabled throughout the year, unable to do any gainful work",
             "field": "spouse_disabled",
             "kind": "state",
             "node": "ga_500_DisabledB",
@@ -4407,6 +4407,41 @@ DECLARATIONS_BY_YEAR = {
               "Raw"
             ],
             "unit": "Dollars",
+            "whole_dollars": false
+          },
+          {
+            "description": "Treat earnings before age 62 as evidence of gainful work despite a disability answer",
+            "field": "disabled_wages_gainful",
+            "kind": "state",
+            "node": "ga_500_Gainful",
+            "policies": [
+              {
+                "absence": "zero",
+                "status": "Single"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Joint"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Sep"
+              },
+              {
+                "absence": "zero",
+                "status": "Head_of_House"
+              },
+              {
+                "absence": "zero",
+                "status": "Widow(er)"
+              }
+            ],
+            "source": "https://dor.georgia.gov/document/document/2025-it-511-individual-income-tax-booklet/download",
+            "surfaces": [
+              "Python",
+              "Raw"
+            ],
+            "unit": "Bool",
             "whole_dollars": false
           },
           {
@@ -4581,7 +4616,7 @@ DECLARATIONS_BY_YEAR = {
             "whole_dollars": false
           },
           {
-            "description": "Claim Georgia line 17 on time as an eligible resident, neither claimable on another return nor incarcerated",
+            "description": "Claim Georgia line 17 by December 31, 2026 as an eligible resident, neither claimable on another return nor incarcerated",
             "field": "low_income_credit",
             "kind": "state",
             "node": "ga_500_LowClaim_low_income_credit",

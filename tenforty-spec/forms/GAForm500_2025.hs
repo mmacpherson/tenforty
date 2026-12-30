@@ -50,8 +50,8 @@ gaForm500_2025 = form "ga_500" 2025 $ do
   olderB <- factFor BoolUnit "OlderB" "spouse_65_or_older" "spouse-age-65" [MarriedJoint, MarriedSeparate] [Python, Raw] "Spouse age 65 or older"
   earlyA <- flag "EarlyA" "filer_62_or_older" "Filer aged 62 or older on the Georgia retirement worksheet. With earnings alone and no eligibility answer the estimate assumes under 62 and no permanent disability, forgoing up to $5,000 of exclusion ($259.50 at 5.19% before rounding)" allRows
   earlyB <- flag "EarlyB" "spouse_62_or_older" "Spouse aged 62 or older on the Georgia retirement worksheet. With earnings alone and no eligibility answer the estimate assumes under 62 and no permanent disability, forgoing up to $5,000 of exclusion ($259.50 at 5.19% before rounding)" both
-  disabledA <- flag "DisabledA" "filer_disabled" "Filer permanently and totally disabled throughout the year" allRows
-  disabledB <- flag "DisabledB" "spouse_disabled" "Spouse permanently and totally disabled throughout the year" both
+  disabledA <- flag "DisabledA" "filer_disabled" "Filer permanently and totally disabled throughout the year, unable to do any gainful work" allRows
+  disabledB <- flag "DisabledB" "spouse_disabled" "Spouse permanently and totally disabled throughout the year, unable to do any gainful work" both
   statedA <- given "EarlyAGiven" "filer_62_or_older" "filer_age_supplied" allRows
   statedB <- given "EarlyBGiven" "spouse_62_or_older" "spouse_age_supplied" both
   answerA <- given "DisabledAGiven" "filer_disabled" "filer_disability_supplied" allRows
@@ -78,14 +78,25 @@ gaForm500_2025 = form "ga_500" 2025 $ do
   needed "spouse_62_or_older" "ga.spouse_age" [MarriedJoint] "NeedAgeB" (needAge olderB ownerB) "The retirement exclusion depends on the spouse's age."
   needed "filer_disabled" "ga.filer_disability" allFilingStatuses "NeedDisabilityA" (needDisability olderA earlyA ownerA) "A filer under 62 can qualify through permanent disability."
   needed "spouse_disabled" "ga.spouse_disability" [MarriedJoint] "NeedDisabilityB" (needDisability olderB earlyB ownerB) "A spouse under 62 can qualify through permanent disability."
-  let splitLimit cap = ifPos (smallerOf first second) (cap `subtractNotBelowZero` smallerOf first second) cap
-  needed "filer_investment_income" "ga.investment_owner" [MarriedJoint] "NeedShare" (ifPos possible (smallerOf unearned (splitLimit (unearned .+. smallerOf earned (dollars 5000)))) zero) "Allocate investment and retirement income to the spouse who received it."
-  needed "filer_earned_income" "ga.earned_owner" [MarriedJoint] "NeedPay" (ifPos possible (ifPos (smallerOf first second) (ifPos (splitLimit (unearned .+. earned)) earned (earned `subtractNotBelowZero` dollars 5000)) earned) zero) "The earned-income exclusion is limited separately for each spouse."
+  deny <- flag "Gainful" "disabled_wages_gainful" "Treat earnings before age 62 as evidence of gainful work despite a disability answer" allRows
+  let affected older early disabled wages = ifTrue older zero (ifTrue early zero (ifTrue disabled (yes wages) zero))
+      restrict cap applies = ifTrue deny (ifPos applies zero cap) cap
+      disputed = affected olderA earlyA disabledA earned .+. affected olderB earlyB disabledB earned
+      needSplit = ifTrue deny disputed zero
+      splitLimit cap = ifPos (smallerOf first second) (cap `subtractNotBelowZero` smallerOf first second) cap
+  needed "filer_investment_income" "ga.investment_owner" [MarriedJoint] "NeedShare" (ifPos possible (smallerOf unearned (greaterOf needSplit (splitLimit (unearned .+. smallerOf earned (dollars 5000))))) zero) "Allocate investment and retirement income to the spouse who received it."
+  needed "filer_earned_income" "ga.earned_owner" [MarriedJoint] "NeedPay" (ifPos needSplit earned (ifPos possible (ifPos (smallerOf first second) (ifPos (splitLimit (unearned .+. earned)) earned (earned `subtractNotBelowZero` dollars 5000)) earned) zero)) "The earned-income exclusion is limited separately for each spouse."
   let exclude cap wages income = smallerOf cap (income .+. smallerOf wages (dollars 5000))
       earnedB = joint (earned .-. pay)
       incomeB = joint (unearned .-. share)
-  rieA <- cell "RieA" (exclude first (earned .-. earnedB) (unearned .-. incomeB))
-  rieB <- cell "RieB" (exclude second earnedB incomeB)
+      affectedA = affected olderA earlyA disabledA (earned .-. earnedB)
+      affectedB = affected olderB earlyB disabledB earnedB
+  _ <- cell "DisExcluded" (ifTrue deny zero (yes (affectedA .+. affectedB)))
+  _ <- cell "DisGainful" (ifTrue deny (yes (affectedA .+. affectedB)) zero)
+  reportedWhenLine "ga.retirement.disabled_excluded" "" "DisExcluded" False "DIS_WAGES_EXCLUDED applies the disability exclusion despite earnings. Set disabled_wages_gainful=True to treat earnings as gainful work."
+  reportedWhenLine "ga.retirement.disabled_gainful" "" "DisGainful" False "DIS_WAGES_NOT_EXCLUDED treats earnings as gainful work and denies the disability exclusion to that earner."
+  rieA <- cell "RieA" (exclude (restrict first affectedA) (earned .-. earnedB) (unearned .-. incomeB))
+  rieB <- cell "RieB" (exclude (restrict second affectedB) earnedB incomeB)
   change <- cell "L9" (muni .-. sumOf [treasury, federal us1040L6b, rieA, rieB])
   adjusted <- cell "L10" (agi .+. change)
   let item = importForm us1040UsesItemized
@@ -115,7 +126,7 @@ gaForm500_2025 = form "ga_500" 2025 $ do
   tax <- cell "L16" (ifTrue down (ifPos (raw .-. whole .-. half) (whole .+. one) whole) (roundE raw))
   credit <- cell "L19" (ifPos item (smallerOf tax (dollars 300 .+. joint (ifTrue perReturn zero (dollars 300)))) zero)
   -- IT-511 pp. 17 and 35. The worksheet counts natural and adopted children.
-  claim <- flag "LowClaim" "low_income_credit" "Claim Georgia line 17 on time as an eligible resident, neither claimable on another return nor incarcerated" allRows
+  claim <- flag "LowClaim" "low_income_credit" "Claim Georgia line 17 by December 31, 2026 as an eligible resident, neither claimable on another return nor incarcerated" allRows
   claimed <- given "ClaimGiven" "low_income_credit" "low_credit_supplied" allRows
   children <- stateFact CountUnit "Children" "low_credit_children" "Natural and legally adopted dependent children for line 17, excluding unborn children" allRows False source
   separateLimit <- money "JointLimit" "low_credit_joint_limit" "Available Georgia line 17 credit under the joint-return limit" (policies [MarriedSeparate])

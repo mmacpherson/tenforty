@@ -39,6 +39,7 @@ class GA(StateFacts):
     spouse_turns_65_january_1: bool | None = None
     filer_investment_income: float | None = None
     filer_earned_income: float | None = None
+    disabled_wages_gainful: bool | None = None
     spouse_itemizes: bool | None = None
     georgia_or_sales_only: bool | None = None
     use_federal_salt: bool | None = None

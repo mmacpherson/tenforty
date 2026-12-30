@@ -20,8 +20,8 @@
         "generated_by": "resolveForms",
         "schema_version": 3,
         "year": 2025,
-        "sha256": "d57526e499ce343115c85ff4fb3f24927b91357a952e5b3e032f44f289610621",
-        "manifest_sha256": "d8cfe89f4e9374ca2310b152bea98767794fc625aca6634a97f75f23bd2e2d2d"
+        "sha256": "19074e43c3f01eade93d127940e221410bcd7adff46e20fafbdf557ef2cc270c",
+        "manifest_sha256": "8502ae6e2874efaaf47ae6300016f90e34b78b8e1c97b3c9f7778c56bf5bd974"
       }
     }
   },
@@ -1019,6 +1019,16 @@
       },
       "reported_assumptions": {
         "2025": [
+          {
+            "id": "ga.retirement.disabled_excluded",
+            "node": "ga_500_DisExcluded",
+            "text": "DIS_WAGES_EXCLUDED applies the disability exclusion despite earnings. Set disabled_wages_gainful=True to treat earnings as gainful work."
+          },
+          {
+            "id": "ga.retirement.disabled_gainful",
+            "node": "ga_500_DisGainful",
+            "text": "DIS_WAGES_NOT_EXCLUDED treats earnings as gainful work and denies the disability exclusion to that earner."
+          },
           {
             "id": "ga.low_income_credit.not_claimed",
             "node": "ga_500_ReportLow",
