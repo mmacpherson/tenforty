@@ -57,13 +57,24 @@ not add the $1,000 blind exemption (line 8); the return records
 line 58 ([2024](https://www.nj.gov/treasury/taxation/pdf/other_forms/tgi-ee/2024/1040.pdf) and [2025](https://www.nj.gov/treasury/taxation/pdf/other_forms/tgi-ee/2025/1040.pdf)).
 New Jersey can allow a credit even when the federal age test fails.
 
+For married people filing separately, the NJ-1040 line 58 instructions
+([2024](https://www.nj.gov/treasury/taxation/pdf/other_forms/tgi-ee/2024/1040i.pdf#page=44)
+and [2025](https://www.nj.gov/treasury/taxation/pdf/other_forms/tgi-ee/2025/1040i.pdf#page=44))
+require a qualifying child who lived with the filer for more than half the
+year and spouses who lived apart for the last six months. A qualifying
+separation document and separate households on December 31 can establish
+[federal eligibility](../evidence-summary.md#separated-parents) even if the
+spouses lived together in August. That household fails New Jersey's
+six-month test.
+
 The graph reports `nj.earned_income_credit.not_included`
 for a positive federal credit unless the state screen rules it out. With
 dependents and an unanswered federal credit question, it also reports a
 possible credit if the federal income tests allow one. This check uses the
 stated EIC child count, or the dependent count for the check alone. Supply
-`eitc_eligible` and, if eligible, `num_eitc_children` to determine the federal
-amount. A state-only claim can go unreported. Check the state return separately.
+`eitc_eligible` and, if eligible, `num_eitc_children` for the federal calculation.
+Separate filers may also need to answer the federal separation questions.
+A state-only claim can go unreported. Check the state return separately.
 With `eitc_eligible=True` and no child count, the graph checks all possible
 EIC table columns even when you claim no dependents. It reports a possible
 credit if any column passes the income and state screens.
