@@ -25,7 +25,7 @@ from tests.development_runner import (
     _parse_amount,
     admit_and_prepare,
 )
-from tests.fixtures.projection_policy import Estimate
+from tests.fixtures.projection_policy import SEPARATION_INPUTS, Estimate
 
 
 @dataclass(frozen=True)
@@ -129,7 +129,7 @@ class InvestmentEIC:
     filer_birth: date
     spouse_birth: date | None = None
     shared_last_six_months: bool | None = None
-    # Pub 596 Rule 3. A written agreement must establish legal separation under state law.
+    # A qualifying document under sections 32(d)(2)(B) and 121(d)(3)(C).
     separation_agreement: bool | None = None
     apart_at_year_end: bool | None = None
 
@@ -758,22 +758,24 @@ def _separate_eic_barred(policy: InvestmentEIC, separate: bool, children: int) -
             "apart_at_year_end",
             "inconsistent with separate homes for the last six months",
         )
-    if not children:
-        return True
-    if policy.shared_last_six_months is False:
-        return False
-    if policy.apart_at_year_end and policy.separation_agreement:
-        return False
-    if policy.shared_last_six_months is None:
-        _refuse("shared_last_six_months", "needed for the separated-spouse test")
-    if policy.apart_at_year_end is False or policy.separation_agreement is False:
-        return True
-    if policy.separation_agreement is None:
-        _refuse(
-            "separation_agreement",
-            "need legal separation under state law by written agreement or decree and separate homes at year end",
-        )
-    _refuse("apart_at_year_end", "needed for the separated-spouse test")
+    from tenforty.models import separate_parent_route
+
+    route = separate_parent_route(
+        children,
+        None
+        if policy.shared_last_six_months is None
+        else not policy.shared_last_six_months,
+        policy.separation_agreement,
+        policy.apart_at_year_end,
+    )
+    missing = {
+        "apart_last_six_months": "shared_last_six_months",
+        "separation_agreement_or_decree": "separation_agreement",
+        "separate_homes_at_year_end": "apart_at_year_end",
+    }
+    if route in missing:
+        _refuse(missing[route], "needed for the separated-spouse test")
+    return route in ("no_child", "barred")
 
 
 def _credit_chain(chain: CreditChain, boxes, values, policy: FamilyCredits):
@@ -935,6 +937,12 @@ def _investment_credits(policy, boxes, values, *, withholding):
             refunds_SeparateEIC=1,
             refunds_EICChildren=children,
         )
+    if status == "Married/Sep":
+        inputs.update(
+            refunds_Apart=int(policy.shared_last_six_months is False),
+            refunds_Agreement=int(policy.separation_agreement is True),
+            refunds_Homes=int(policy.apart_at_year_end is True),
+        )
     age_ok = False
     for owner, who, suffix in (("primary", "filer", "A"), ("spouse", "spouse", "B")):
         birthday = getattr(policy, who + "_birth")
@@ -1030,6 +1038,8 @@ def _credit_inputs(coverage, eic, boxes, values, wages, *, business):
             eic.confirmations, tuple(required), bucket="confirmations"
         )
         extra, barred = _investment_credits(eic, boxes, values, withholding=withholding)
+        if values["filing_status"] == "Married/Sep":
+            keys.update(SEPARATION_INPUTS)
         barred = barred or "EICDisallowedOnly" in required
         if chain is not None:
             keys.update(chain_policy["inputs"])
@@ -1290,11 +1300,15 @@ def _ordinary(
             )
         else:
             extra = estimate.credit_inputs(values, wages)
-            keys = set(loaded.coverage["retirement"]["child_inputs"]) | {
-                "us_form_8812_L6",
-                "refunds_EICChildren",
-                "refunds_SeparateEIC",
-            }
+            keys = (
+                set(loaded.coverage["retirement"]["child_inputs"])
+                | SEPARATION_INPUTS.keys()
+                | {
+                    "us_form_8812_L6",
+                    "refunds_EICChildren",
+                    "refunds_SeparateEIC",
+                }
+            )
         if (
             set(extra) != keys
             or extra.keys() & assignments.keys()

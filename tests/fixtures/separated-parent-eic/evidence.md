@@ -5,7 +5,13 @@ without repository access. The reviewer transcribed the IRS EIC tables
 and worked the eligibility and worksheet steps independently. The first
 implementation was committed as 7a70a1f7 before the data was released.
 The table intervals, page numbers and rule references appear on each row
-of the unchanged three-year file. Only 2024 and 2025 run on this path.
+of the unchanged three-year file. The released tests use 2024 and 2025.
+The private 2026 projection checks 67 settled rows, three missing-answer
+rows and both readings on 11 pairs (eight with blank primary amounts).
+The 2026 amounts use the final [Publication 596](https://www.irs.gov/publications/p596)
+table and chapter 6 Example 2 for the smaller lookup. Filing status is
+given. The head-of-household status test and Schedule 3-A line 32b
+depend on drafts and are outside the comparisons.
 
 Sources retrieved December 30, 2026 include Publication 596
 ([2024](https://www.irs.gov/pub/irs-prior/p596--2024.pdf), Rule 3 p. 5,

@@ -60,7 +60,16 @@ refundable = form "refunds" 2026 $ do
   -- Below the step 5 threshold AGI can be smaller than wages after a loss.
   let lookupCredit = ifGte agi (ifPos eicCount threshold childless) (smallerOf first second) first
   beforeBar <- interior "BeforeBar" "before_bar" (ifGte (dollars 12200) investment lookupCredit (dollars 0))
-  credit <- keyOutput "L27a" "eic" "Form 1040 earned income credit" (ifPos barred (dollars 0) beforeBar)
+  -- Section 32(d)(2)(B). Residence with a qualifying child is part of the
+  -- EIC count. Neither route depends on the Social Security living test.
+  apart <- keyInput "Apart" "apart_last_six_months" "Different main homes throughout July through December"
+  agreement <- keyInput "Agreement" "separation_agreement_or_decree" "Document under section 121(d)(3)(C)"
+  homes <- keyInput "Homes" "separate_homes_at_year_end" "Separate households at year end"
+  let zero = dollars 0
+      separate = byStatusE (fmap dollars (byStatus 0 0 1 0 0))
+      exception = ifPos apart beforeBar (ifPos agreement (ifPos homes beforeBar zero) zero)
+      allowed = ifPos separate (ifPos eicCount exception zero) beforeBar
+  credit <- keyOutput "L27a" "eic" "Form 1040 earned income credit" (ifPos barred zero allowed)
   unused <- interior "L16a" "unused" (remaining `subtractNotBelowZero` used)
   cap <- interior "L16b" "cap" (children .*. rate 1700)
   available <- interior "L17" "available" (smallerOf unused cap)
@@ -73,4 +82,4 @@ refundable = form "refunds" 2026 $ do
   offset <- interior "L24" "offset" (credit .+. dollars 0)
   additional <- partII cap available earned held other offset
   _ <- keyOutput "L28" "actc" "Provisional Form 1040 additional child tax credit" (additional .+. dollars 0)
-  outputs ["BeforeBar", "L27a", "L28"]
+  outputs ["BeforeBar", "Apart", "L27a", "L28"]

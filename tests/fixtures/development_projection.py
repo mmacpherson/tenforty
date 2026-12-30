@@ -34,7 +34,7 @@ from tests.fixtures.development_rates import (
     _rate,
 )
 from tests.fixtures.development_routing import PrivateRoutes, _validate, with_state
-from tests.fixtures.projection_policy import RULES, Estimate
+from tests.fixtures.projection_policy import RULES, SEPARATION_INPUTS, Estimate
 
 
 @cache
@@ -93,8 +93,8 @@ def _validate_projection(v):
         "separation_agreement_or_decree",
         "separate_homes_at_year_end",
     ):
-        if v[key] is not None:
-            _refuse(key, "separated-parent claims require a supported worksheet")
+        if v[key] is not None and type(v[key]) is not bool:
+            _refuse(key, "requires a boolean or None")
     if v["eitc_eligible"] is not None and type(v["eitc_eligible"]) is not bool:
         _refuse("eitc_eligible", "requires a boolean or None")
     if v["state"] is not None:
@@ -170,6 +170,23 @@ def _checked_projection(*args, **kwargs):
         if outputs
         else {}
     )
+    if estimate.route and estimate.eic is None and not v["schedule_1_income"]:
+        # BeforeBar applies both income screens independently of Rule 3.
+        # An unknown count can use any of the three non-childless columns.
+        count = v["num_eitc_children"]
+        node = loaded.coverage["input_nodes"]["refunds_EICChildren"]
+
+        def possible(n):
+            candidate = replace(
+                prepared, node_inputs=prepared.node_inputs | {node: float(n)}
+            )
+            return _evaluate_prepared(
+                loaded, candidate, additional_outputs={"possible": "refunds_BeforeBar"}
+            )["possible"]
+
+        if not any(possible(n) for n in ((count,) if count else (1, 2, 3))):
+            estimate.eic = False
+            prepared = replace(prepared, eic_ineligible=True)
     net_qbi = lines.get("net", 0)
     if v["standard_or_itemized"] == "Itemized" or lines.get("itemizes"):
         estimate.used.discard("charity")
@@ -177,6 +194,27 @@ def _checked_projection(*args, **kwargs):
         estimate.used.add("charity")
     result = _result(loaded, prepared)
     return v, estimate, prepared, net_qbi, result
+
+
+SEPARATION_FIELDS = frozenset(SEPARATION_INPUTS.values())
+
+
+def state_credit_projection(federal, residence=None):
+    """Pass each federal answer once, including facts held by older state adapters."""
+    request = federal.copy()
+    for name in SEPARATION_FIELDS:
+        answer = (residence or {}).get(name)
+        if answer is not None:
+            if request.get(name) is not None and request[name] is not answer:
+                _refuse(name, "conflicting state and federal answers")
+            request[name] = answer
+    v, estimate, prepared, _, result = _checked_projection(**request)
+    if estimate.route and result.federal_earned_income_credit is None:
+        _refuse(
+            estimate.missing_eic_fact(v) or "schedule_1_income",
+            "needed to determine the federal credit",
+        )
+    return v, estimate.route, prepared, result
 
 
 def project_2026(*args, **kwargs):
