@@ -1,5 +1,9 @@
 ## [Unreleased]
 
+- **Iowa 2025, opt-in graph.** Supply December 31 county and school district
+  in `state_facts.IA`. Iowa now preserves negative taxable income, applies
+  exemption credits and low-income worksheets, and includes the local surtax.
+  See the [Iowa guide](docs/states/IA.md) for additional facts and rounding.
 - **Georgia, 2025, opt-in graph.** The full-year estimate now applies the
   retirement exclusion, removes taxable Social Security and uses whole-dollar
   tax and the itemizer credit. Earnings alone can carry a recorded age and

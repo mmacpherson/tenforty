@@ -48,6 +48,14 @@ _CONDITIONAL_FACT_CONCEPTS = {
 _LINE_CONDITIONAL_FACTS = frozenset(
     {
         "state.spouse_eligibility_income",
+        "ia.senior",
+        "ia.spouse_age",
+        "ia.worksheet_column",
+        "ia.spouse_income",
+        "ia.spouse_taxable",
+        "ia.treasury",
+        "ia.municipal",
+        "ia.retirement",
         "ga.low_children",
         "ga.low_limit",
         "ga.treasury",

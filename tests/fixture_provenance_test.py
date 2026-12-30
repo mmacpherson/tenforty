@@ -19,6 +19,7 @@ def test_reviewed_state_derivations_are_explicit_and_durable():
         if case.state_evidence.kind == EvidenceKind.INDEPENDENT
     ]
     assert Counter(case.state for case in derived) == {
+        "IA": 2,
         "GA": 2,
         "CA": 9,
         "MS": 15,
@@ -39,6 +40,7 @@ def test_reviewed_state_derivations_are_explicit_and_durable():
         record = (ROOT / evidence.record).read_text(encoding="utf-8")
         assert "https://" in record
         derivation_date = {
+            "IA": "2026-12-29",
             "GA": "2026-12-29" if case.filing_status == "Single" else "2026-11-03",
             "NJ": "2026-10-02",
             "VA": "2026-10-02",

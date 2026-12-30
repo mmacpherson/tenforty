@@ -20,8 +20,8 @@
         "generated_by": "resolveForms",
         "schema_version": 3,
         "year": 2025,
-        "sha256": "19074e43c3f01eade93d127940e221410bcd7adff46e20fafbdf557ef2cc270c",
-        "manifest_sha256": "8502ae6e2874efaaf47ae6300016f90e34b78b8e1c97b3c9f7778c56bf5bd974"
+        "sha256": "9c986e67ac216f31628c9787eade4686b9b1722f56d3762a95d64437516841f4",
+        "manifest_sha256": "e8be48e7cf81f0fac78d3f1bb3a98930c326873403d6bb436c7e0a26d1f63d80"
       }
     }
   },
@@ -1142,10 +1142,155 @@
       },
       "refused_statuses": {
         "2024": {},
-        "2025": {}
+        "2025": {
+          "single": {
+            "message": "Iowa returns with this filing status need information this calculator doesn't collect yet; the Python library supports them.",
+            "detail": "IA Single returns on the graph backend need county and district, which have no default: pass state_facts=tenforty.state_facts.IA(county=<whole number>, district=<whole number>). Iowa residence county code on December 31"
+          },
+          "married_joint": {
+            "message": "Iowa returns with this filing status need information this calculator doesn't collect yet; the Python library supports them.",
+            "detail": "IA Married/Joint returns on the graph backend need county and district, which have no default: pass state_facts=tenforty.state_facts.IA(county=<whole number>, district=<whole number>). Iowa residence county code on December 31"
+          },
+          "married_separate": {
+            "message": "Iowa returns with this filing status need information this calculator doesn't collect yet; the Python library supports them.",
+            "detail": "IA Married/Sep returns on the graph backend need county and district, which have no default: pass state_facts=tenforty.state_facts.IA(county=<whole number>, district=<whole number>). Iowa residence county code on December 31"
+          },
+          "head_of_household": {
+            "message": "Iowa returns with this filing status need information this calculator doesn't collect yet; the Python library supports them.",
+            "detail": "IA Head_of_House returns on the graph backend need county and district, which have no default: pass state_facts=tenforty.state_facts.IA(county=<whole number>, district=<whole number>). Iowa residence county code on December 31"
+          },
+          "qualifying_widow": {
+            "message": "Iowa returns with this filing status need information this calculator doesn't collect yet; the Python library supports them.",
+            "detail": "IA Widow(er) returns on the graph backend need county and district, which have no default: pass state_facts=tenforty.state_facts.IA(county=<whole number>, district=<whole number>). Iowa residence county code on December 31"
+          }
+        }
       },
-      "required_facts": {},
-      "reported_assumptions": {},
+      "required_facts": {
+        "2025": [
+          {
+            "field": "state_facts.IA.senior_dec31",
+            "description": "Iowa uses December 31 age for the income thresholds.",
+            "unless_standard": false,
+            "inputs": [],
+            "node": "ia_ia1040_NeedDecember",
+            "statuses": [
+              "single",
+              "married_joint",
+              "married_separate",
+              "head_of_household",
+              "qualifying_widow"
+            ]
+          },
+          {
+            "field": "state_facts.IA.partner_senior",
+            "description": "Iowa alternate tax depends on both ages.",
+            "unless_standard": false,
+            "inputs": [],
+            "node": "ia_ia1040_NeedPartnerAge",
+            "statuses": ["married_separate"]
+          },
+          {
+            "field": "state_facts.IA.treasury",
+            "description": "Identify Treasury interest including zero.",
+            "unless_standard": false,
+            "inputs": [],
+            "node": "ia_ia1040_NeedTreasury",
+            "statuses": [
+              "single",
+              "married_joint",
+              "married_separate",
+              "head_of_household",
+              "qualifying_widow"
+            ]
+          },
+          {
+            "field": "state_facts.IA.municipal",
+            "description": "Identify Iowa-taxable municipal interest including zero.",
+            "unless_standard": false,
+            "inputs": [],
+            "node": "ia_ia1040_NeedMunicipal",
+            "statuses": [
+              "single",
+              "married_joint",
+              "married_separate",
+              "head_of_household",
+              "qualifying_widow"
+            ]
+          },
+          {
+            "field": "state_facts.IA.eligible_pension",
+            "description": "Give eligible retirement income including zero.",
+            "unless_standard": false,
+            "inputs": [],
+            "node": "ia_ia1040_NeedPension",
+            "statuses": [
+              "single",
+              "married_joint",
+              "married_separate",
+              "head_of_household",
+              "qualifying_widow"
+            ]
+          },
+          {
+            "field": "state_facts.IA.partner_income",
+            "description": "Give the other spouse's adjusted Iowa income for 41-145.",
+            "unless_standard": false,
+            "inputs": [],
+            "node": "ia_ia1040_NeedPartner",
+            "statuses": ["married_separate"]
+          },
+          {
+            "field": "state_facts.IA.partner_taxable",
+            "description": "Give the other spouse's Iowa line 4 for 41-145.",
+            "unless_standard": false,
+            "inputs": [],
+            "node": "ia_ia1040_NeedTaxable",
+            "statuses": ["married_separate"]
+          },
+          {
+            "field": "state_facts.IA.column_b",
+            "description": "State whether this is the second spouse on the joint alternate worksheet.",
+            "unless_standard": false,
+            "inputs": [],
+            "node": "ia_ia1040_NeedColumn",
+            "statuses": ["married_separate"]
+          }
+        ]
+      },
+      "reported_assumptions": {
+        "2025": [
+          {
+            "id": "ia.round.by_line",
+            "node": "ia_ia1040_Each",
+            "text": "Iowa enters whole dollars on each line (W1). Set round_once=True to round the tax total instead."
+          },
+          {
+            "id": "ia.round.once",
+            "node": "ia_ia1040_Once",
+            "text": "Iowa rounds the tax and surtax total once (W2)."
+          },
+          {
+            "id": "ia.addback.full",
+            "node": "ia_ia1040_Full",
+            "text": "IA_ADDBACK_FULL restores the full federal deduction on the income worksheets."
+          },
+          {
+            "id": "ia.addback.capped",
+            "node": "ia_ia1040_CapDeduction",
+            "text": "IA_ADDBACK_CAPPED limits the restored federal deduction to federal AGI."
+          },
+          {
+            "id": "ia.ia_1040.line_24.care_credit_refundable",
+            "node": "ia_ia1040_ReportCare",
+            "text": "Iowa line 20 excludes the refundable child and dependent care or early childhood development credit on line 24. A dependent alone does not establish eligibility."
+          },
+          {
+            "id": "ia.ia_1040.line_25.earned_income_credit_refundable",
+            "node": "ia_ia1040_ReportEarned",
+            "text": "Iowa line 20 excludes the refundable earned income credit on line 25, worth 15% of the federal earned income credit."
+          }
+        ]
+      },
       "validated": {
         "2024": false,
         "2025": false
@@ -1153,6 +1298,80 @@
       "exclusion_reasons": {
         "2024": ["tenforty-b72.65", "tenforty-b72.66"],
         "2025": ["tenforty-b72.65", "tenforty-b72.66"]
+      },
+      "limited_outputs": {
+        "2025": {
+          "single": {
+            "state_adjusted_gross_income": [
+              "state_facts.IA.county",
+              "state_facts.IA.district"
+            ],
+            "state_taxable_income": [
+              "state_facts.IA.county",
+              "state_facts.IA.district"
+            ],
+            "state_total_tax": [
+              "state_facts.IA.county",
+              "state_facts.IA.district"
+            ]
+          },
+          "married_joint": {
+            "state_adjusted_gross_income": [
+              "state_facts.IA.county",
+              "state_facts.IA.district"
+            ],
+            "state_taxable_income": [
+              "state_facts.IA.county",
+              "state_facts.IA.district"
+            ],
+            "state_total_tax": [
+              "state_facts.IA.county",
+              "state_facts.IA.district"
+            ]
+          },
+          "married_separate": {
+            "state_adjusted_gross_income": [
+              "state_facts.IA.county",
+              "state_facts.IA.district"
+            ],
+            "state_taxable_income": [
+              "state_facts.IA.county",
+              "state_facts.IA.district"
+            ],
+            "state_total_tax": [
+              "state_facts.IA.county",
+              "state_facts.IA.district"
+            ]
+          },
+          "head_of_household": {
+            "state_adjusted_gross_income": [
+              "state_facts.IA.county",
+              "state_facts.IA.district"
+            ],
+            "state_taxable_income": [
+              "state_facts.IA.county",
+              "state_facts.IA.district"
+            ],
+            "state_total_tax": [
+              "state_facts.IA.county",
+              "state_facts.IA.district"
+            ]
+          },
+          "qualifying_widow": {
+            "state_adjusted_gross_income": [
+              "state_facts.IA.county",
+              "state_facts.IA.district"
+            ],
+            "state_taxable_income": [
+              "state_facts.IA.county",
+              "state_facts.IA.district"
+            ],
+            "state_total_tax": [
+              "state_facts.IA.county",
+              "state_facts.IA.district"
+            ]
+          }
+        }
       }
     },
     "ID": {
