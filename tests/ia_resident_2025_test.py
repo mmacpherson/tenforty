@@ -144,6 +144,24 @@ def test_resident(r):
                 _run(f, s)
             assert exc.value.identifier == "state_facts.IA." + k
             return
+    if "-SUNK-" in r["id"] and int(r["filer_wages"]) in (5000, 12000):
+        # Set B leaves Step 2 blank and excludes the alternate calculation.
+        # Use two structural completions for the independent line 4 only.
+        with pytest.raises(tf.UnsupportedInputError) as error:
+            _run(f, s)
+        assert error.value.identifier == "state_facts.IA.partner_income"
+        for income in (0, 32000):
+            entered = _run(
+                f,
+                s
+                | dict(
+                    partner_income=income,
+                    partner_taxable=income - 15750,
+                    column_b=False,
+                ),
+            )
+            assert entered.state_taxable_income == Decimal(r["IA_4"])
+        return
     result = _run(f, s)
     assert result.state_taxable_income == Decimal(r[_col(r, "4")])
     assert result.state_total_tax == Decimal(r[_col(r, "20")])
@@ -252,6 +270,14 @@ def test_pair_facts(key):
     )
     f, s = _senior(row)
     del s[key]
+    if key == "partner_senior":
+        assert (
+            _run(f, s)
+            == _run(f, s | dict(partner_senior=True))
+            == _run(f, s | dict(partner_senior=False))
+        )
+        f["filer_65_or_older"] = False
+        s["senior_dec31"] = False
     with pytest.raises(tf.UnsupportedInputError) as error:
         _run(f, s)
     assert error.value.identifier == "state_facts.IA." + key
