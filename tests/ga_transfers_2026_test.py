@@ -146,3 +146,54 @@ def test_form_500(row):
         assert reading in raw["readings"]
     if row["ga_L16_half_dollar_tie"] == "1":
         assert "HALF_UP" in raw["readings"]
+
+
+@pytest.mark.parametrize(
+    "row,prefix",
+    [
+        pytest.param(row, prefix, id=row["id"] + prefix)
+        for row in ROWS
+        for prefix in ("alt1_", "alt2_")
+        if row[prefix + "reading"]
+    ],
+)
+def test_alternative_reading(row, prefix):
+    """Run each labelled alternative through the balance on line 23."""
+    federal, facts = _request(row)
+    reading = row[prefix + "reading"]
+    key = {"AGE_DAYBEFORE": "age_reading", "CREDIT_PER_RETURN": "credit_reading"}[
+        reading
+    ]
+    result = evaluate_georgia(federal, facts | {key: reading})
+    assert reading in result["readings"]
+    for field in (
+        "L09",
+        "L10",
+        "L12b",
+        "L12c",
+        "L13",
+        "L15c",
+        "L16",
+        "L19",
+        "L22",
+        "L23",
+    ):
+        value = row[prefix + "ga_" + field]
+        if value:
+            assert result["L9" if field == "L09" else field] == Decimal(
+                value.removeprefix("PROV_")
+            ), field
+
+
+@pytest.mark.parametrize(
+    "row",
+    [r for r in ROWS if r["ga_L16_half_dollar_tie"] == "1"],
+    ids=lambda r: r["id"],
+)
+def test_half_down(row):
+    """Compare the two published-form lines under the alternate tie rule."""
+    federal, facts = _request(row)
+    result = evaluate_georgia(federal, facts | dict(rounding="HALF_DOWN"))
+    assert "HALF_DOWN" in result["readings"]
+    for field in ("L16", "L23"):
+        assert result[field] == Decimal(row["ga_" + field + "_if_half_dropped"])

@@ -22,7 +22,7 @@ social_security_benefits lived_with_spouse standard_or_itemized
 federal_itemized state_and_local_taxes""".split()
 )
 FACTS = set(
-    """ordinary_resident filer_birth spouse_birth filer_disability spouse_disability
+    """age_reading credit_reading rounding filer_age_band spouse_age_band ordinary_resident filer_birth spouse_birth filer_disability spouse_disability
 treasury other_muni private_retirement filer_share low_credit children joint_limit
 spouse_itemizes ga_or_sales_only withheld estimated""".split()
 )
@@ -56,12 +56,32 @@ def _amount(field, value, *, whole=True):
 def _adult(owner, facts, values, income):
     key = owner + "_birth"
     birth = facts.get(key)
-    if type(birth) is not date or birth > date(2026, 12, 31):
-        _refuse(key)
-    flag = owner + "_65_or_older"
-    if values[flag] != (birth <= date(1962, 1, 1)):
-        _refuse(flag)
-    age = 2026 - birth.year
+    band = owner + "_age_band"
+    ages = {"under62": 0, "62-64": 62, "65+": 65}
+    if birth is None:
+        if not income and not facts.get("low_credit"):
+            return 0, 0
+        if band not in facts:
+            _refuse(key)
+        if facts[band] not in ages:
+            _refuse(band)
+        age = ages[facts[band]]
+        if age == 65 and not values[owner + "_65_or_older"]:
+            _refuse(band)
+    else:
+        if band in facts:
+            _refuse(band)
+        if type(birth) is not date or birth > date(2026, 12, 31):
+            _refuse(key)
+        flag = owner + "_65_or_older"
+        if values[flag] != (birth <= date(1962, 1, 1)):
+            _refuse(flag)
+        age = 2026 - birth.year
+        if facts.get("age_reading") == "AGE_DAYBEFORE" and (birth.month, birth.day) == (
+            1,
+            1,
+        ):
+            age += 1
     if age >= 62 or not income:
         return age, 0
     disability = owner + "_disability"
@@ -75,7 +95,12 @@ def _adult(owner, facts, values, income):
 
 def _owners(v, facts, joint):
     if not joint:
-        for key in ("spouse_birth", "spouse_disability", "filer_share"):
+        for key in (
+            "spouse_birth",
+            "spouse_age_band",
+            "spouse_disability",
+            "filer_share",
+        ):
             if key in facts:
                 _refuse(key)
         age_b = disabled_b = 0
@@ -159,7 +184,12 @@ def _deduction(v, facts):
         _refuse("federal_itemized")
     if facts.get("ga_or_sales_only") is not True:
         _refuse("ga_or_sales_only")
-    return 600 if v["filing_status"] == STATUS["J"] else 300
+    return (
+        600
+        if v["filing_status"] == STATUS["J"]
+        and facts.get("credit_reading") != "CREDIT_PER_RETURN"
+        else 300
+    )
 
 
 def evaluate_georgia(federal, facts):
@@ -176,11 +206,18 @@ def evaluate_georgia(federal, facts):
         _refuse("ordinary_resident")
     v, _, prepared, _, _ = _checked_projection(**federal)
     joint = v["filing_status"] == STATUS["J"]
+    for key, choices in {
+        "age_reading": ("AGE_ANNIVERSARY", "AGE_DAYBEFORE"),
+        "credit_reading": ("CREDIT_PER_SPOUSE", "CREDIT_PER_RETURN"),
+        "rounding": ("HALF_UP", "HALF_DOWN"),
+    }.items():
+        if key in facts and facts[key] not in choices:
+            _refuse(key)
     fields = _owners(v, facts, joint)
-    claim = facts.get("low_credit")
+    claim = facts.get("low_credit", False)
     if type(claim) is not bool:
         _refuse("low_credit")
-    children = facts.get("children")
+    children = facts.get("children", 0 if not claim else None)
     if type(children) is not int or not 0 <= children <= v["num_dependents"]:
         _refuse("children")
     if claim and v["filing_status"] == STATUS["M"]:
@@ -203,21 +240,27 @@ def evaluate_georgia(federal, facts):
     inputs = {names["ga_500_" + k]: float(x) for k, x in fields.items()}
     assert set(inputs) == {n for k, n in names.items() if k.startswith("ga_500_")}
     assert all(prepared.node_inputs[n] == 0 for n in inputs)
+    outputs = LINES.copy()
+    if facts.get("rounding") == "HALF_DOWN":
+        for line in ("L16", "L19", "L22", "L23", "L29", "L30"):
+            outputs[line] = f"ga_500_{line}HalfDown_amount"
     lines = _evaluate_prepared(
         loaded,
         replace(prepared, node_inputs=prepared.node_inputs | inputs),
-        additional_outputs=LINES,
+        additional_outputs=outputs,
     )
+    if lines["L8"] < 20000 and "low_credit" not in facts:
+        _refuse("low_credit")
     readings = []
     if any(
         birth and (birth.month, birth.day) == (1, 1)
-        for birth in (facts["filer_birth"], facts.get("spouse_birth"))
+        for birth in (facts.get("filer_birth"), facts.get("spouse_birth"))
     ):
-        readings.append("AGE_ANNIVERSARY")
+        readings.append(facts.get("age_reading", "AGE_ANNIVERSARY"))
     if fields["Itemizer"] and lines["L16"] > 0:
         readings.append("ga.itemizer_credit_claimed_in_full")
         if joint:
-            readings.append("CREDIT_PER_SPOUSE")
+            readings.append(facts.get("credit_reading", "CREDIT_PER_SPOUSE"))
     if int(lines["L15c"]) > 0 and int(lines["L15c"]) * 499 % 10000 == 5000:
-        readings.append("HALF_UP")
+        readings.append(facts.get("rounding", "HALF_UP"))
     return {k: lines[k] for k in LINES} | {"readings": tuple(readings)}

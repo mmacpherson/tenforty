@@ -53,7 +53,7 @@ ga500 = form "ga_500" 2026 $ do
   balance <- cell "L13" (adjusted .-. standard .-. allowed)
   dependents <- cell "L14" (deps .*. rate 5000)
   taxable <- cell "L15c" (balance .-. dependents)
-  tax <- cell "L16" (roundE (max0 taxable .*. rate 0.0499))
+  let rawTax = max0 taxable .*. rate 0.0499
   let band lower value = ifGte agi (dollars lower) (dollars value)
       unit = band 20000 0 (band 15000 5 (band 10000 8 (band 8000 14 (band 6000 20 (dollars 26)))))
       people = sumOf [status 1 2 1, children, olderA, olderB]
@@ -61,10 +61,16 @@ ga500 = form "ga_500" 2026 $ do
   each <- cell "L17b" (ifPos claim unit zero)
   let low = count .*. (each ./. dollars 1)
   reduced <- cell "L17c" (ifPos (status 0 0 1) (smallerOf low jointLimit) low)
-  itemizer <- cell "L19" (smallerOf tax credit)
-  credits <- cell "L22" (smallerOf tax (reduced .+. itemizer))
-  liability <- cell "L23" (tax .-. credits)
   payments <- cell "L28" (withheld .+. estimated)
-  _ <- cell "L29" (liability `subtractNotBelowZero` payments)
-  _ <- cell "L30" (payments `subtractNotBelowZero` liability)
+  let settle suffix rounded = do
+        tax <- cell (fromString ("L16" <> suffix)) rounded
+        itemizer <- cell (fromString ("L19" <> suffix)) (smallerOf tax credit)
+        credits <- cell (fromString ("L22" <> suffix)) (smallerOf tax (reduced .+. itemizer))
+        liability <- cell (fromString ("L23" <> suffix)) (tax .-. credits)
+        _ <- cell (fromString ("L29" <> suffix)) (liability `subtractNotBelowZero` payments)
+        _ <- cell (fromString ("L30" <> suffix)) (payments `subtractNotBelowZero` liability)
+        pure ()
+  settle "" (roundE rawTax)
+  let whole = floorE rawTax
+  settle "HalfDown" (ifPos (rawTax .-. whole .-. (one .*. rate 0.5)) (whole .+. one) whole)
   outputs ["L10", "L15c", "L16", "L23", "L29", "L30"]

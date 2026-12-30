@@ -156,3 +156,22 @@ def test_credit_child_and_settlement():
     due = evaluate_georgia(SINGLE, FACTS)
     paid = evaluate_georgia(SINGLE, FACTS | dict(withheld=due["L23"]))
     assert paid["L23"] == due["L23"] and paid["L29"] == paid["L30"]
+
+
+def test_age_and_low_credit_relevance():
+    """Wages can use the earned-income part of the retirement exclusion."""
+    facts = dict(
+        ordinary_resident=True, filer_age_band="under62", filer_disability=False
+    )
+    assert evaluate_georgia(SINGLE, facts) == evaluate_georgia(SINGLE, FACTS)
+    senior = evaluate_georgia(
+        SINGLE, dict(ordinary_resident=True, filer_age_band="62-64")
+    )
+    assert senior["L10"] < evaluate_georgia(SINGLE, facts)["L10"]
+    assert evaluate_georgia(
+        SINGLE | dict(w2_income=0), dict(ordinary_resident=True, low_credit=False)
+    )
+    with pytest.raises(DevelopmentRefusalError) as error:
+        evaluate_georgia(SINGLE | dict(w2_income=19999), facts)
+    assert error.value.field == "low_credit"
+    assert evaluate_georgia(SINGLE | dict(w2_income=20000), facts)
