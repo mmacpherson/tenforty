@@ -15,7 +15,7 @@ POLK = dict(resident=True, county="77", district="1737")
     [
         ({}, {"county": None}, "county"),
         ({}, {"district": "3141"}, "district"),
-        ({"filing_status": "Married/Sep"}, {}, "partner_income"),
+        ({"filing_status": "Married/Sep"}, {}, "partner_senior"),
         ({"taxable_interest": 500}, {}, "treasury"),
         ({"tax_exempt_interest": 500}, {}, "municipal"),
         ({"pensions": 10000, "taxable_pensions": 10000}, {}, "eligible_pension"),
@@ -79,3 +79,41 @@ def test_refundable():
     )
     r = evaluate_iowa(f, POLK)
     assert r["L25"] > 0 and r["Net"] < 0
+
+
+def test_separate_spouse_income_irrelevance():
+    """The regular amount is invariant under partner wage changes here."""
+    federal = SINGLE | dict(filing_status="Married/Sep", w2_income=26000)
+    facts = POLK | dict(partner_senior=False)
+    unknown = evaluate_iowa(federal, facts)
+    assert "Exempt" not in unknown and "Alternate" not in unknown
+    for income in (0, 13500, 16100, 50000):
+        result = evaluate_iowa(
+            federal, facts | dict(partner_income=income, partner_taxable=income - 16100)
+        )
+        for k in ("L5", "L12", "L19", "L20", "L25", "Net"):
+            assert result[k] == unknown[k]
+    with pytest.raises(DevelopmentRefusalError) as error:
+        evaluate_iowa(federal, facts | dict(partner_senior=True))
+    assert error.value.field == "partner_income"
+
+
+def test_separated_parent():
+    """Neither annual residence nor a separation agreement alone establishes Rule 3."""
+    f = SINGLE | dict(
+        filing_status="Married/Sep",
+        w2_income=15000,
+        eitc_eligible=True,
+        num_eitc_children=1,
+        num_dependents=1,
+    )
+    s = POLK | dict(partner_senior=False, child_over_half_year=True)
+    with pytest.raises(DevelopmentRefusalError):
+        evaluate_iowa(f, s)
+    written = s | dict(legally_separated_by_agreement_or_decree=True)
+    with pytest.raises(DevelopmentRefusalError):
+        evaluate_iowa(f, written)
+    a = evaluate_iowa(f, s | dict(apart_last_six_months=True))
+    b = evaluate_iowa(f, written | dict(separate_homes_at_year_end=True))
+    assert a["L25"] == b["L25"] > 0
+    assert "ia.separated_spouse_eic" in a["readings"]

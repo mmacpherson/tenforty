@@ -27,11 +27,11 @@ federal_itemized state_and_local_taxes""".split()
 )
 FACTS = set(
     """resident county district treasury municipal eligible_pension
-partner_income partner_taxable partner_senior senior_dec31 textbooks""".split()
+partner_income partner_taxable partner_senior senior_dec31 textbooks rounding day_care filer_wages child_over_half_year apart_last_six_months legally_separated_by_agreement_or_decree separate_homes_at_year_end""".split()
 )
 LINES = {
     k: f"ia_1040_{k}_amount" if k.startswith("L") else f"ia_1040_{k}"
-    for k in "L1d L1f L2 L3 L4 Adjusted Exempt Regular Alternate L5 L8 L9 L11 L12 L18 L19 L20 L25 Net".split()
+    for k in "L1d L1f L2 L3 L4 Adjusted Exempt Regular Alternate L5 L8 L9 L11 L12 L18 L19 L20 L24 L25 Net".split()
 }
 
 
@@ -96,14 +96,49 @@ def evaluate_iowa(federal, facts):
     ):
         _refuse("senior_dec31")
     partner = taxable = 0
+    unknown = False
+    supplements = {}
+    readings = []
+
     if status == STATUS["M"]:
-        partner = _whole("partner_income", facts.get("partner_income"))
-        taxable = _whole("partner_taxable", facts.get("partner_taxable"), signed=True)
-        if taxable > partner:
-            _refuse("partner_taxable")
         if type(facts.get("partner_senior")) is not bool:
             _refuse("partner_senior")
         senior = senior or facts["partner_senior"]
+        unknown = "partner_income" not in facts and "partner_taxable" not in facts
+        if unknown:
+            # Under-65 spouses with the standard deduction cannot benefit
+            # from 41-145. See the proof in the evidence page.
+            if (
+                senior
+                or v["standard_or_itemized"] != "Standard"
+                or any(
+                    v[k]
+                    for k in (
+                        "taxable_interest",
+                        "tax_exempt_interest",
+                        "pensions",
+                        "social_security_benefits",
+                    )
+                )
+            ):
+                _refuse("partner_income")
+        else:
+            partner = _whole("partner_income", facts.get("partner_income"))
+            taxable = _whole(
+                "partner_taxable", facts.get("partner_taxable"), signed=True
+            )
+            if taxable > partner:
+                _refuse("partner_taxable")
+        if v["eitc_eligible"] and v["num_eitc_children"]:
+            if facts.get("child_over_half_year") is not True:
+                _refuse("child_over_half_year")
+            if facts.get("apart_last_six_months") is not True:
+                if facts.get("legally_separated_by_agreement_or_decree") is not True:
+                    _refuse("legally_separated_by_agreement_or_decree")
+                if facts.get("separate_homes_at_year_end") is not True:
+                    _refuse("separate_homes_at_year_end")
+            supplements["refunds_Barred"] = 0.0
+            readings.append("ia.separated_spouse_eic")
     else:
         for key in ("partner_income", "partner_taxable", "partner_senior"):
             if key in facts:
@@ -111,6 +146,34 @@ def evaluate_iowa(federal, facts):
     books = _whole("textbooks", facts.get("textbooks", 0))
     if books and not v["num_dependents"]:
         _refuse("textbooks")
+    if "day_care" in facts:
+        if (
+            status == STATUS["M"]
+            or v["num_dependents"] != 1
+            or not v["num_ctc_dependents"]
+        ):
+            _refuse("day_care")
+        expenses = _whole("day_care", facts["day_care"])
+        wages = _whole("w2_income", v["w2_income"])
+        if not wages or v["pensions"] or v["social_security_benefits"]:
+            _refuse("day_care")
+        if joint:
+            first = _whole("filer_wages", facts.get("filer_wages"))
+            if not 0 < first < wages:
+                _refuse("filer_wages")
+            supplements.update(
+                wages_First=first,
+                wages_FirstMed=first,
+                wages_Second=wages - first,
+                wages_SecondMed=wages - first,
+            )
+        supplements.update(us_form_2441_Persons=1, us_form_2441_L2d=expenses)
+    if "filer_wages" in facts and "wages_First" not in supplements:
+        _refuse("filer_wages")
+    rounding = facts.get("rounding", "W1")
+    if rounding not in ("W1", "W2"):
+        _refuse("rounding")
+    readings.append("ia.round." + rounding)
     fields = dict(
         Senior=int(senior),
         Boxes=aged + int(v["filer_blind"]) + int(v["spouse_blind"]),
@@ -128,9 +191,26 @@ def evaluate_iowa(federal, facts):
     inputs = {names["ia_1040_" + k]: float(x) for k, x in fields.items()}
     assert set(inputs) == {n for k, n in names.items() if k.startswith("ia_1040_")}
     assert all(prepared.node_inputs[n] == 0 for n in inputs)
+    outputs = LINES.copy()
+    if rounding == "W2":
+        outputs.update(
+            L19="ia_1040_L19Once_amount",
+            L20="ia_1040_L20Once_amount",
+            Net="ia_1040_NetOnce",
+        )
+    if unknown:
+        # Filing and worksheet lines can depend on an unknown spouse even
+        # when no balance can. Do not report those lines as known.
+        for name in ("Exempt", "Alternate"):
+            del outputs[name]
     lines = _evaluate_prepared(
         year,
-        replace(prepared, node_inputs=prepared.node_inputs | inputs),
-        additional_outputs=LINES,
+        replace(
+            prepared,
+            node_inputs=prepared.node_inputs
+            | inputs
+            | {names[k]: float(v) for k, v in supplements.items()},
+        ),
+        additional_outputs=outputs,
     )
-    return {key: lines[key] for key in LINES}
+    return {key: lines[key] for key in outputs} | {"readings": tuple(readings)}

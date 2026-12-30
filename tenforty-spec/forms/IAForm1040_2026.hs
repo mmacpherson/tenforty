@@ -56,6 +56,24 @@ ia1040 = form "ia_1040" 2026 $ do
   net <- cell "L18" (reduced .+. zero)
   surtax <- cell "L19" (roundE (net .*. (district ./. dollars 100)))
   state <- cell "L20" (net .+. surtax)
-  eic <- cell "L25" (roundE (fed "refunds" "L27a" .*. rate 0.15))
-  _ <- cell "Net" (state .-. eic)
+  let careBand lower fraction = ifGte taxable (dollars lower) (rate fraction)
+      careRate = careBand 90000 0 (careBand 40000 0.30 (careBand 35000 0.40 (careBand 25000 0.50 (careBand 20000 0.55 (careBand 10000 0.65 (rate 0.75))))))
+      careRaw = fed "us_form_2441" "L9c" .*. careRate
+      eicRaw = fed "refunds" "L27a" .*. rate 0.15
+  care <- cell "L24" (roundE careRaw)
+  eic <- cell "L25" (roundE eicRaw)
+  _ <- cell "Net" (state .-. eic .-. care)
+  -- The alternative rounds each reported total from the unrounded chain.
+  let exactOrdinary = max0 taxable .*. rate 0.038
+      exactAlternate = (combined `subtractNotBelowZero` family) .*. rate 0.043
+      exactPair = ifPos ((exactOrdinary .+. max0 partnerTaxable .*. rate 0.038) .-. exactAlternate) (exactAlternate .*. (mills ./. dollars 1000)) exactOrdinary
+      exactTax = ifPos exempt zero (ifPos single exactOrdinary (ifPos separate exactPair (smallerOf exactOrdinary exactAlternate)))
+      exactBalance = max0 (exactTax .-. credits .-. (smallerOf books (dollars 2000) .*. rate 0.25))
+      exactNet = ifPos single (smallerOf exactBalance (income `subtractNotBelowZero` individual)) exactBalance
+      exactLocal = exactNet .*. (district ./. dollars 100)
+      exactState = exactNet .+. exactLocal
+      exactDue = exactState .-. eicRaw .-. careRaw
+  _ <- cell "L19Once" (roundE exactLocal)
+  _ <- cell "L20Once" (roundE exactState)
+  _ <- cell "NetOnce" (ifPos exactDue (roundE exactDue) (zero .-. roundE (zero .-. exactDue)))
   outputs ["L2", "L4", "L5", "L12", "L19", "L20", "L25", "Net"]
