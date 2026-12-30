@@ -1,5 +1,10 @@
 ## [Unreleased]
 
+- **Iowa 2025, opt-in graph.** Separate filers may now need both
+  `partner_income` and `partner_taxable` to compute their exemption and
+  alternate tax. The estimate records when it assumes no spouse loss.
+  With `senior_dec31=True` it no longer asks for the spouse's age.
+
 - **Earned income credit for separated parents, 2024 and 2025.** On the
   graph backend a married separate filer with an EIC child can qualify
   through separate homes or an agreement or decree. With

@@ -134,6 +134,21 @@ def test_ia1040(row):
             evaluate_iowa(f, s)
         assert error.value.field == ("county" if not s["county"] else "district")
         return
+    if "-SUNK-" in row["id"] and int(row["filer_wages"]) in (5000, 12000):
+        # Set B has no spouse amount. Compare only independent lines on
+        # two structural completions, without asserting the couple's tax.
+        with pytest.raises(DevelopmentRefusalError) as error:
+            evaluate_iowa(f, s)
+        assert error.value.field == "partner_income"
+        for income in (0, 32000):
+            entered = evaluate_iowa(
+                f, s | dict(partner_income=income, partner_taxable=income - 16100)
+            )
+            for k in ("2", "3", "4", "8", "9", "11", "24", "25"):
+                expected = row[_col(row, k)]
+                if expected:
+                    assert entered["L" + k] == Decimal(expected)
+        return
     result = evaluate_iowa(f, s)
     for k in "2 3 4 5 8 9 11 12 18 19 20 24 25".split():
         expected = row[_col(row, k)]
@@ -149,6 +164,11 @@ def test_ia1040(row):
 def test_round_once(row):
     """Trace the round-once reading to Iowa tax and settlement."""
     f, s = _request(row)
+    if "-SUNK-" in row["id"] and int(row["filer_wages"]) in (5000, 12000):
+        with pytest.raises(DevelopmentRefusalError) as error:
+            evaluate_iowa(f, s | dict(rounding="W2"))
+        assert error.value.field == "partner_income"
+        return
     result = evaluate_iowa(f, s | dict(rounding="W2"))
     for key in ("L19", "L20"):
         if row["IA_" + key + "_w2"]:

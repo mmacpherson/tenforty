@@ -20,8 +20,8 @@
         "generated_by": "resolveForms",
         "schema_version": 3,
         "year": 2025,
-        "sha256": "ed4c6c4676b56b8a8d7d68099572812cc21436d4e1b34fa50cdf525778f3233c",
-        "manifest_sha256": "031a85dd7aa8e65bb810fe899eb618c6a5f21ff08d4d4e133f0e5b42165eca68"
+        "sha256": "eec22daa387f83bc82caa869f1a7b03221d5a5172938de902ee90ca28050d81b",
+        "manifest_sha256": "0c70b2e3674c89bb3c0212c06aee8c272443a11fa7aa6de00d59e41a96418a33"
       }
     }
   },
@@ -1259,6 +1259,11 @@
       },
       "reported_assumptions": {
         "2025": [
+          {
+            "id": "ia.41_145.no_partner_loss",
+            "node": "ia_ia1040_AssumeNoLoss",
+            "text": "Iowa's alternate tax and low-income exemption are figured as if the other spouse did not have a loss. Supply partner_income and partner_taxable if they did."
+          },
           {
             "id": "ia.round.by_line",
             "node": "ia_ia1040_Each",

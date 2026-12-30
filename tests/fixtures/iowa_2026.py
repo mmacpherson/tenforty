@@ -110,31 +110,13 @@ def evaluate_iowa(federal, facts):
     readings = [addback]
 
     if status == STATUS["M"]:
-        if type(facts.get("partner_senior")) is not bool:
+        if (not senior or "partner_senior" in facts) and type(
+            facts.get("partner_senior")
+        ) is not bool:
             _refuse("partner_senior")
         senior = senior or facts["partner_senior"]
         unknown = "partner_income" not in facts and "partner_taxable" not in facts
-        if unknown:
-            # Under-65 spouses with the standard deduction cannot benefit
-            # from 41-145. See the proof in the evidence page.
-            if (
-                senior
-                or capped
-                or v["standard_or_itemized"] == "Itemized"
-                or v["federal_itemized"] is not None
-                or v["state_and_local_taxes"]
-                or any(
-                    v[k]
-                    for k in (
-                        "taxable_interest",
-                        "tax_exempt_interest",
-                        "pensions",
-                        "social_security_benefits",
-                    )
-                )
-            ):
-                _refuse("partner_income")
-        else:
+        if not unknown:
             partner = _whole(
                 "partner_income", facts.get("partner_income"), signed=capped
             )
@@ -229,4 +211,15 @@ def evaluate_iowa(federal, facts):
         ),
         additional_outputs=outputs,
     )
+    if unknown:
+        # Compare the lower bound for 41-145 with combined regular tax
+        # in thousandths of a dollar, before either rounding election.
+        income, base = lines["Adjusted"], max(0, lines["L4"])
+        limit = 32000 if senior else 13500
+        if income < 0 or (
+            (income > 0 or base > 0) and 43 * (income - limit) < 38 * base
+        ):
+            _refuse("partner_income")
+        if lines["Regular"] > 0:
+            readings.append("ia.41_145.no_partner_loss")
     return {key: lines[key] for key in outputs} | {"readings": tuple(readings)}
