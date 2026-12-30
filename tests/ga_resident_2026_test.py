@@ -175,3 +175,43 @@ def test_age_and_low_credit_relevance():
         evaluate_georgia(SINGLE | dict(w2_income=19999), facts)
     assert error.value.field == "low_credit"
     assert evaluate_georgia(SINGLE | dict(w2_income=20000), facts)
+
+
+@pytest.mark.parametrize("source", ["w2_income", "self_employment_income"])
+def test_earned_only_assumption(source):
+    """Earnings alone use a disclosed estimate until the age tier is supplied."""
+    f = SINGLE | {"w2_income": 0, source: 60000}
+    resident = dict(ordinary_resident=True)
+    omitted = evaluate_georgia(f, resident)
+    explicit = evaluate_georgia(f, FACTS)
+    assert "ga.retirement.filer_earned" in omitted["readings"]
+    assert "ga.retirement.filer_earned" not in explicit["readings"]
+    assert omitted["L23"] == explicit["L23"]
+    older = evaluate_georgia(f | dict(filer_65_or_older=True), resident)
+    assert "ga.retirement.filer_earned" not in older["readings"]
+    assert older["L23"] < omitted["L23"]
+    small = evaluate_georgia(f | {source: 3000}, resident | dict(low_credit=False))
+    assert "ga.retirement.filer_earned" not in small["readings"]
+
+
+def test_ownership_only_where_exclusion_can_change():
+    """Both unspecified adults have the same earned-income convention."""
+    f = SINGLE | dict(filing_status="Married/Joint")
+    resident = dict(ordinary_resident=True)
+    assert set(evaluate_georgia(f, resident)["readings"]) == {
+        "ga.retirement.filer_earned",
+        "ga.retirement.spouse_earned",
+    }
+    with pytest.raises(DevelopmentRefusalError) as error:
+        evaluate_georgia(f | dict(spouse_65_or_older=True), resident)
+    assert error.value.field == "filer_share.w2_income"
+
+
+@pytest.mark.parametrize(
+    "name", ["rental_income", "ordinary_dividends", "long_term_capital_gains"]
+)
+def test_unearned_needs_tier(name):
+    """The bounded earned convention never supplies a retirement or investment tier."""
+    with pytest.raises(DevelopmentRefusalError) as error:
+        evaluate_georgia(SINGLE | {name: 1000}, dict(ordinary_resident=True))
+    assert error.value.field == "filer_birth"

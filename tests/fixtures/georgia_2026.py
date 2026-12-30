@@ -16,7 +16,7 @@ from tests.fixtures.ordinary_lines_2026 import STATUS
 FEDERAL = set(
     """year filing_status num_dependents num_ctc_dependents num_eitc_children
 eitc_eligible filer_65_or_older spouse_65_or_older filer_blind spouse_blind
-w2_income ordinary_dividends taxable_interest tax_exempt_interest long_term_capital_gains
+w2_income self_employment_income rental_income ordinary_dividends taxable_interest tax_exempt_interest long_term_capital_gains
 ira_distributions taxable_ira_distributions pensions taxable_pensions
 social_security_benefits lived_with_spouse standard_or_itemized
 federal_itemized state_and_local_taxes""".split()
@@ -53,7 +53,7 @@ def _amount(field, value, *, whole=True):
     return amount
 
 
-def _adult(owner, facts, values, income):
+def _adult(owner, facts, values, income, *, earned_only, assumptions):
     key = owner + "_birth"
     birth = facts.get(key)
     band = owner + "_age_band"
@@ -61,13 +61,20 @@ def _adult(owner, facts, values, income):
     if birth is None:
         if not income and not facts.get("low_credit"):
             return 0, 0
-        if band not in facts:
+        if key in facts:
             _refuse(key)
-        if facts[band] not in ages:
-            _refuse(band)
-        age = ages[facts[band]]
-        if age == 65 and not values[owner + "_65_or_older"]:
-            _refuse(band)
+        if band in facts:
+            if facts[band] not in ages:
+                _refuse(band)
+            age = ages[facts[band]]
+            if (age == 65) != values[owner + "_65_or_older"]:
+                _refuse(band)
+        elif values[owner + "_65_or_older"]:
+            age = 65
+        elif earned_only:
+            age = 0
+        else:
+            _refuse(key)
     else:
         if band in facts:
             _refuse(band)
@@ -86,9 +93,21 @@ def _adult(owner, facts, values, income):
         return age, 0
     disability = owner + "_disability"
     onset = facts.get(disability)
+    if (
+        earned_only
+        and ((band not in facts and birth is None) or disability not in facts)
+        and not onset
+    ):
+        assumptions.append("ga.retirement." + owner + "_earned")
+    if earned_only and disability not in facts:
+        return age, 0
     if type(onset) is bool:
         return age, int(onset)
-    if type(onset) is not date or not birth <= onset <= date(2026, 1, 1):
+    if (
+        type(onset) is not date
+        or birth is None
+        or not birth <= onset <= date(2026, 1, 1)
+    ):
         _refuse(disability)
     return age, 1
 
@@ -121,6 +140,7 @@ def _owners(v, facts, joint):
     amounts = {
         key: _amount(key, v[key] if v[key] is not None else 0)
         for key in (
+            "rental_income",
             "ordinary_dividends",
             "long_term_capital_gains",
             "taxable_ira_distributions",
@@ -130,15 +150,22 @@ def _owners(v, facts, joint):
     amounts["bank_interest"] = Decimal(str(v["taxable_interest"])) - treasury
     amounts["other_muni"] = muni
     wages = _amount("w2_income", v["w2_income"], whole=False)
+    profit = _amount("self_employment_income", v["self_employment_income"])
+    if joint and profit:
+        _refuse("self_employment_income")
+    wages += profit
     shares = facts.get("filer_share", {})
     if type(shares) is not dict or set(shares) - {"w2_income", *amounts}:
         _refuse("filer_share")
+
+    assumptions = []
+    missing = []
 
     def split(key, total):
         if not joint:
             return total
         if total and key not in shares:
-            _refuse("filer_share." + key)
+            missing.append(key)
         a = _amount("filer_share." + key, shares.get(key, 0), whole=key != "w2_income")
         if a > total:
             _refuse("filer_share." + key)
@@ -147,20 +174,55 @@ def _owners(v, facts, joint):
     first = split("w2_income", wages)
     unearned = sum(split(k, x) for k, x in amounts.items())
     second = sum(amounts.values()) - unearned
-    age, disabled = _adult("filer", facts, v, first + unearned)
+    uncertain_pay = "w2_income" in missing
+    uncertain_other = any(k in amounts for k in missing)
+
+    def adult(owner, pay, investments):
+        if uncertain_pay:
+            pay = wages
+        if uncertain_other:
+            investments = sum(amounts.values())
+        return _adult(
+            owner,
+            facts,
+            v,
+            pay + investments,
+            earned_only=not investments,
+            assumptions=assumptions,
+        )
+
+    age, disabled = adult("filer", first, unearned)
     if joint:
-        age_b, disabled_b = _adult("spouse", facts, v, wages - first + second)
-    return dict(
-        AgeA=age,
-        AgeB=age_b,
-        DisabledA=disabled,
-        DisabledB=disabled_b,
-        WagesA=first,
-        WagesB=wages - first,
-        IncomeA=unearned,
-        IncomeB=second,
-        Treasury=treasury,
-        OtherMuni=muni,
+        age_b, disabled_b = adult("spouse", wages - first, second)
+
+    def cap(age, disabled):
+        return 65000 if age >= 65 else 35000 if age >= 62 or disabled else 0
+
+    limits = (cap(age, disabled), cap(age_b, disabled_b))
+    if missing and max(limits):
+        if uncertain_pay and (
+            not min(limits)
+            or wages > 5000
+            or wages + sum(amounts.values()) > min(limits)
+        ):
+            _refuse("filer_share.w2_income")
+        if uncertain_other and sum(amounts.values()) + min(wages, 5000) > min(limits):
+            _refuse("filer_share." + next(k for k in missing if k in amounts))
+    return (
+        assumptions,
+        missing,
+        dict(
+            AgeA=age,
+            AgeB=age_b,
+            DisabledA=disabled,
+            DisabledB=disabled_b,
+            WagesA=first,
+            WagesB=wages - first,
+            IncomeA=unearned,
+            IncomeB=second,
+            Treasury=treasury,
+            OtherMuni=muni,
+        ),
     )
 
 
@@ -213,7 +275,7 @@ def evaluate_georgia(federal, facts):
     }.items():
         if key in facts and facts[key] not in choices:
             _refuse(key)
-    fields = _owners(v, facts, joint)
+    assumptions, missing, fields = _owners(v, facts, joint)
     claim = facts.get("low_credit", False)
     if type(claim) is not bool:
         _refuse("low_credit")
@@ -251,7 +313,7 @@ def evaluate_georgia(federal, facts):
     )
     if lines["L8"] < 20000 and "low_credit" not in facts:
         _refuse("low_credit")
-    readings = []
+    readings = assumptions if lines["L23"] > 0 else []
     if any(
         birth and (birth.month, birth.day) == (1, 1)
         for birth in (facts.get("filer_birth"), facts.get("spouse_birth"))
@@ -263,4 +325,6 @@ def evaluate_georgia(federal, facts):
             readings.append(facts.get("credit_reading", "CREDIT_PER_SPOUSE"))
     if int(lines["L15c"]) > 0 and int(lines["L15c"]) * 499 % 10000 == 5000:
         readings.append(facts.get("rounding", "HALF_UP"))
-    return {k: lines[k] for k in LINES} | {"readings": tuple(readings)}
+    # If only the household exclusion is invariant, do not expose a made-up split.
+    omit = {"EarnedA", "EarnedB", "RetirementA", "RetirementB"} if missing else set()
+    return {k: lines[k] for k in LINES if k not in omit} | {"readings": tuple(readings)}
