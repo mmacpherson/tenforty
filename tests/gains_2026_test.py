@@ -131,10 +131,6 @@ def _request(loaded, row):
     )
 
 
-def _control(row):
-    return row["status"] == "M" and Decimal(row["W"]) > 640200
-
-
 def _prepared(loaded, facts, args):
     bound = SCALAR.bind(**args)
     bound.apply_defaults()
@@ -144,9 +140,7 @@ def _prepared(loaded, facts, args):
 @pytest.mark.parametrize(
     "row",
     ROWS,
-    ids=lambda r: (
-        "provisional-" + ("addback-control-" if _control(r) else "") + r["id"]
-    ),
+    ids=lambda r: "provisional-" + r["id"],
 )
 def test_preferential_lines(loaded, row):
     """Compare each populated line, the selected route and the prepared result."""
@@ -155,19 +149,11 @@ def test_preferential_lines(loaded, row):
     expected = dict(cells)
     assert len(cells) == len(expected)
     assert {"f1040_15", "f1040_16", "f1040_24a"} <= expected.keys()
-    if _control(row):
-        with pytest.raises(DevelopmentRefusalError) as refusal:
-            result_2026(loaded, facts, **args)
-        guard = "us_form_6251_SeparateAdjustment"
-        assert (refusal.value.stage, refusal.value.field) == ("evaluate", guard)
-        prepared = _prepared(loaded, facts, args)
-        prepared = replace(prepared, allow_nonzero=(*prepared.allow_nonzero, guard))
-    else:
-        prepared = _prepared(loaded, facts, args)
-        result = result_2026(loaded, facts, **args)
-        assert result.federal_total_tax == pytest.approx(
-            expected["f1040_24a"], abs=ABS, rel=0
-        )
+    prepared = _prepared(loaded, facts, args)
+    result = result_2026(loaded, facts, **args)
+    assert result.federal_total_tax == pytest.approx(
+        expected["f1040_24a"], abs=ABS, rel=0
+    )
     actual = _evaluate_prepared(
         loaded,
         prepared,
@@ -210,7 +196,7 @@ def test_preferential_lines(loaded, row):
 
 def test_gain_zip(loaded):
     """Mix statuses and both worksheet routes in the same batch."""
-    rows = [r for r in ROWS if not _control(r)]
+    rows = ROWS
     requests = [_request(loaded, r) for r in rows]
     frame = evaluate_returns_2026(
         loaded,
@@ -236,10 +222,6 @@ def test_gain_zip(loaded):
             dict(incentive_stock_option_gains=1500000.001),
             "incentive_stock_option_gains",
         ),
-        (
-            dict(filing_status="Married/Sep", w2_income=640200),
-            "us_form_6251_SeparateAdjustment",
-        ),
     ],
 )
 def test_invalid_gain(loaded, updates, field):
@@ -250,12 +232,6 @@ def test_invalid_gain(loaded, updates, field):
         long_term_capital_gains=10000,
         collectibles_gain=10000,
     )
-    if field == "us_form_6251_SeparateAdjustment":
-        facts = replace(
-            facts,
-            owners=WageOwners(640200),
-            ordinary=facts.ordinary | {"SpouseNotItemizing": True},
-        )
     with pytest.raises(DevelopmentRefusalError) as e:
         result_2026(loaded, facts, **(args | updates))
     assert e.value.field == field
@@ -343,11 +319,11 @@ def test_zero_gains_preserve_schedule_a(loaded, status, cents, taxes, other):
     assert result_2026(loaded, facts, **args) == result_2026(loaded, ordinary, **args)
 
 
-def test_gains_move_itemized_return_across_both_guards(loaded):
+def test_gains_move_itemized_return_across_thresholds(loaded):
     """A cent of LT gain can cross section 68 or the separate add-back threshold."""
     for status, wages, election, stage, field in [
         ("S", 640600, "Auto", "evaluate", "us_schedule_a_Over"),
-        ("M", 640200, "Standard", "evaluate", "us_form_6251_SeparateAdjustment"),
+        ("M", 640200, "Standard", None, None),
     ]:
         facts, args = _request(
             loaded,
@@ -368,6 +344,9 @@ def test_gains_move_itemized_return_across_both_guards(loaded):
             result_2026(loaded, facts, **(args | dict(long_term_capital_gains=0.01)))
             args["state_and_local_taxes"] = Decimal("0.01")
         result_2026(loaded, facts, **args)
+        if status == "M":
+            result_2026(loaded, facts, **(args | dict(long_term_capital_gains=0.01)))
+            continue
         with pytest.raises(DevelopmentRefusalError) as err:
             result_2026(loaded, facts, **(args | dict(long_term_capital_gains=0.01)))
         assert (err.value.stage, err.value.field) == (stage, field)

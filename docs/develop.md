@@ -483,13 +483,11 @@ Schedule 1-A amounts, qualified dividends, short-term gains and the two
 special-rate amounts retain the $1.25 million magnitude limit pending
 separate high-amount evidence.
 
-For married separate returns, the graph computes Form 6251 line 4
-before the separate adjustment. Above $640,200 the provisional addition
-is positive and evaluation refuses at `us_form_6251_SeparateAdjustment`.
-The tie is admitted. This test uses the chosen deduction, its AMT
-adjustments, Schedule 1-A, deductible half of SE tax and QBI.
-Higher separate-return add-backs and supplied premium tax credit
-repayments are worksheet controls.
+For married separate returns, [Form 6251 line 4](https://www.irs.gov/pub/irs-pdf/i6251.pdf#page=9)
+adds 50% of the excess over $640,200, capped at $70,100. The subtotal
+uses the chosen deduction, its AMT adjustments, Schedule 1-A, deductible
+half of SE tax and QBI. Supplied premium tax credit repayments are
+worksheet controls.
 
 Use `ItemizedFacts` with `eitc_eligible=False` for the
 [private Schedule A cases](../tests/fixtures/itemized-2026/evidence.md).

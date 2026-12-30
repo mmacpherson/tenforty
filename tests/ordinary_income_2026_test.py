@@ -85,12 +85,11 @@ def test_ordinary_lines(loaded, row):
     provisional = bool(row.get("PROV_f1040_24a"))
     if provisional:
         assert not expected["f1040_24a"]
-        with pytest.raises(DevelopmentRefusalError) as refusal:
-            result_2026(loaded, facts, **args)
-        guard = "us_form_6251_SeparateAdjustment"
-        assert (refusal.value.stage, refusal.value.field) == ("evaluate", guard)
         prepared = _prepare_case(loaded, facts, args)
-        prepared = replace(prepared, allow_nonzero=(*prepared.allow_nonzero, guard))
+        result = result_2026(loaded, facts, **args)
+        assert result.federal_total_tax == pytest.approx(
+            float(expected["prov_f1040_24a"]), abs=ABS, rel=0
+        )
     elif args["schedule_1_income"] < 0:
         prepared = _control(
             loaded, facts, args, "schedule_1_income", "us_schedule_1_L8z"
