@@ -114,7 +114,28 @@ gaForm500_2025 = form "ga_500" 2025 $ do
       half = one .*. rate 0.5
   tax <- cell "L16" (ifTrue down (ifPos (raw .-. whole .-. half) (whole .+. one) whole) (roundE raw))
   credit <- cell "L19" (ifPos item (smallerOf tax (dollars 300 .+. joint (ifTrue perReturn zero (dollars 300)))) zero)
-  liability <- cell "L23" (tax .-. credit)
+  -- IT-511 pp. 17 and 35. The worksheet counts natural and adopted children.
+  claim <- flag "LowClaim" "low_income_credit" "Claim Georgia line 17 on time as an eligible resident, neither claimable on another return nor incarcerated" allRows
+  claimed <- given "ClaimGiven" "low_income_credit" "low_credit_supplied" allRows
+  children <- stateFact CountUnit "Children" "low_credit_children" "Natural and legally adopted dependent children for line 17, excluding unborn children" allRows False source
+  separateLimit <- money "JointLimit" "low_credit_joint_limit" "Available Georgia line 17 credit under the joint-return limit" (policies [MarriedSeparate])
+  let unit lower value = ifGte agi (dollars lower) (dollars value)
+      lowRate = unit 20000 0 (unit 15000 5 (unit 10000 8 (unit 8000 14 (unit 6000 20 (dollars 26)))))
+      active = ifTrue claim (smallerOf lowRate (tax .-. credit)) zero
+      senior older anniversary = ifTrue older (ifTrue anniversary zero one) zero
+      adults = sumOf [one, joint one, senior olderA anniversaryA, joint (senior olderB anniversaryB)]
+  _ <- cell "AvailableChildren" (roundE (floorE (exemptions .*. rate 0.00025)))
+  bound "ga_children_bound" "Children" "AvailableChildren" "The line 17 child count cannot exceed the number of Georgia dependents."
+  needed "low_credit_children" "ga.low_children" allFilingStatuses "NeedChildren" (smallerOf active exemptions) "State the number of Georgia dependents who are natural or legally adopted children."
+  needed "low_credit_joint_limit" "ga.low_limit" [MarriedSeparate] "NeedLimit" active "A separate return must apply the available joint Georgia credit limit."
+  count <- cell "L17a" (ifTrue claim (adults .+. asDollars children) zero)
+  each <- cell "L17b" (ifTrue claim lowRate zero)
+  let low = count .*. (each ./. one)
+  allowedLow <- cell "L17c" (ifPos (separate one) (smallerOf low separateLimit) low)
+  liability <- cell "L23" (tax `subtractNotBelowZero` (credit .+. allowedLow))
+  _ <- cell "ReportLow" (ifPos claimed zero (yes (smallerOf lowRate liability)))
+  reportedWhenLine "ga.low_income_credit.not_claimed" "state_facts.GA.low_income_credit" "ReportLow" False "Georgia line 17 is left out. With federal AGI below $20,000 an eligible resident can claim the low-income credit with state_facts.GA(low_income_credit=True)."
+
   let assumed cap age disability = ifPos cap zero (ifPos (smallerOf age disability) zero one)
       report cap age disability payAmount = ifPos liability (ifPos payAmount (assumed cap age disability) zero) zero
   _ <- cell "ReportA" (report first statedA answerA (ifPos hasPay pay earned))
@@ -133,4 +154,4 @@ gaForm500_2025 = form "ga_500" 2025 $ do
   publicOutput "state_adjusted_gross_income" "L10"
   publicOutput "state_taxable_income" "L15c"
   publicOutput "state_total_tax" "L23"
-  outputs ["L8", "L9", "L10", "L11", "L12a", "L12b", "L12c", "L14", "L15c", "L16", "L19", "L23"]
+  outputs ["L8", "L9", "L10", "L11", "L12a", "L12b", "L12c", "L14", "L15c", "L16", "L17a", "L17b", "L17c", "L19", "L23"]

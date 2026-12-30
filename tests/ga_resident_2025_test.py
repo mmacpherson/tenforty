@@ -225,3 +225,33 @@ def test_wage_batch_assumptions():
         assert {json.loads(r)["id"] for r in result["assumptions"].to_list()[i]} == {
             a.id for a in scalar.assumptions
         }
+
+
+def test_low_credit_choice():
+    """Disclose an omitted claim only where a positive balance could change."""
+    key = "ga.low_income_credit.not_claimed"
+    f = dict(year=2025, w2_income=15000)
+    omitted = _run(f, {})
+    assert key in {a.id for a in omitted.assumptions}
+    declined = _run(f, dict(low_income_credit=False))
+    assert key not in {a.id for a in declined.assumptions}
+    assert omitted.state_total_tax == declined.state_total_tax
+    assert (
+        _run(f, dict(low_income_credit=True)).state_total_tax < omitted.state_total_tax
+    )
+    for amount in (0, 20000):
+        assert key not in {
+            a.id for a in _run(f | dict(w2_income=amount), {}).assumptions
+        }
+
+
+def test_low_credit_claim_facts():
+    """Child status and a separate filer's joint credit limit can change line 17."""
+    f = dict(year=2025, w2_income=19999)
+    claim = dict(low_income_credit=True)
+    with pytest.raises(tf.UnsupportedInputError) as error:
+        _run(f | dict(num_dependents=1), claim)
+    assert error.value.identifier == "state_facts.GA.low_credit_children"
+    with pytest.raises(tf.UnsupportedInputError) as error:
+        _run(f | dict(filing_status="Married/Sep"), claim | dict(spouse_itemizes=False))
+    assert error.value.identifier == "state_facts.GA.low_credit_joint_limit"

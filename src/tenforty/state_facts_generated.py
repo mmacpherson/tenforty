@@ -44,6 +44,9 @@ class GA(StateFacts):
     use_federal_salt: bool | None = None
     one_itemizer_credit: bool | None = None
     drop_half_dollar: bool | None = None
+    low_income_credit: bool | None = None
+    low_credit_children: int | None = None
+    low_credit_joint_limit: float | None = None
 
 
 class IL(StateFacts):

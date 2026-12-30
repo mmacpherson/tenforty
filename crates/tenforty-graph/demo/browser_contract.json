@@ -20,8 +20,8 @@
         "generated_by": "resolveForms",
         "schema_version": 3,
         "year": 2025,
-        "sha256": "1c4cbd9b6d831f197507efb8531a26628b8dd6c1f89bf8627f7f38e5d25bd281",
-        "manifest_sha256": "68218070be9699286e49ed49b30281c5b3d81c9a4dcafc12ef7613334e4fe8b2"
+        "sha256": "d57526e499ce343115c85ff4fb3f24927b91357a952e5b3e032f44f289610621",
+        "manifest_sha256": "d8cfe89f4e9374ca2310b152bea98767794fc625aca6634a97f75f23bd2e2d2d"
       }
     }
   },
@@ -992,11 +992,38 @@
               "head_of_household",
               "qualifying_widow"
             ]
+          },
+          {
+            "field": "state_facts.GA.low_credit_children",
+            "description": "State the number of Georgia dependents who are natural or legally adopted children.",
+            "unless_standard": false,
+            "inputs": [],
+            "node": "ga_500_NeedChildren",
+            "statuses": [
+              "single",
+              "married_joint",
+              "married_separate",
+              "head_of_household",
+              "qualifying_widow"
+            ]
+          },
+          {
+            "field": "state_facts.GA.low_credit_joint_limit",
+            "description": "A separate return must apply the available joint Georgia credit limit.",
+            "unless_standard": false,
+            "inputs": [],
+            "node": "ga_500_NeedLimit",
+            "statuses": ["married_separate"]
           }
         ]
       },
       "reported_assumptions": {
         "2025": [
+          {
+            "id": "ga.low_income_credit.not_claimed",
+            "node": "ga_500_ReportLow",
+            "text": "Georgia line 17 is left out. With federal AGI below $20,000 an eligible resident can claim the low-income credit with state_facts.GA(low_income_credit=True)."
+          },
           {
             "id": "ga.retirement.anniversary",
             "node": "ga_500_ReportAge",

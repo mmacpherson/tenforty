@@ -3502,7 +3502,7 @@ DECLARATIONS_BY_YEAR = {
     }
   },
   "2025": {
-    "manifest_sha256": "68218070be9699286e49ed49b30281c5b3d81c9a4dcafc12ef7613334e4fe8b2",
+    "manifest_sha256": "d8cfe89f4e9374ca2310b152bea98767794fc625aca6634a97f75f23bd2e2d2d",
     "forms": {
       "AZ": {
         "form": "az_140",
@@ -4578,6 +4578,125 @@ DECLARATIONS_BY_YEAR = {
               "Raw"
             ],
             "unit": "Bool",
+            "whole_dollars": false
+          },
+          {
+            "description": "Claim Georgia line 17 on time as an eligible resident, neither claimable on another return nor incarcerated",
+            "field": "low_income_credit",
+            "kind": "state",
+            "node": "ga_500_LowClaim_low_income_credit",
+            "policies": [
+              {
+                "absence": "zero",
+                "status": "Single"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Joint"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Sep"
+              },
+              {
+                "absence": "zero",
+                "status": "Head_of_House"
+              },
+              {
+                "absence": "zero",
+                "status": "Widow(er)"
+              }
+            ],
+            "presence_node": "ga_500_ClaimGiven",
+            "source": "https://dor.georgia.gov/document/document/2025-it-511-individual-income-tax-booklet/download",
+            "surfaces": [
+              "Python",
+              "Raw"
+            ],
+            "unit": "Bool",
+            "whole_dollars": false
+          },
+          {
+            "description": "Natural and legally adopted dependent children for line 17, excluding unborn children",
+            "field": "low_credit_children",
+            "kind": "state",
+            "node": "ga_500_Children",
+            "policies": [
+              {
+                "absence": "zero",
+                "status": "Single"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Joint"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Sep"
+              },
+              {
+                "absence": "zero",
+                "status": "Head_of_House"
+              },
+              {
+                "absence": "zero",
+                "status": "Widow(er)"
+              }
+            ],
+            "required_when": [
+              {
+                "concepts": [],
+                "description": "State the number of Georgia dependents who are natural or legally adopted children.",
+                "id": "ga.low_children",
+                "line": "ga_500_NeedChildren",
+                "statuses": [
+                  "Single",
+                  "Married/Joint",
+                  "Married/Sep",
+                  "Head_of_House",
+                  "Widow(er)"
+                ],
+                "unless_standard": false
+              }
+            ],
+            "source": "https://dor.georgia.gov/document/document/2025-it-511-individual-income-tax-booklet/download",
+            "surfaces": [
+              "Python",
+              "Raw"
+            ],
+            "unit": "Count",
+            "whole_dollars": false
+          },
+          {
+            "description": "Available Georgia line 17 credit under the joint-return limit",
+            "field": "low_credit_joint_limit",
+            "kind": "state",
+            "node": "ga_500_JointLimit",
+            "nonnegative_public_amount": true,
+            "policies": [
+              {
+                "absence": "zero",
+                "status": "Married/Sep"
+              }
+            ],
+            "required_when": [
+              {
+                "concepts": [],
+                "description": "A separate return must apply the available joint Georgia credit limit.",
+                "id": "ga.low_limit",
+                "line": "ga_500_NeedLimit",
+                "statuses": [
+                  "Married/Sep"
+                ],
+                "unless_standard": false
+              }
+            ],
+            "source": "https://dor.georgia.gov/document/document/2025-it-511-individual-income-tax-booklet/download",
+            "surfaces": [
+              "Python",
+              "Raw"
+            ],
+            "unit": "Dollars",
             "whole_dollars": false
           }
         ]
