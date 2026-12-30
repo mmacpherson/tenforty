@@ -2154,11 +2154,21 @@ def state_eic_notice(row: FactRow, *, undetermined: bool) -> Assumption:
         text = f"state_total_tax excludes the refundable earned income credit on {form} line {line}."
         if caveat:
             text += " " + caveat
+        if row.state == "NJ" and row.status == "Married/Sep":
+            text += (
+                " A separate filer must have a qualifying child who lived with "
+                "them for more than half the year and must have lived apart from "
+                "their spouse for the last six months. A separation document "
+                "and separate households at year end alone do not qualify."
+            )
     if undetermined:
         text += (
             " The federal credit is undetermined. Supply eitc_eligible and, if eligible, "
-            "num_eitc_children to determine the federal amount."
+            "num_eitc_children"
         )
+        if row.state == "NJ" and row.status == "Married/Sep":
+            text += " and any missing separation facts"
+        text += " to determine the federal amount."
     return Assumption(
         id=ident,
         state=row.state,
