@@ -46,7 +46,7 @@ GUIDANCE = (
     "Vary one federal dollar input, holding other arguments fixed, for total_tax or a determined federal dollar field or bracket. "
     "Try the supplied cent first, then sample $0 through $2,097,152 within input constraints and bisect the first sampled crossing. If none appears, refine both sides of sampled peaks and troughs nearest the target. "
     "Return the first hit found within 0.000001 of the public output. Credits can make tax fall and other solutions may exist. "
-    "Adjacent cents skipping the target raise bracket_exhausted with both neighbours or on_step='closer' selects the nearer output (lower income on ties). "
+    "Use on_step='closer' for the nearer output (lower income on ties). Below $100,000 of taxable income the Tax Table often skips targets. The default raises bracket_exhausted with both neighbours. "
     "Refused probes have no sign. Search each admissible side separately, up to 128 evaluations including replay. If no answer is found, report the first refusal. Use with_assumptions=True for records."
 )
 
@@ -385,7 +385,7 @@ def solve(
             for p in ends
         ]
         raise GraphSolverError(
-            f"{output} skips {target} between {axis} {step[0][0]:.2f} ({step[0][1]}) and {step[1][0]:.2f} ({step[1][1]}). Another input may hit it. Pass on_step='closer' for the closer neighbour.",
+            f"Pass on_step='closer' for the nearer result. The Tax Table often skips targets below $100,000 of taxable income. {output} skips {target} between {axis} {step[0][0]:.2f} ({step[0][1]}) and {step[1][0]:.2f} ({step[1][1]}). Another input may hit it.",
             code="bracket_exhausted",
             stage="solve",
             details=details,

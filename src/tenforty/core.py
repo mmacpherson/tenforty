@@ -4073,8 +4073,9 @@ def solve_for_income(
     fails, the first refusal keeps its code, axis and income. Inspect
     refusals in the detailed result for skipped trials. Replay the public output
     and compare its decimal value within SOLVE_TOLERANCE.
-    Adjacent cents skipping the target raise bracket_exhausted with both
-    neighbours or on_step="closer" returns the closer one (lower on ties).
+    Use on_step="closer" for the nearer result (lower income on ties).
+    Below $100,000 of taxable income the Tax Table often skips targets.
+    The default raises bracket_exhausted with both neighbours.
     A plain success emits ProvisionalSolveWarning for draft IRS guidance.
     Pass with_assumptions=True in 2026 for ProvisionalSolveResult with
     assumptions, step_assumptions, search_range and sampled inputs instead.

@@ -13,7 +13,7 @@ from tenforty.models import Assumption, separate_parent_route
 class Rule:
     """One omission decision, keyed to the fact named in the brief."""
 
-    source: str
+    question: str
     treatment: str
     parameters: str = ""
     scope: str = ""
@@ -90,89 +90,89 @@ def _eic(v, estimate):
 
 RULES = {
     "route": Rule(
-        "Scalar contract",
+        "Which year and state, if any, should the estimate cover?",
         "Select 2026 explicitly. Use auto or graph. Optional state estimates cover AK, FL, NV, SD, TN, TX, WA and WY only. Omit state detail and adjustments. OTS is unavailable. All three error policies preserve support refusals. Unvalidated opt-in cannot enable a state or year.",
         "year state backend state_facts state_adjustment allow_unvalidated on_error",
         departure=True,
     ),
     "status": Rule(
-        "Residency, community allocation and qualifying status",
+        "Which filing status applies to your full-year resident return?",
         "Estimate a full-year resident return with the stated filing status and amounts already allocated. Omitted status means Single.",
         "filing_status",
         "ResidentAllYear StatusVerified StatusAndStandardDeductionVerified NoCommunityAllocation",
     ),
     "scope": Rule(
-        "Care, HSA, saver, repayments and other credits",
-        "Exclude additional income, adjustments, AMT preferences, repayments, care, HSA, saver and other unmodeled taxes and credits. Dependent exemptions have no federal effect.",
+        "How much taxable interest, tax-exempt interest and incentive stock option income do you have?",
+        "Exclude additional income, adjustments, AMT preferences, repayments, care, HSA, saver and other unmodeled taxes and credits. Leave dependent_exemptions at zero for 2026.",
         "dependent_exemptions taxable_interest tax_exempt_interest incentive_stock_option_gains",
         "NoOtherIncomeOrAdjustments NoOtherAMTItems NoCreditsBeyondAgeOrOtherTaxes",
     ),
     "charity": Rule(
-        "Non-itemizer charity, new line 12f",
+        "Are you claiming a charitable deduction without itemizing?",
         "The standard deduction estimate excludes charitable contributions on line 12f. A known claim requires a separate calculation.",
         scope="NoLine12fCharity",
         decided=True,
     ),
     "components": Rule(
-        "Non-tax components before section 68",
+        "Have you applied each deduction's own limits before the overall limit?",
         "The estimate uses the supplied regular and AMT amounts after component limits and before section 68. Returns needing the overall reduction remain outside scope.",
         scope="BeforeSection68 NonTaxAmountsNetOfComponentLimits",
         decided=True,
         departure=True,
     ),
     "participation": Rule(
-        "Active business and material participation",
+        "Did each business owner materially participate?",
         "The estimate models each Schedule C owner as materially participating for the active QBI minimum and the Form 8960 line 4b exclusion.",
         scope="MaterialParticipation",
         decided=True,
     ),
     "elections": Rule(
-        "Nonstandard benefit or investment election",
+        "Did you elect special treatment for lump-sum benefits or investment interest?",
         "The estimate uses current-year benefits and ordinary investment treatment. It excludes a lump-sum benefit election and a Form 4952 election.",
         scope="NetSSA1099NoRepaymentOrLumpSumElection NoWorksheetExclusionsOrSpecialAdjustments",
         decided=True,
     ),
     "medicare": Rule(
-        "Box 5",
+        "What are your total W-2 box 1 wages, and do your box 5 Medicare wages match?",
         "Use household box 1 as total box 5. The model needs only their totals for Medicare tax.",
         "w2_income",
     ),
     "owners": Rule(
-        "Joint earnings and covered wages",
+        "How much business profit or loss and Social Security wages belong to each spouse?",
         "One Schedule SE on unsplit profit. Count capped wages for a nonjoint owner and no covered wages for an unsplit joint business. With a split and wages, require each owner's box 3 plus box 7 total across employers. With zero wages omitted amounts are zero. Each Schedule SE applies its own wage base. A sole nonzero profit or loss identifies its owner.",
         "self_employment_income filer_self_employment_income spouse_self_employment_income filer_social_security_wages spouse_social_security_wages",
         "CoveredWagesEqualCappedBox1",
         apply=_owners,
     ),
     "payroll": Rule(
-        "Boxes 4 and 6 and ACTC eligibility",
+        "Do you need a refund estimate or the refundable child credit?",
         "Leave line 28 undetermined. Do not estimate payroll withholding or a refund.",
     ),
     "deduction": Rule(
-        "MFS spouse itemizes, spouse age or blindness eligibility",
+        "Which deduction will you take, and who qualifies for the extra age or blindness amounts?",
         "Auto compares deduction amounts and takes Standard on ties. Separate filers must choose Itemized if required. Otherwise assume Standard available. The estimate treats the age and blindness flags as qualifying boxes.",
         "standard_or_itemized filer_65_or_older spouse_65_or_older filer_blind spouse_blind",
         "SpouseNotItemizing SpouseNoGrossIncomeNotFilingNotClaimable",
     ),
     "living": Rule(
-        "Living arrangement on M",
+        "If filing separately, did you live with your spouse at any time during the year?",
         "Require lived_with_spouse for positive benefits or a contingent age credit on separate returns.",
         "lived_with_spouse",
     ),
     "children": Rule(
-        "CTC subset, ages and IDs",
+        "How many dependents do you claim, and how many qualify for the child tax credit?",
         "Count all dependents as qualifying children when the subset is omitted. The remainder qualifies for ODC. Neither count determines EIC.",
         "num_dependents num_ctc_dependents",
         apply=_children,
     ),
     "eic": Rule(
-        "EIC eligibility and child count",
+        "Are you eligible for the earned income credit, how many children qualify, and if filing separately which separation test applies?",
         "Use the independent EIC child count, capped at three only for table lookup. True covers the other eligibility rules, including childless Rule 11. Separate filers need a qualifying child and either different main homes throughout July to December or a qualifying document and separate households at year end. A decisive bar gives zero. Leave line 27a undetermined when a missing answer could change it.",
         "eitc_eligible num_eitc_children apart_last_six_months separation_agreement_or_decree separate_homes_at_year_end",
         apply=_eic,
     ),
     "rent": Rule(
-        "Rental participation, losses, investment expenses and signed other income",
+        "How much allowed rental income or loss and other Schedule 1 income do you have?",
         "Use allowed net passive rent with no investment expenses. Other income is outside investment income. Refuse potential excess business losses without the Form 461 classification.",
         "rental_income schedule_1_income",
         "PassiveRentAndNoInvestmentExpenses OtherIncomeIsNoninvestment SignedLine9Verified",
@@ -180,12 +180,12 @@ RULES = {
         departure=True,
     ),
     "other_earnings": Rule(
-        "Schedule 1 line 9 and EIC earned income",
+        "Does your other income include earnings?",
         "The other income total does not identify earnings. Leave line 27a undetermined when EIC would otherwise be calculated. Keep the nonrefundable credit and total tax.",
         departure=True,
     ),
     "business": Rule(
-        "Business qualification, loss carryovers and SSTB",
+        "Is the business a specified service trade or business, and what wages and property qualify for the business deduction?",
         "Use domestic regular-method Schedule C with allowed losses, no carryovers and supplied expensed wages and qualified basis. Require explicit SSTB status for positive QBI above the income threshold. Refuse two businesses requiring 8995-A.",
         "qbi_is_sstb qbi_w2_wages qbi_ubia",
         "DomesticNonfarm RegularSEMethod LossesFullyAllowed NoOtherQBIOrCarryovers NoBusinessWagesOrUBIA VerifiedBusinessWagesAlreadyExpensed VerifiedQualifiedPropertyBasis NoQBIOrCarryovers AcceptDraft8995 AcceptDraft8995A",
@@ -193,31 +193,31 @@ RULES = {
         departure=True,
     ),
     "gains": Rule(
-        "Gain character, carryovers and AMT basis",
+        "What dividends and capital gains do you have, including qualified dividends and special-rate gains?",
         "Use final eligible components and equal AMT basis without Form 4952 adjustments. Total dividends include the qualified portion.",
         "ordinary_dividends qualified_dividends short_term_capital_gains long_term_capital_gains collectibles_gain unrecaptured_section_1250_gain",
         "EligibleQualifiedDividends FinalScheduleDComponents NoForm4952OrBasisDifference AcceptDraftGainWorksheets",
     ),
     "salt": Rule(
-        "SALT exclusions, legacy AMT split",
+        "What state and local taxes and other deductions would you claim if you itemized?",
         "No excluded income added to SALT MAGI. Allow the legacy non-tax total equally for AMT unless a structured split is supplied instead.",
         "federal_itemized itemized_deductions state_and_local_taxes",
         "NoSALTExclusions AcceptDraftScheduleA",
     ),
     "distribution": Rule(
-        "Taxable distribution portions, early tax, disability, Schedule R line 13b",
+        "What benefits and distributions did you receive, and how much of each IRA distribution and pension is taxable?",
         "Require taxable portions for positive distributions. Estimate qualified plans with rollover or basis recovery, no additional distribution taxes, no disability wages or credit and zero Schedule R line 13b.",
         "ira_distributions taxable_ira_distributions pensions taxable_pensions unemployment_compensation social_security_benefits",
         "UntaxedIRAIsRolloverOrBasis UntaxedPensionIsCodeCostRecovery QualifiedPlansOnly NoEarlyDistributionTax NoMissedDistributionTax NoPreRetirementDisabilityPension NoOtherScheduleRExclusions AgeRouteOnlyNoDisabilityCredit NoDisabilityOrNontaxableBenefits",
     ),
     "qualified": Rule(
-        "Scalar contract, Schedule 1-A",
+        "How much eligible tip income, overtime pay and vehicle loan interest do you have?",
         "Use qualified amounts only. Tips and overtime are included in wages.",
         "qualified_tips qualified_overtime vehicle_loan_interest",
         "AmountsEligibleAndFullyAllowed",
     ),
     "claim": Rule(
-        "Lift 5 dependent screen",
+        "Can another taxpayer claim you or your spouse as a dependent?",
         "Claimable flags default to false. Refuse joint claims by either spouse, surviving spouse claims and claimable unearned income over $2,700. Claimable with benefits, other income or ISO also awaits evidence.",
         "filer_claimable_as_dependent spouse_claimable_as_dependent",
         "NotClaimable ClaimableStatusVerified",
@@ -417,8 +417,15 @@ class Estimate:
                     if values["spouse_65_or_older"]
                     else "spouse_blind",
                 )
-        if values["standard_or_itemized"] != "Standard":
-            item = values["federal_itemized"]
+        item = values["federal_itemized"]
+        if values["standard_or_itemized"] == "Standard":
+            if (
+                values["state_and_local_taxes"]
+                or values["itemized_deductions"]
+                or (item and (item.regular_tax or item.amt))
+            ):
+                report("ignored_itemized", "standard_or_itemized")
+        else:
             if values["itemized_deductions"] or (
                 item and (item.regular_tax or item.amt)
             ):
@@ -464,6 +471,10 @@ class Estimate:
 
 
 DISCLOSURES = {
+    "ignored_itemized": (
+        "federal.form_1040.line_12e.itemized_amounts_unused",
+        "The Standard election leaves the supplied itemized amounts out of the calculation. Choose Auto to compare deductions or Itemized to use those amounts.",
+    ),
     "participation": (
         "federal.form_8995.line_16.material_participation",
         RULES["participation"].treatment,

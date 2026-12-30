@@ -561,7 +561,10 @@ class TaxReturnInput(BaseModel):
     """The state facts active for this return (tenforty.state_facts), set by the
     public API after validation; read by the graph backend's fact lowerings."""
 
-    year: OTSYear | FederalYear = OTSYear.YEAR_2025
+    year: OTSYear | FederalYear = Field(
+        default=OTSYear.YEAR_2025,
+        description="Tax year 2018 through 2026. Every 2026 estimate is provisional pending final IRS guidance.",
+    )
     state: OTSState = OTSState.NONE
     filing_status: OTSFilingStatus = OTSFilingStatus.SINGLE
     num_dependents: int = Field(
@@ -575,7 +578,7 @@ class TaxReturnInput(BaseModel):
             "num_ctc_dependents) or gets the $500 credit for other dependents "
             "(Schedule 8812 lines 6-7). Both credits share the phase-out and the "
             "tax-liability limit, and together are federal_child_tax_credit (Form "
-            "1040 line 19). Applied for 2023-2025 on the OTS backend and 2024-2025 "
+            "1040 line 19). Applied for 2023-2025 on the OTS backend and 2024-2026 "
             "on the graph backend; for 2018-2022 OTS reads the count but applies "
             "neither credit. Not modeled: the refundable additional child tax "
             "credit (a payment, not part of total tax) and the dependent care "
@@ -612,7 +615,7 @@ class TaxReturnInput(BaseModel):
             "How many of num_dependents are qualifying children for the federal "
             "child tax credit: under 17 at the end of the year, each with a valid "
             "SSN, and meeting the qualifying-child tests (Schedule 8812 line 4; "
-            "$2,000 each for 2024, $2,200 for 2025). Unset means every dependent "
+            "$2,000 each for 2024, $2,200 for 2025 and 2026). Unset means every dependent "
             "is one. Set it lower when some dependents only get the $500 credit "
             "for other dependents: children 17 or older (including students), "
             "dependents without an SSN valid for employment (e.g. with an ITIN or "
@@ -834,7 +837,7 @@ class TaxReturnInput(BaseModel):
             "Rate Gain Worksheet's netting of losses is not modeled. Other "
             "sources of 28% rate gain (the section 1202 exclusion, 1099-DIV "
             "box 2d, Schedule K-1, Form 2439) are not inputs. Computed by the "
-            "federal graph for 2024-2025 only: OTS refuses a positive amount in "
+            "federal graph for 2024-2026 only: OTS refuses a positive amount in "
             "every year (its Schedule D Tax Worksheet is wrong for it, or in "
             "2020-2021 has not been enabled). States do not "
             "apply their own treatment of collectibles; states that start from "
@@ -856,7 +859,7 @@ class TaxReturnInput(BaseModel):
             "the ordinary rates up to the top of the 24% bracket and at 25% "
             "above it, and at 25% on Form 6251 lines 35-37 for the AMT. The "
             "limits and refusals of collectibles_gain apply. Computed by the "
-            "federal graph for 2024-2025 only: OTS refuses a positive amount in "
+            "federal graph for 2024-2026 only: OTS refuses a positive amount in "
             "every year (it never computes the AMT's 25% tier, and before 2020 "
             "has no line for it)."
         ),
@@ -877,14 +880,25 @@ class TaxReturnInput(BaseModel):
             "The PA graph enters it the same way. On a Married/Joint return this "
             "household total is figured as one Schedule SE; pass "
             "filer_self_employment_income and spouse_self_employment_income "
-            "instead to figure one Schedule SE for each spouse (2024-2025, graph "
+            "instead to figure one Schedule SE for each spouse (2024-2026, graph "
             "backend), with which the PA graph also figures line 4 per spouse. "
             "A nonzero value cannot be combined with that pair."
         ),
     )
-    qbi_w2_wages: float = Field(default=0.0, ge=0.0)
-    qbi_ubia: float = Field(default=0.0, ge=0.0)
-    qbi_is_sstb: bool = False
+    qbi_w2_wages: float = Field(
+        default=0.0,
+        ge=0.0,
+        description="W-2 wages paid by the business for the qualified business income deduction.",
+    )
+    qbi_ubia: float = Field(
+        default=0.0,
+        ge=0.0,
+        description="Unadjusted basis immediately after acquisition of qualified business property.",
+    )
+    qbi_is_sstb: bool = Field(
+        default=False,
+        description="Is this a specified service trade or business? In 2026 give an explicit answer when positive business income above the threshold requires it.",
+    )
     rental_income: float = Field(
         default=0.0,
         description=(
@@ -981,13 +995,13 @@ class TaxReturnInput(BaseModel):
         default=0.0,
         ge=0.0,
         description=(
-            "Qualified tips already included in w2_income (W-2 box 7), for the 2025 "
+            "Qualified tips already included in w2_income (W-2 box 7), for the 2025 and 2026 "
             "Schedule 1-A Part II deduction: up to $25,000, reduced by $100 per whole "
             "$1,000 of modified AGI over $150,000 ($300,000 married filing jointly); "
             "married filing separately cannot claim it. The deduction enters Form "
             "1040 line 13b, below AGI, with the standard or itemized deduction. "
             "Eligibility (a listed tipped occupation, valid SSN, not an SSTB) is the "
-            "caller's fact. Self-employed tips are not modeled. 2025 only; a nonzero "
+            "caller's fact. Self-employed tips are not modeled. 2025 and 2026. A nonzero "
             "value for an earlier year raises ValueError."
         ),
     )
@@ -997,10 +1011,10 @@ class TaxReturnInput(BaseModel):
         description=(
             "Qualified overtime compensation already included in w2_income: the FLSA "
             "section 7 premium above the regular rate, not the whole overtime pay. "
-            "For the 2025 Schedule 1-A Part III deduction: up to $12,500 ($25,000 "
+            "For the 2025 and 2026 Schedule 1-A Part III deduction: up to $12,500 ($25,000 "
             "married filing jointly), reduced by $100 per whole $1,000 of modified "
             "AGI over $150,000 ($300,000 MFJ); married filing separately cannot "
-            "claim it. Enters Form 1040 line 13b. 2025 only; a nonzero value for an "
+            "claim it. Enters Form 1040 line 13b. 2025 and 2026. A nonzero value for an "
             "earlier year raises ValueError."
         ),
     )
@@ -1011,10 +1025,10 @@ class TaxReturnInput(BaseModel):
             "Qualified passenger vehicle loan interest paid (Schedule 1-A line 23, "
             "the column (iii) total: loans after 2024 for a new, US-assembled "
             "personal-use vehicle, net of any interest deducted on Schedule C, E or "
-            "F). For the 2025 Schedule 1-A Part IV deduction: up to $10,000, reduced "
+            "F). For the 2025 and 2026 Schedule 1-A Part IV deduction: up to $10,000, reduced "
             "by $200 per $1,000 (or part of $1,000) of modified AGI over $100,000 "
             "($200,000 married filing jointly). Married filing separately may claim "
-            "it. Enters Form 1040 line 13b. 2025 only; a nonzero value for an "
+            "it. Enters Form 1040 line 13b. 2025 and 2026. A nonzero value for an "
             "earlier year raises ValueError."
         ),
     )
@@ -1022,11 +1036,11 @@ class TaxReturnInput(BaseModel):
         default=False,
         description=(
             "The filer was 65 or older at the end of the year (born before January "
-            "2, 1960 for 2024; January 2, 1961 for 2025). Adds the additional "
+            "2, 1960 for 2024; January 2, 1961 for 2025, January 2, 1962 for 2026). Adds the additional "
             "standard deduction for age ($1,950 Single or Head of household / $1,550 "
             "married filing jointly or separately or qualifying surviving spouse "
             "for 2024; $2,000 / $1,600 for 2025; OTS applies its own year's chart for "
-            "2018-2023) and, for 2025, the Schedule 1-A senior "
+            "2018-2023) and, for 2025 and 2026, the Schedule 1-A senior "
             "deduction: $6,000 reduced by 6% of modified AGI over $75,000 ($150,000 "
             "married filing jointly), not for married filing separately. The senior "
             "deduction is taken with either the standard or itemized deduction and "
@@ -1045,7 +1059,7 @@ class TaxReturnInput(BaseModel):
         description=(
             "The spouse was 65 or older at the end of the year (see "
             "filer_65_or_older). Married filing jointly: adds the spouse's "
-            "additional standard deduction and, for 2025, the spouse's senior "
+            "additional standard deduction and, for 2025 and 2026, the spouse's senior "
             "deduction. Married filing separately: adds only the spouse's additional "
             "standard deduction, which the IRS allows when the spouse had no income, "
             "is not filing and cannot be claimed as a dependent; the senior "
@@ -1068,7 +1082,7 @@ class TaxReturnInput(BaseModel):
             "as filer_65_or_older ($1,950 Single or Head of household / $1,550 "
             "married filing jointly or separately or qualifying surviving spouse "
             "for 2024; $2,000 / $1,600 for 2025; OTS applies its own year's chart "
-            "for 2018-2023). It does not earn the 2025 Schedule 1-A senior "
+            "for 2018-2023). It does not earn the 2025 and 2026 Schedule 1-A senior "
             "deduction, which is for age only. A filer who can be claimed as a "
             "dependent takes the box on line 4b of the Standard Deduction "
             "Worksheet for Dependents (see filer_claimable_as_dependent). "
@@ -1116,7 +1130,7 @@ class TaxReturnInput(BaseModel):
             "Schedule 1 line 3 and the state returns included, takes the sum. "
             "Form 8995 lists the two businesses and subtracts each spouse's "
             "deductible half of self-employment tax from that spouse's business. "
-            "Graph backend, 2024-2025 only; OTS refuses it. None: not supplied."
+            "Graph backend, 2024-2026 only; OTS refuses it. None: not supplied."
         ),
     )
     spouse_self_employment_income: float | None = Field(
@@ -1163,7 +1177,7 @@ class TaxReturnInput(BaseModel):
             "the public inputs, w2_income plus self_employment_income less half "
             "the self-employment tax. Itemizing under standard_or_itemized='Auto' "
             "compares Schedule A with the limited amount. Applied on the graph "
-            "for 2024-2025. OTS has no such worksheet: an OTS return (2018-2023) "
+            "for 2024-2026. OTS has no such worksheet: an OTS return (2018-2023) "
             "is refused with UnsupportedInputError where the worksheet would "
             "lower the deduction (w2_income, plus any self-employment loss, plus "
             "the add-on below the basic amount) and computed otherwise, since the "
@@ -1213,7 +1227,7 @@ class TaxReturnInput(BaseModel):
             "the lump-sum election for benefits for an earlier year (line 6c), "
             "and Forms 2555, 4563 or 8815, excluded adoption benefits or "
             "Puerto Rico income, which need Pub. 915's worksheet; see "
-            "docs/coverage.md. Graph backend, 2024-2025; OTS refuses a nonzero "
+            "docs/coverage.md. Graph backend, 2024-2026; OTS refuses a nonzero "
             "value. State returns do not apply a state's own Social Security "
             "subtraction except New York's (IT-201 line 27, from line 6b); a "
             "state return with benefits records that in assumptions."
@@ -1226,7 +1240,7 @@ class TaxReturnInput(BaseModel):
             "Total IRA distributions, Form 1099-R box 1 (Form 1040 line 4a). "
             "A positive amount requires taxable_ira_distributions; tenforty "
             "never assumes a distribution is fully taxable. Graph backend, "
-            "2024-2025; OTS refuses a nonzero value."
+            "2024-2026; OTS refuses a nonzero value."
         ),
     )
     taxable_ira_distributions: float | None = Field(
@@ -1250,7 +1264,7 @@ class TaxReturnInput(BaseModel):
         description=(
             "Total pension and annuity payments, Form 1099-R box 1 (Form 1040 "
             "line 5a). A positive amount requires taxable_pensions. Graph "
-            "backend, 2024-2025; OTS refuses a nonzero value."
+            "backend, 2024-2026; OTS refuses a nonzero value."
         ),
     )
     taxable_pensions: float | None = Field(
@@ -1274,7 +1288,7 @@ class TaxReturnInput(BaseModel):
             "contributions to a governmental unemployment program (Schedule 1 "
             "line 7). Do not also include it in schedule_1_income: tenforty "
             "cannot tell the two apart and would count it twice. Graph backend, "
-            "2024-2025; OTS refuses a nonzero value."
+            "2024-2026; OTS refuses a nonzero value."
         ),
     )
     lived_with_spouse: bool | None = Field(
@@ -2050,7 +2064,10 @@ class InterpretedTaxReturn(BaseModel):
             "determined zero; NaN is a failed computation."
         ),
     )
-    federal_total_tax: float = 0.0
+    federal_total_tax: float = Field(
+        default=0.0,
+        description="Federal tax after nonrefundable credits and before refundable credits and payments.",
+    )
 
     state_adjusted_gross_income: float = 0.0
     state_taxable_income: float = 0.0

@@ -928,7 +928,7 @@ def _claimable_policy(loaded, policy, values, cents, retirement_income):
     )
 
 
-def _screen_business_loss(status, cents, assignments, confirmations):
+def _screen_business_loss(status, cents, assignments, confirmations, *, unsplit_joint):
     """Guard Form 461 line 16 without inferring trade status from passive treatment."""
     # Line 2 uses both Schedule C amounts before the deductible half of SE
     # tax. These assignments have passed the exact cent round-trip check.
@@ -941,7 +941,7 @@ def _screen_business_loss(status, cents, assignments, confirmations):
     capacity = (51_200_000 if status == "Married/Joint" else 25_600_000) + net
     if capacity < 0:
         field = "self_employment_income"
-        if status == "Married/Joint":
+        if status == "Married/Joint" and not unsplit_joint:
             field = (
                 "filer_self_employment_income"
                 if assignments["us_schedule_1_FirstBusiness"] < 0
@@ -1116,7 +1116,13 @@ def _ordinary(
             zero_inputs=[key for key in policy["zero_inputs"] if key not in extra],
             allow_nonzero=policy["allow_nonzero"] + extension["allow_nonzero"],
         )
-    _screen_business_loss(status, cents, assignments, facts.confirmations)
+    _screen_business_loss(
+        status,
+        cents,
+        assignments,
+        facts.confirmations,
+        unsplit_joint=estimate is not None and estimate.unsplit_joint,
+    )
     retirement_income = 0
     retirement_children = False
     if retirement is not None:

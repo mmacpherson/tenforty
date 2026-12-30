@@ -1,10 +1,9 @@
-# Federal income tax for 2026 · development preview
+# Federal income tax for 2026
 
-**The activation branch previews federal 2026 estimates and rates in Python.**
-The preview includes eight state estimates. It includes income solving in Python and excludes the browser calculator.
-This page describes the federal calculations under test. It does not announce
-a release. If a question below needs information you lack, leave the estimate
-undetermined. An unanswered question can change the tax.
+**Every 2026 estimate is provisional.** Python supports federal estimates,
+marginal rates and income solving, alone or with AK, FL, NV, SD, TN, TX,
+WA or WY. The browser calculator covers earlier years.
+Read the assumptions for the draft instructions each result depends on.
 
 The estimate covers a full-year U.S. resident household within the limits below.
 Start with filing status, who can claim whom, each person's W-2 boxes and
@@ -45,7 +44,9 @@ a business owner or the taxable portion of a distribution.
 
 Use whole cents for monetary inputs. The combined ordinary calculation
 limits signed Schedule 1 income, Schedule 1-A amounts, qualified dividends,
-short-term gains and special-rate components to $1.25 million each in
+short-term gains, special-rate components, Social Security benefits,
+IRA and pension distributions (gross and taxable) and unemployment
+compensation to $1.25 million each in
 magnitude. Smaller household limits can apply. Married separate returns
 stop if alternative minimum tax (AMT) income on Form 6251 line 4 before
 the separate adjustment exceeds $640,200. The adjustment at higher
@@ -59,7 +60,7 @@ zero-based position in `details["row_index"]`.
 | Code | Meaning |
 | --- | --- |
 | `federal_missing_fact` | Missing fact the caller can supply. Pass the argument named by `identifier`, including an explicit zero or false answer where applicable. |
-| `federal_pending_guidance` | Waiting on final official guidance. No argument resolves the refusal. |
+| `federal_pending_guidance` | Waiting on final official guidance. A different election may avoid the affected calculation. For example, choose Standard if eligible to forgo itemizing. |
 | `federal_out_of_scope` | Outside this estimate's scope. No additional fact resolves the refusal for the same return. |
 
 Invalid values raise `ValueError`, including the shared model's
@@ -439,8 +440,11 @@ in a group of rates.
 
 ## Solving for income
 
-To find wages for a target tax, keep the other arguments fixed and ask
-for the assumptions at the answer.
+Use `on_step="closer"` to find the nearer result when no cent between
+two amounts gives the target. Below $100,000 of taxable income the Tax
+Table moves in steps, so skipped targets are common. By default the
+solver raises an error with both neighbours. This example varies wages
+and holds the other arguments fixed.
 
 ```python
 import tenforty as tf
@@ -517,32 +521,32 @@ unchanged.
 
 ## Public argument rehearsal
 
-Rule names identify admission and omission checks. Only applicable conventions and requested but undetermined fields produce records. The source column identifies the omitted-facts rows of the 26 December 2026 path-combination brief, supplemented by the scalar contract and dependent screen. Defaults follow each argument. Records describe estimate conventions and do not certify caller facts. Departure marks a difference from 2025. Decided marks the omission policies adopted on 2026-12-28.
+Rule names identify admission and omission checks. Only applicable conventions and requested but undetermined fields produce records. Defaults follow each argument. Records describe estimate conventions and do not certify caller facts. Departure marks a difference from 2025. Decided marks the omission policies adopted on 2026-12-28.
 
-| Record or rule | Source and omitted arguments | Treatment | Decision |
+| Record or rule | Question and arguments | Treatment | Decision |
 |---|---|---|---|
-| `route` | Scalar contract `year=2025`, `state=None`, `backend='auto'`, `state_facts=None`, `state_adjustment=0.0`, `allow_unvalidated=False`, `on_error='raise'` | Select 2026 explicitly. Use auto or graph. Optional state estimates cover AK, FL, NV, SD, TN, TX, WA and WY only. Omit state detail and adjustments. OTS is unavailable. All three error policies preserve support refusals. Unvalidated opt-in cannot enable a state or year. | Departure |
-| `status` | Residency, community allocation and qualifying status `filing_status='Single'` | Estimate a full-year resident return with the stated filing status and amounts already allocated. Omitted status means Single. | Convention |
-| `scope` | Care, HSA, saver, repayments and other credits `dependent_exemptions=0.0`, `taxable_interest=0.0`, `tax_exempt_interest=0.0`, `incentive_stock_option_gains=0.0` | Exclude additional income, adjustments, AMT preferences, repayments, care, HSA, saver and other unmodeled taxes and credits. Dependent exemptions have no federal effect. | Convention |
-| `federal.form_1040.line_12f.no_charity` | Non-itemizer charity, new line 12f | The standard deduction estimate excludes charitable contributions on line 12f. A known claim requires a separate calculation. | Decided 2026-12-28 |
-| `federal.schedule_a.line_18.component_limits` | Non-tax components before section 68 | The estimate uses the supplied regular and AMT amounts after component limits and before section 68. Returns needing the overall reduction remain outside scope. | Decided 2026-12-28, Departure |
-| `federal.form_8995.line_16.material_participation` | Active business and material participation | The estimate models each Schedule C owner as materially participating for the active QBI minimum and the Form 8960 line 4b exclusion. | Decided 2026-12-28 |
-| `federal.form_1040.line_6b.current_year_benefits` | Nonstandard benefit or investment election | The estimate uses current-year benefits and ordinary investment treatment. It excludes a lump-sum benefit election and a Form 4952 election. | Decided 2026-12-28 |
-| `medicare` | Box 5 `w2_income=0.0` | Use household box 1 as total box 5. The model needs only their totals for Medicare tax. | Convention |
-| `federal.schedule_se.line_8a.capped_wages` | Joint earnings and covered wages `self_employment_income=0.0`, `filer_self_employment_income=None`, `spouse_self_employment_income=None`, `filer_social_security_wages=None`, `spouse_social_security_wages=None` | One Schedule SE on unsplit profit. Count capped wages for a nonjoint owner and no covered wages for an unsplit joint business. With a split and wages, require each owner's box 3 plus box 7 total across employers. With zero wages omitted amounts are zero. Each Schedule SE applies its own wage base. A sole nonzero profit or loss identifies its owner. | Convention |
-| `payroll` | Boxes 4 and 6 and ACTC eligibility | Leave line 28 undetermined. Do not estimate payroll withholding or a refund. | Convention |
-| `federal.form_1040.line_12e.spouse_not_itemizing` | MFS spouse itemizes, spouse age or blindness eligibility `standard_or_itemized='Auto'`, `filer_65_or_older=False`, `spouse_65_or_older=False`, `filer_blind=False`, `spouse_blind=False` | Auto compares deduction amounts and takes Standard on ties. Separate filers must choose Itemized if required. Otherwise assume Standard available. The estimate treats the age and blindness flags as qualifying boxes. | Convention |
-| `living` | Living arrangement on M `lived_with_spouse=None` | Require lived_with_spouse for positive benefits or a contingent age credit on separate returns. | Convention |
-| `children` | CTC subset, ages and IDs `num_dependents=0`, `num_ctc_dependents=None` | Count all dependents as qualifying children when the subset is omitted. The remainder qualifies for ODC. Neither count determines EIC. | Convention |
-| `federal.form_1040.line_27a.missing_eligibility_or_count` | EIC eligibility and child count `eitc_eligible=None`, `num_eitc_children=None`, `apart_last_six_months=None`, `separation_agreement_or_decree=None`, `separate_homes_at_year_end=None` | Use the independent EIC child count, capped at three only for table lookup. True covers the other eligibility rules, including childless Rule 11. Separate filers need a qualifying child and either different main homes throughout July to December or a qualifying document and separate households at year end. A decisive bar gives zero. Leave line 27a undetermined when a missing answer could change it. | Convention |
-| `federal.schedule_e.line_26.passive_rental` | Rental participation, losses, investment expenses and signed other income `rental_income=0.0`, `schedule_1_income=0.0` | Use allowed net passive rent with no investment expenses. Other income is outside investment income. Refuse potential excess business losses without the Form 461 classification. | Decided 2026-12-28, Departure |
-| `federal.form_1040.line_27a.unclassified_earnings` | Schedule 1 line 9 and EIC earned income | The other income total does not identify earnings. Leave line 27a undetermined when EIC would otherwise be calculated. Keep the nonrefundable credit and total tax. | Departure |
-| `federal.form_8995.line_2.domestic_business` | Business qualification, loss carryovers and SSTB `qbi_is_sstb=False`, `qbi_w2_wages=0.0`, `qbi_ubia=0.0` | Use domestic regular-method Schedule C with allowed losses, no carryovers and supplied expensed wages and qualified basis. Require explicit SSTB status for positive QBI above the income threshold. Refuse two businesses requiring 8995-A. | Decided 2026-12-28, Departure |
-| `federal.schedule_d.line_16.equal_amt_basis` | Gain character, carryovers and AMT basis `ordinary_dividends=0.0`, `qualified_dividends=0.0`, `short_term_capital_gains=0.0`, `long_term_capital_gains=0.0`, `collectibles_gain=0.0`, `unrecaptured_section_1250_gain=0.0` | Use final eligible components and equal AMT basis without Form 4952 adjustments. Total dividends include the qualified portion. | Convention |
-| `federal.schedule_a.line_5e.no_exclusions` | SALT exclusions, legacy AMT split `federal_itemized=None`, `itemized_deductions=0.0`, `state_and_local_taxes=0.0` | No excluded income added to SALT MAGI. Allow the legacy non-tax total equally for AMT unless a structured split is supplied instead. | Convention |
-| `federal.schedule_r.line_13b.qualified_distributions` | Taxable distribution portions, early tax, disability, Schedule R line 13b `ira_distributions=0.0`, `taxable_ira_distributions=None`, `pensions=0.0`, `taxable_pensions=None`, `unemployment_compensation=0.0`, `social_security_benefits=0.0` | Require taxable portions for positive distributions. Estimate qualified plans with rollover or basis recovery, no additional distribution taxes, no disability wages or credit and zero Schedule R line 13b. | Convention |
-| `federal.schedule_1a.line_44.eligible_amounts` | Scalar contract, Schedule 1-A `qualified_tips=0.0`, `qualified_overtime=0.0`, `vehicle_loan_interest=0.0` | Use qualified amounts only. Tips and overtime are included in wages. | Convention |
-| `claim` | Lift 5 dependent screen `filer_claimable_as_dependent=False`, `spouse_claimable_as_dependent=False` | Claimable flags default to false. Refuse joint claims by either spouse, surviving spouse claims and claimable unearned income over $2,700. Claimable with benefits, other income or ISO also awaits evidence. | Decided 2026-12-28, Departure |
+| `route` | Which year and state, if any, should the estimate cover? `year=2025`, `state=None`, `backend='auto'`, `state_facts=None`, `state_adjustment=0.0`, `allow_unvalidated=False`, `on_error='raise'` | Select 2026 explicitly. Use auto or graph. Optional state estimates cover AK, FL, NV, SD, TN, TX, WA and WY only. Omit state detail and adjustments. OTS is unavailable. All three error policies preserve support refusals. Unvalidated opt-in cannot enable a state or year. | Departure |
+| `status` | Which filing status applies to your full-year resident return? `filing_status='Single'` | Estimate a full-year resident return with the stated filing status and amounts already allocated. Omitted status means Single. | Convention |
+| `scope` | How much taxable interest, tax-exempt interest and incentive stock option income do you have? `dependent_exemptions=0.0`, `taxable_interest=0.0`, `tax_exempt_interest=0.0`, `incentive_stock_option_gains=0.0` | Exclude additional income, adjustments, AMT preferences, repayments, care, HSA, saver and other unmodeled taxes and credits. Leave dependent_exemptions at zero for 2026. | Convention |
+| `federal.form_1040.line_12f.no_charity` | Are you claiming a charitable deduction without itemizing? | The standard deduction estimate excludes charitable contributions on line 12f. A known claim requires a separate calculation. | Decided 2026-12-28 |
+| `federal.schedule_a.line_18.component_limits` | Have you applied each deduction's own limits before the overall limit? | The estimate uses the supplied regular and AMT amounts after component limits and before section 68. Returns needing the overall reduction remain outside scope. | Decided 2026-12-28, Departure |
+| `federal.form_8995.line_16.material_participation` | Did each business owner materially participate? | The estimate models each Schedule C owner as materially participating for the active QBI minimum and the Form 8960 line 4b exclusion. | Decided 2026-12-28 |
+| `federal.form_1040.line_6b.current_year_benefits` | Did you elect special treatment for lump-sum benefits or investment interest? | The estimate uses current-year benefits and ordinary investment treatment. It excludes a lump-sum benefit election and a Form 4952 election. | Decided 2026-12-28 |
+| `medicare` | What are your total W-2 box 1 wages, and do your box 5 Medicare wages match? `w2_income=0.0` | Use household box 1 as total box 5. The model needs only their totals for Medicare tax. | Convention |
+| `federal.schedule_se.line_8a.capped_wages` | How much business profit or loss and Social Security wages belong to each spouse? `self_employment_income=0.0`, `filer_self_employment_income=None`, `spouse_self_employment_income=None`, `filer_social_security_wages=None`, `spouse_social_security_wages=None` | One Schedule SE on unsplit profit. Count capped wages for a nonjoint owner and no covered wages for an unsplit joint business. With a split and wages, require each owner's box 3 plus box 7 total across employers. With zero wages omitted amounts are zero. Each Schedule SE applies its own wage base. A sole nonzero profit or loss identifies its owner. | Convention |
+| `payroll` | Do you need a refund estimate or the refundable child credit? | Leave line 28 undetermined. Do not estimate payroll withholding or a refund. | Convention |
+| `federal.form_1040.line_12e.spouse_not_itemizing` | Which deduction will you take, and who qualifies for the extra age or blindness amounts? `standard_or_itemized='Auto'`, `filer_65_or_older=False`, `spouse_65_or_older=False`, `filer_blind=False`, `spouse_blind=False` | Auto compares deduction amounts and takes Standard on ties. Separate filers must choose Itemized if required. Otherwise assume Standard available. The estimate treats the age and blindness flags as qualifying boxes. | Convention |
+| `living` | If filing separately, did you live with your spouse at any time during the year? `lived_with_spouse=None` | Require lived_with_spouse for positive benefits or a contingent age credit on separate returns. | Convention |
+| `children` | How many dependents do you claim, and how many qualify for the child tax credit? `num_dependents=0`, `num_ctc_dependents=None` | Count all dependents as qualifying children when the subset is omitted. The remainder qualifies for ODC. Neither count determines EIC. | Convention |
+| `federal.form_1040.line_27a.missing_eligibility_or_count` | Are you eligible for the earned income credit, how many children qualify, and if filing separately which separation test applies? `eitc_eligible=None`, `num_eitc_children=None`, `apart_last_six_months=None`, `separation_agreement_or_decree=None`, `separate_homes_at_year_end=None` | Use the independent EIC child count, capped at three only for table lookup. True covers the other eligibility rules, including childless Rule 11. Separate filers need a qualifying child and either different main homes throughout July to December or a qualifying document and separate households at year end. A decisive bar gives zero. Leave line 27a undetermined when a missing answer could change it. | Convention |
+| `federal.schedule_e.line_26.passive_rental` | How much allowed rental income or loss and other Schedule 1 income do you have? `rental_income=0.0`, `schedule_1_income=0.0` | Use allowed net passive rent with no investment expenses. Other income is outside investment income. Refuse potential excess business losses without the Form 461 classification. | Decided 2026-12-28, Departure |
+| `federal.form_1040.line_27a.unclassified_earnings` | Does your other income include earnings? | The other income total does not identify earnings. Leave line 27a undetermined when EIC would otherwise be calculated. Keep the nonrefundable credit and total tax. | Departure |
+| `federal.form_8995.line_2.domestic_business` | Is the business a specified service trade or business, and what wages and property qualify for the business deduction? `qbi_is_sstb=False`, `qbi_w2_wages=0.0`, `qbi_ubia=0.0` | Use domestic regular-method Schedule C with allowed losses, no carryovers and supplied expensed wages and qualified basis. Require explicit SSTB status for positive QBI above the income threshold. Refuse two businesses requiring 8995-A. | Decided 2026-12-28, Departure |
+| `federal.schedule_d.line_16.equal_amt_basis` | What dividends and capital gains do you have, including qualified dividends and special-rate gains? `ordinary_dividends=0.0`, `qualified_dividends=0.0`, `short_term_capital_gains=0.0`, `long_term_capital_gains=0.0`, `collectibles_gain=0.0`, `unrecaptured_section_1250_gain=0.0` | Use final eligible components and equal AMT basis without Form 4952 adjustments. Total dividends include the qualified portion. | Convention |
+| `federal.schedule_a.line_5e.no_exclusions` | What state and local taxes and other deductions would you claim if you itemized? `federal_itemized=None`, `itemized_deductions=0.0`, `state_and_local_taxes=0.0` | No excluded income added to SALT MAGI. Allow the legacy non-tax total equally for AMT unless a structured split is supplied instead. | Convention |
+| `federal.schedule_r.line_13b.qualified_distributions` | What benefits and distributions did you receive, and how much of each IRA distribution and pension is taxable? `ira_distributions=0.0`, `taxable_ira_distributions=None`, `pensions=0.0`, `taxable_pensions=None`, `unemployment_compensation=0.0`, `social_security_benefits=0.0` | Require taxable portions for positive distributions. Estimate qualified plans with rollover or basis recovery, no additional distribution taxes, no disability wages or credit and zero Schedule R line 13b. | Convention |
+| `federal.schedule_1a.line_44.eligible_amounts` | How much eligible tip income, overtime pay and vehicle loan interest do you have? `qualified_tips=0.0`, `qualified_overtime=0.0`, `vehicle_loan_interest=0.0` | Use qualified amounts only. Tips and overtime are included in wages. | Convention |
+| `claim` | Can another taxpayer claim you or your spouse as a dependent? `filer_claimable_as_dependent=False`, `spouse_claimable_as_dependent=False` | Claimable flags default to false. Refuse joint claims by either spouse, surviving spouse claims and claimable unearned income over $2,700. Claimable with benefits, other income or ISO also awaits evidence. | Decided 2026-12-28, Departure |
 
 <!-- Generated by scripts/generate_federal_preview.py -->
 

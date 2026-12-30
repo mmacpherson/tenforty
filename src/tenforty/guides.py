@@ -592,22 +592,52 @@ def guide(*, year: int, state: str | None = None) -> TaxGuide:
             from .federal.states import _zero_routes
 
             summary += " " + _zero_routes(_year())[state]["statement"]
+        unavailable = {"dependent_exemptions", "state_adjustment", "state_facts"}
+        questions = tuple(
+            Question(fields, rule.question)
+            for rule in RULES.values()
+            if (
+                fields := tuple(
+                    k for k in rule.parameters.split() if k not in unavailable
+                )
+            )
+        )
+        required = ("year", "filing_status")
+        conditional = (
+            "filer_self_employment_income",
+            "spouse_self_employment_income",
+            "filer_social_security_wages",
+            "spouse_social_security_wages",
+            "qbi_is_sstb",
+            "qbi_w2_wages",
+            "qbi_ubia",
+            "taxable_ira_distributions",
+            "taxable_pensions",
+            "lived_with_spouse",
+            "num_ctc_dependents",
+            "eitc_eligible",
+            "num_eitc_children",
+            "apart_last_six_months",
+            "separation_agreement_or_decree",
+            "separate_homes_at_year_end",
+        )
         return TaxGuide(
             year,
             state,
             summary,
+            questions,
+            required,
+            conditional,
             tuple(
-                Question(tuple(r.parameters.split()), r.source)
-                for r in RULES.values()
-                if r.parameters
+                k
+                for q in questions
+                for k in q.inputs
+                if k not in required + conditional
             ),
-            (),
-            (),
-            tuple(name for r in RULES.values() for name in r.parameters.split()),
             tuple(r.treatment for r in RULES.values()),
             (
                 "federal_missing_fact — Missing fact the caller can supply. Pass the argument named by identifier.",
-                "federal_pending_guidance — Waiting on final official guidance. No argument resolves the refusal.",
+                "federal_pending_guidance — Waiting on final official guidance. A different election may avoid the affected calculation. For example, choose Standard if eligible to forgo itemizing.",
                 "federal_out_of_scope — Outside this estimate's scope. No additional fact resolves the refusal for the same return.",
                 "state_year_unavailable — The requested state estimate is not yet available. The identifier gives the state code.",
                 'A 2026 federal batch stops atomically. Each entry in error.details["refusals"] gives row_index, code and identifier in original order. In zip mode, fix or omit those positions across all input columns before retrying. Scalars and routing, validation and engine errors have no list.',

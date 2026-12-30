@@ -1,5 +1,6 @@
 """Estimate public federal fields from scalar arguments, without household evidence."""
 
+import sys
 import warnings
 from dataclasses import replace
 from functools import cache
@@ -142,12 +143,28 @@ def _validate_projection(v):
             _credit_count(k, v[k])
 
 
+def _native_scalar(value):
+    # NumPy is optional. A NumPy scalar implies its module is already loaded.
+    np = sys.modules.get("numpy")
+    if np is not None and isinstance(value, (np.bool_, np.integer, np.floating)):
+        if isinstance(value, np.floating) and value.dtype.itemsize < 8:
+            # Widening a float32 first adds binary noise to cent amounts.
+            return float(str(value))
+        return value.item()
+    return value
+
+
 def _prepare_projection(*args, **kwargs):
     bound = SCALAR.bind(*args, **kwargs)
     supplied = set(bound.arguments)
     bound.apply_defaults()
-    v = bound.arguments
+    v = {key: _native_scalar(value) for key, value in bound.arguments.items()}
     _validate_projection(v)
+    if v["dependent_exemptions"]:
+        _refuse(
+            "dependent_exemptions",
+            "is unavailable for 2026. Use num_dependents for the federal count.",
+        )
     estimate = Estimate.resolve(v, supplied)
 
     facts, business = _aggregate_inputs(v, estimate)
@@ -338,8 +355,8 @@ def projected_marginal_rate(
             f"Unknown marginal rate input {wrt!r}",
             code="planning_rate_unavailable",
             stage="directional",
-            field=wrt,
-            identifier=output,
+            field="wrt",
+            identifier="wrt",
         )
     if axes.get(wrt) is None:
         raise DevelopmentRefusalError(
