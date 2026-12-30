@@ -110,7 +110,9 @@ def evaluate_iowa(federal, facts):
             # from 41-145. See the proof in the evidence page.
             if (
                 senior
-                or v["standard_or_itemized"] != "Standard"
+                or v["standard_or_itemized"] == "Itemized"
+                or v["federal_itemized"] is not None
+                or v["state_and_local_taxes"]
                 or any(
                     v[k]
                     for k in (
