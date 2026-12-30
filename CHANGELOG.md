@@ -1,5 +1,11 @@
 ## [Unreleased]
 
+- **Georgia, 2025, opt-in graph.** The full-year estimate now applies the
+  retirement exclusion, removes taxable Social Security and uses whole-dollar
+  tax and the itemizer credit. Earnings alone can carry a recorded age and
+  disability assumption. Other income can require eligibility and ownership
+  facts. See [Georgia](docs/states/GA.md).
+
 - **Separate returns in AZ, CA, MS, NC, NY and OR, 2024 and 2025.** When
   you say your spouse itemizes and omit your own state itemized amount, the
   result now reports the zero deduction used in the estimate. Tax figures

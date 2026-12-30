@@ -2584,6 +2584,7 @@ TAX_EXEMPT_INTEREST_ID = "state.tax_exempt_interest.not_added"
 TAX_EXEMPT_ADDITION_FACTS: dict[str, str] = {
     "AZ": "taxable_exempt_interest",
     "CA": "taxable_exempt_interest",
+    "GA": "taxable_exempt_interest",
     "IL": "taxable_exempt_interest",
     "IN": "taxable_exempt_interest",
     "MA": "taxable_exempt_interest",
@@ -2762,6 +2763,14 @@ def state_retirement_income_assumption(
         if row.engine == "graph"
         else frozenset()
     )
+    if row.state == "GA" and row.year == 2025 and row.engine == "graph":
+        applied = frozenset(
+            {
+                "social_security_benefits",
+                "taxable_ira_distributions",
+                "taxable_pensions",
+            }
+        )
     taxed = [
         name
         for name in _RETIREMENT_INCOME_INPUTS
