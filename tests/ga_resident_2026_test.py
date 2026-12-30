@@ -171,10 +171,17 @@ def test_age_and_low_credit_relevance():
     assert evaluate_georgia(
         SINGLE | dict(w2_income=0), dict(ordinary_resident=True, low_credit=False)
     )
-    with pytest.raises(DevelopmentRefusalError) as error:
-        evaluate_georgia(SINGLE | dict(w2_income=19999), facts)
-    assert error.value.field == "low_credit"
-    assert evaluate_georgia(SINGLE | dict(w2_income=20000), facts)
+    key = "ga.low_income_credit.not_claimed"
+    income = SINGLE | dict(w2_income=19999)
+    omitted = evaluate_georgia(income, facts)
+    assert key in omitted["readings"]
+    assert (
+        key not in evaluate_georgia(income, facts | dict(low_credit=False))["readings"]
+    )
+    assert (
+        key not in evaluate_georgia(SINGLE | dict(w2_income=20000), facts)["readings"]
+    )
+    assert key not in evaluate_georgia(SINGLE | dict(w2_income=0), facts)["readings"]
 
 
 @pytest.mark.parametrize("source", ["w2_income", "self_employment_income"])

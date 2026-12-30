@@ -311,9 +311,9 @@ def evaluate_georgia(federal, facts):
         replace(prepared, node_inputs=prepared.node_inputs | inputs),
         additional_outputs=outputs,
     )
-    if lines["L8"] < 20000 and "low_credit" not in facts:
-        _refuse("low_credit")
     readings = assumptions if lines["L23"] > 0 else []
+    if lines["L8"] < 20000 and lines["L23"] > 0 and "low_credit" not in facts:
+        readings.append("ga.low_income_credit.not_claimed")
     if any(
         birth and (birth.month, birth.day) == (1, 1)
         for birth in (facts.get("filer_birth"), facts.get("spouse_birth"))
