@@ -166,7 +166,8 @@ nj1040_2026 = form "nj_1040" 2026 $ do
   -- Pages 42-43. AgeOnly requires age 18+, no dependent claim and
   -- no qualifying child. Retain the federal financial tests.
   -- NJ-1040 p. 42 requires the full six months apart for separate filers.
-  let njEligible = ifPos (amount 0 0 1) (fed "refunds" "Apart") (dollars 1)
+  let separate = ifPos ageOnly zero (fed "refunds" "Apart")
+      njEligible = ifPos (amount 0 0 1) separate (dollars 1)
       njCredit = ifPos ageOnly (ifPos (fed "refunds" "BeforeBar") (dollars 266) zero) (fed "refunds" "L27a" .*. rate 0.4)
   eic <- interior "L58" "eic" (ifPos njEligible njCredit zero)
   -- NJ-1040 p. 44. The worksheet uses zero for a blank line 42.

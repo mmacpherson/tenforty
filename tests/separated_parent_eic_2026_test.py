@@ -149,3 +149,18 @@ def test_graph_gates_both_the_credit_and_the_schedule_8812_offset():
         assert lines["before"] > 0
         allowed = children and (apart or (agreement and homes))
         assert lines["offset"] == lines["credit"] == (lines["before"] if allowed else 0)
+
+
+def test_nj_separate_age_only_cannot_replace_a_qualifying_child():
+    """Bypass the state adapter. A live childless lookup cannot open NJ line 58."""
+    _, _, base = _prepare_projection(
+        **(PARENT26 | dict(num_dependents=0, num_eitc_children=0, w2_income=15000)),
+        apart_last_six_months=True,
+    )
+    lines = _evaluate_prepared(
+        _year(),
+        replace(base, node_inputs=base.node_inputs | {"nj_1040_AgeOnly": 1}),
+        additional_outputs={"lookup": "refunds_BeforeBar", "credit": "nj_1040_L58_eic"},
+    )
+    assert lines["lookup"] > 0
+    assert lines["credit"] == 0

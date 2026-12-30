@@ -224,6 +224,8 @@ def test_eic_lookup_matches_every_published_interval():
         runtime = loaded.graph.runtime(_filing_status_to_runtime(status))
         for node in loaded.graph.input_names():
             runtime.set(node, 0)
+        if status == "Married/Sep":
+            runtime.set(inputs["refunds_Apart"], 1)
         for count in range(1 if status == "Married/Sep" else 0, 4):
             column = ("mfj" if status == "Married/Joint" else "single") + f"_{count}"
             runtime.set(inputs["us_form_8812_L4"], count)
