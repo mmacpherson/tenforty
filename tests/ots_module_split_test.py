@@ -123,7 +123,19 @@ def test_build_files_name_every_ots_package():
     manifest = (REPO / "MANIFEST.in").read_text(encoding="utf-8").splitlines()
     for output in SHIPPED_OUTPUTS:
         assert output.module in setuptools["packages"]
-        assert setuptools["package-data"][output.module] == ["*.pyx", "*.pxd", "*.cpp"]
+        sources = REPO / "src" / "tenforty" / output.package
+        binding = (sources / "ots.pyx").read_text(encoding="utf-8")
+        declarations = {
+            line.split()[1] + ".pxd"
+            for line in binding.splitlines()
+            if line.startswith("cimport ots_")
+        }
+        packaged = {
+            path.name
+            for pattern in setuptools["package-data"][output.module]
+            for path in sources.glob(pattern)
+        }
+        assert packaged == {"ots.pyx", output.amalgamation, *declarations}
     for output in TEST_ONLY_OUTPUTS:
         assert output.module not in setuptools["packages"]
         assert output.module not in setuptools["package-data"]
