@@ -2587,6 +2587,7 @@ def oh_ots_assumptions(
     )
 
 
+OR_SPOUSE_ELIGIBILITY_ID = "or.or_40.line_17c.spouse_eligibility"
 OR_US_INTEREST_ID = "or.schedule_or_asc.code_315.us_obligation_interest_taxed"
 OR_LOCAL_TAX_ID = "or.local_income_tax_not_included"
 OR_ITEMIZED_ID = "or.schedule_or_a.itemized_deductions_not_supplied"
@@ -2658,6 +2659,41 @@ def _or_standard_deduction(row: FactRow, inputs: Mapping[str, object]) -> int:
     boxes = int(bool(inputs.get("filer_65_or_older"))) + int(spouse_box)
     base = _OR_STANDARD_DEDUCTION.get(row.year, _OR_STANDARD_DEDUCTION[2025])
     return base.get(row.status, 0) + per_box * boxes
+
+
+def or_spouse_eligibility_assumption(
+    row: FactRow, inputs: Mapping[str, object], supplied: Mapping[str, object]
+) -> Assumption | None:
+    """Report the OR-40 line 17c conditions when Oregon uses the spouse box."""
+    if (
+        row.state != "OR"
+        or row.year not in (2024, 2025)
+        or row.status != "Married/Sep"
+        or not inputs.get("spouse_65_or_older")
+    ):
+        return None
+    # OTS takes the standard deduction. The graph follows the spouse's
+    # Oregon election if stated, otherwise it compares whole-dollar entries.
+    if row.engine == "graph":
+        itemizes = supplied.get("spouse_claims_itemized_deductions")
+        if itemizes is True or (
+            itemizes is None
+            and _whole_dollars(supplied.get("itemized_deductions"))
+            >= _or_standard_deduction(row, inputs)
+        ):
+            return None
+    return Assumption(
+        id=OR_SPOUSE_ELIGIBILITY_ID,
+        state="OR",
+        input_path="spouse_65_or_older",
+        value="estimate",
+        text=(
+            "Oregon adds $1,000 to the standard deduction for the spouse's age "
+            "(Form OR-40, line 17c). This assumes the spouse had no gross income "
+            "and is not another taxpayer's dependent (ORS 316.695(7)(a)(B) "
+            "and IRC section 151(b))."
+        ),
+    )
 
 
 def or_ots_assumptions(
@@ -4420,6 +4456,13 @@ DEFAULT_INVENTORY: tuple[DefaultDecision, ...] = (
         "and are not computed; reported on graph OR returns whose Oregon "
         "taxable income passes their $125,000 or $200,000 threshold, the only "
         "returns that can owe them.",
+    ),
+    DefaultDecision(
+        OR_SPOUSE_ELIGIBILITY_ID,
+        "transition",
+        None,
+        "Report the IRC section 151(b) conditions when Oregon takes the "
+        "additional standard deduction for a separate filer's spouse.",
     ),
     DefaultDecision(
         OR_ITEMIZED_ID,

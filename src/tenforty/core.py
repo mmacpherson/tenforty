@@ -2076,6 +2076,9 @@ def recorded_assumptions(
     if oh_business is not None:
         records.append(oh_business)
     records.extend(_facts.oh_ots_assumptions(row, inputs))
+    oregon_spouse = _facts.or_spouse_eligibility_assumption(row, inputs, state_facts)
+    if oregon_spouse is not None:
+        records.append(oregon_spouse)
     records.extend(_facts.or_ots_assumptions(row, inputs))
     exempt_interest = _facts.state_tax_exempt_interest_assumption(
         row, state_facts, inputs

@@ -507,3 +507,70 @@ def test_ots_itemized_record_needs_an_amount_above_line_17():
         backend="ots",
     )
     assert "or.ots.schedule_or_a.itemized_deductions_not_used" not in _ids(result)
+
+
+@pytest.mark.parametrize("year", [2024, 2025])
+@pytest.mark.parametrize(
+    "federal, spouse_itemizes, amount, expected",
+    [
+        ("Standard", None, None, True),
+        ("Itemized", None, 0, True),
+        ("Standard", None, 7000, False),
+        ("Standard", True, 0, False),
+        ("Standard", True, 100, False),
+        ("Itemized", False, 7000, True),
+    ],
+)
+def test_or_separate_spouse_eligibility(
+    year, federal, spouse_itemizes, amount, expected
+):
+    """OR-40 line 17c follows the state election independently of federal Schedule A."""
+    facts = {}
+    if amount is not None:
+        facts["itemized_deductions"] = amount
+    if spouse_itemizes is not None:
+        facts["spouse_claims_itemized_deductions"] = spouse_itemizes
+    args = dict(
+        year=year,
+        state="OR",
+        filing_status="Married/Sep",
+        spouse_65_or_older=True,
+        w2_income=60000,
+        standard_or_itemized=federal,
+        state_facts=OR(**facts),
+    )
+    key = "or.or_40.line_17c.spouse_eligibility"
+    result = evaluate_return(**args)
+    records = [a for a in result.assumptions if a.id == key]
+    assert len(records) == int(expected)
+    if records:
+        (record,) = records
+        assert record.state == "OR"
+        assert record.input_path == "spouse_65_or_older"
+        assert "no gross income" in record.text
+        assert "another taxpayer's dependent" in record.text
+        assert "filing" not in record.text
+    frame = tenforty.evaluate_returns(**args)
+    assert list(frame["assumptions"][0]) == [a.to_json() for a in result.assumptions]
+
+
+@pytest.mark.parametrize("year", [2024, 2025])
+@pytest.mark.parametrize("backend", ["graph", "ots"])
+def test_or_spouse_box_only_on_separate_returns(year, backend):
+    """Blindness, a joint spouse and the filer's age do not trigger the age condition."""
+    key = "or.or_40.line_17c.spouse_eligibility"
+    for status, flag, expected in (
+        ("Married/Sep", "spouse_65_or_older", True),
+        ("Married/Joint", "spouse_65_or_older", False),
+        ("Married/Sep", "filer_65_or_older", False),
+        ("Married/Sep", "spouse_blind", False),
+    ):
+        result = evaluate_return(
+            year=year,
+            state="OR",
+            backend=backend,
+            filing_status=status,
+            w2_income=60000,
+            **{flag: True},
+        )
+        assert (key in _ids(result)) is expected
