@@ -231,7 +231,7 @@ def select_backend(
     tax_year = _year_value(year)
     tax_state = _state_value(state)
 
-    if tax_year == 2026 and type(getattr(year, "value", year)) is not int:
+    if tax_year == 2026 and getattr(year, "value", year) != tax_year:
         raise UnsupportedReturnError(f"Use the integer year 2026, received {year!r}")
     if tax_year == 2026 and tax_state and not graph_covers(tax_year, tax_state):
         raise UnsupportedReturnError(

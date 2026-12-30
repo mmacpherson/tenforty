@@ -416,3 +416,39 @@ def test_invalid_year_gives_one_public_choice_list(year):
     assert issue["msg"] == (
         "Input should be 2018, 2019, 2020, 2021, 2022, 2023, 2024, 2025 or 2026"
     )
+
+
+def test_integral_float_year_in_calculations():
+    """Annual columns with integral floats use the same routes and records."""
+    args = dict(w2_income=60_000)
+    annual = evaluate_return(year=2026, **args)
+    assert evaluate_return(year=2026.0, **args) == annual
+    assert evaluate_returns(year=[2025.0, 2026.0], **args).equals(
+        evaluate_returns(year=[2025, 2026], **args)
+    )
+    for fn in (core.marginal_rate, core.marginal_rates):
+        assert fn(year=2026.0, with_assumptions=True, **args) == fn(
+            year=2026, with_assumptions=True, **args
+        )
+    assert core.solve_for_income(
+        annual.total_tax, year=2026.0, with_assumptions=True
+    ) == core.solve_for_income(annual.total_tax, year=2026, with_assumptions=True)
+
+
+@pytest.mark.parametrize("year", [2026.5, True, "2026"])
+@pytest.mark.parametrize(
+    "fn",
+    [
+        evaluate_return,
+        evaluate_returns,
+        core.marginal_rate,
+        core.marginal_rates,
+        core.solve_for_income,
+    ],
+)
+def test_no_coercion_to_2026(fn, year):
+    """A fractional or nonnumeric year cannot select the 2026 calculation."""
+    args = {"target_tax": 1000} if fn is core.solve_for_income else {}
+    error = UnsupportedReturnError if fn is evaluate_returns else ValidationError
+    with pytest.raises(error):
+        fn(year=year, **args)

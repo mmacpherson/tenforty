@@ -3630,6 +3630,7 @@ def _route_federal_rate(function):
             return function(*args, **kwargs)
         bound = signature.bind(*args, **kwargs)
         values = dict(bound.arguments)
+        values["year"] = 2026
         state = values.get("state")
         _choice_route("graph", values.get("allow_unvalidated", False))(year, state)
         _require_available("graph", [(year, state)])
