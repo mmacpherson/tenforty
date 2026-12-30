@@ -1,5 +1,10 @@
 ## [Unreleased]
 
+- **Iowa 2025, opt-in graph.** Supply December 31 county and school district
+  in `state_facts.IA`. Iowa now preserves negative taxable income, applies
+  exemption credits and low-income worksheets, and includes the local surtax.
+  See the [Iowa guide](docs/states/IA.md) for additional facts and rounding.
+
 - **Separate returns in AZ, CA, MS, NC, NY and OR, 2024 and 2025.** When
   you say your spouse itemizes and omit your own state itemized amount, the
   result now reports the zero deduction used in the estimate. Tax figures

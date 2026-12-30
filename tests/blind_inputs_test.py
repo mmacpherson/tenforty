@@ -74,6 +74,12 @@ def _required_facts(state: str | None, status: str, w2_income: float) -> dict:
 
 
 def _state_graph(state: str, filing_status: str, w2_income: float, **kwargs):
+    if state == "IA" and kwargs.get("year") == 2025:
+        kwargs["state_facts"] = state_facts.IA(
+            county=77,
+            district=1737,
+            **({"partner_senior": False} if filing_status == "Married/Sep" else {}),
+        )
     return _graph(
         state=state,
         filing_status=filing_status,
@@ -442,6 +448,7 @@ _GRAPH_RECORDS = {
 }
 
 _GRAPH_RECORDS_BY_YEAR = {
+    ("IA", 2025): [],
     ("LA", 2024): ["la.it540.line_6.blind_exemption_not_applied"],
     ("LA", 2025): [],
     ("NH", 2024): ["nh.dp10.line_8.blind_exemption_not_applied"],
@@ -474,7 +481,7 @@ def test_graph_spouse_box_on_a_separate_return(state):
     common = dict(year=2025, state=state, w2_income=60_000, spouse_blind=True)
     joint = _blindness_ids(_state_graph(filing_status="Married/Joint", **common))
     separate = _blindness_ids(_state_graph(filing_status="Married/Sep", **common))
-    assert joint == _GRAPH_RECORDS[state]
+    assert joint == _graph_records(state, 2025)
     assert separate == ([] if state in _JOINT_ONLY else _GRAPH_RECORDS[state])
 
 
@@ -631,7 +638,7 @@ _PER_YEAR_AMOUNTS = {
 def test_researched_record_text_names_the_provision(ident):
     """Structural: each researched record names its form line and amount for its years."""
     (provision,) = [p for p in state_facts.BLINDNESS_PROVISIONS if p.ident == ident]
-    years = [2024] if provision.state in ("LA", "NH") else [2024, 2025]
+    years = [2024] if provision.state in ("IA", "LA", "NH") else [2024, 2025]
     assert sorted(provision.texts) == years
     for year in years:
         text = provision.text(year)

@@ -27,6 +27,10 @@ facts it requires and how it differs from OTS: [Arizona](states/AZ.md),
 [North Carolina](states/NC.md), [Ohio](states/OH.md), [Oregon](states/OR.md),
 [Pennsylvania](states/PA.md), [Virginia](states/VA.md).
 
+The opt-in [Iowa 2025](states/IA.md) estimate requires both December 31 codes,
+even for a zero local rate. For example, use `state_facts.IA(county=77, district=1737)`
+for Des Moines in Polk County.
+
 ## Facts a return cannot compute without
 
 Where no default would be right, a graph return raises `UnsupportedInputError`

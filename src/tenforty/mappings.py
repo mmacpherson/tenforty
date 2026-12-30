@@ -426,11 +426,7 @@ STATE_GRAPH_CONFIGS: dict[OTSState, StateGraphConfig] = {
         },
     ),
     OTSState.IA: StateGraphConfig(
-        # IA IA-1040 imports federal AGI and federal taxable income. Iowa uses
-        # progressive brackets for 2024 (4.4%, 4.82%, 5.7%) and a flat 3.8% tax
-        # rate for 2025. Exemptions and credits are accepted as total inputs
-        # (num_dependents cannot map to dollar amounts due to natural_to_node
-        # limitation).
+        # The 2025 manifest binds Step 3 counts and December 31 location.
         natural_to_node={},
         outputs={
             "state_adjusted_gross_income": "L1c_federal_agi",

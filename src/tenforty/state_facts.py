@@ -2994,7 +2994,7 @@ BLINDNESS_PROVISIONS: tuple[BlindnessProvision, ...] = (
         "not_applied",
         True,
         dict.fromkeys(
-            (2024, 2025),
+            (2024,),
             "The federal additional standard deduction for blindness reaches Iowa "
             "through federal taxable income (IA 1040 line 2). Iowa's $20 exemption "
             "credit for each blind filer or, on a joint return, spouse (Step 3 "
@@ -3355,10 +3355,10 @@ own: federal taxable income (CO, MT, SC), or Utah's taxpayer credit base (TC-40
 line 12)."""
 
 BLINDNESS_APPLIED: frozenset[tuple[str, int]] = frozenset(
-    ("ME", year) for year in (2024, 2025)
+    {("ME", 2024), ("ME", 2025), ("IA", 2025)}
 )
 """(state, year) whose own blindness provision tenforty applies: Maine's line 17
-standard deduction counts the blind boxes (Form 1040ME lines 12b and 12d)."""
+standard deduction counts the blind boxes (Form 1040ME lines 12b and 12d). Iowa counts them on line 8."""
 
 BLINDNESS_NOT_RESEARCHED_ID = "state.blindness.provision_not_researched"
 CO_ADDBACK_AGI_THRESHOLD = 300_000
@@ -3627,9 +3627,11 @@ CLAIMABLE_FOLLOWS_FEDERAL_ID = "state.claimable_dependent.follows_federal_figure
 CLAIMABLE_FEDERAL_FIGURES: Mapping[tuple[str, int], str] = {
     **{
         (state, year): "federal taxable income (Form 1040 line 15)"
-        for state in ("CO", "IA", "MT", "SC")
+        for state in ("CO", "MT", "SC")
         for year in (2024, 2025)
     },
+    ("IA", 2024): "federal taxable income (Form 1040 line 15)",
+    ("IA", 2025): "the deduction included in Form 1040 line 14",
     **{
         (state, year): "the federal standard or itemized deduction (Form 1040 line 12)"
         for state in ("NM", "UT")

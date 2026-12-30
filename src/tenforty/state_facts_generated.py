@@ -26,6 +26,24 @@ class CA(StateFacts):
     alternative_minimum_tax: float | None = None
 
 
+class IA(StateFacts):
+    """Facts for IA returns."""
+
+    county: int | None = None
+    district: int | None = None
+    senior_dec31: bool | None = None
+    partner_senior: bool | None = None
+    treasury: float | None = None
+    municipal: float | None = None
+    eligible_pension: float | None = None
+    textbooks: float | None = None
+    partner_income: float | None = None
+    partner_taxable: float | None = None
+    cap_deduction: bool | None = None
+    column_b: bool | None = None
+    round_once: bool | None = None
+
+
 class IL(StateFacts):
     """Facts for IL returns."""
 

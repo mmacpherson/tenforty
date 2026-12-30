@@ -12,13 +12,14 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 def test_reviewed_state_derivations_are_explicit_and_durable():
-    """Keep all 181 independently derived silver cases visibly classified."""
+    """Keep all 183 independently derived silver cases visibly classified."""
     derived = [
         case
         for case in SILVER_STANDARD_STATE_SCENARIOS
         if case.state_evidence.kind == EvidenceKind.INDEPENDENT
     ]
     assert Counter(case.state for case in derived) == {
+        "IA": 2,
         "CA": 9,
         "MS": 15,
         "VT": 34,
@@ -38,6 +39,7 @@ def test_reviewed_state_derivations_are_explicit_and_durable():
         record = (ROOT / evidence.record).read_text(encoding="utf-8")
         assert "https://" in record
         derivation_date = {
+            "IA": "2026-12-29",
             "NJ": "2026-10-02",
             "VA": "2026-10-02",
             "KS": "2026-10-07",

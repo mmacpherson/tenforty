@@ -3502,7 +3502,7 @@ DECLARATIONS_BY_YEAR = {
     }
   },
   "2025": {
-    "manifest_sha256": "34684071b7f50699834e19cd034bc252945dc10d3db6c61f34d4de885d73b585",
+    "manifest_sha256": "f70c41a056454071aaf07fba12cc946672443916f5ea7d808c90029b35734fa5",
     "forms": {
       "AZ": {
         "form": "az_140",
@@ -4016,6 +4016,518 @@ DECLARATIONS_BY_YEAR = {
               "Raw"
             ],
             "unit": "Dollars",
+            "whole_dollars": false
+          }
+        ]
+      },
+      "IA": {
+        "form": "ia_ia1040",
+        "state_facts": [
+          {
+            "description": "Iowa residence county code on December 31",
+            "field": "county",
+            "kind": "state",
+            "node": "ia_ia1040_County",
+            "policies": [
+              {
+                "absence": "required",
+                "status": "Single"
+              },
+              {
+                "absence": "required",
+                "status": "Married/Joint"
+              },
+              {
+                "absence": "required",
+                "status": "Married/Sep"
+              },
+              {
+                "absence": "required",
+                "status": "Head_of_House"
+              },
+              {
+                "absence": "required",
+                "status": "Widow(er)"
+              }
+            ],
+            "source": "https://revenue.iowa.gov/media/4382/download?inline",
+            "surfaces": [
+              "Python",
+              "Raw"
+            ],
+            "unit": "Count",
+            "whole_dollars": false
+          },
+          {
+            "description": "School district number on December 31",
+            "field": "district",
+            "kind": "state",
+            "node": "ia_ia1040_District",
+            "policies": [
+              {
+                "absence": "required",
+                "status": "Single"
+              },
+              {
+                "absence": "required",
+                "status": "Married/Joint"
+              },
+              {
+                "absence": "required",
+                "status": "Married/Sep"
+              },
+              {
+                "absence": "required",
+                "status": "Head_of_House"
+              },
+              {
+                "absence": "required",
+                "status": "Widow(er)"
+              }
+            ],
+            "source": "https://revenue.iowa.gov/media/4382/download?inline",
+            "surfaces": [
+              "Python",
+              "Raw"
+            ],
+            "unit": "Count",
+            "whole_dollars": false
+          },
+          {
+            "description": "At least one filer turned 65 by December 31, excluding January 1 birthdays in the next year",
+            "field": "senior_dec31",
+            "kind": "state",
+            "node": "ia_ia1040_December",
+            "policies": [
+              {
+                "absence": "zero",
+                "status": "Single"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Joint"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Sep"
+              },
+              {
+                "absence": "zero",
+                "status": "Head_of_House"
+              },
+              {
+                "absence": "zero",
+                "status": "Widow(er)"
+              }
+            ],
+            "required_when": [
+              {
+                "concepts": [],
+                "description": "Iowa uses December 31 age for the income thresholds.",
+                "id": "ia.senior",
+                "line": "ia_ia1040_NeedDecember",
+                "statuses": [
+                  "Single",
+                  "Married/Joint",
+                  "Married/Sep",
+                  "Head_of_House",
+                  "Widow(er)"
+                ],
+                "unless_standard": false
+              }
+            ],
+            "source": "https://revenue.iowa.gov/media/4435/download?inline",
+            "surfaces": [
+              "Python",
+              "Raw"
+            ],
+            "unit": "Bool",
+            "whole_dollars": false
+          },
+          {
+            "description": "Separate spouse aged 65 or older on December 31",
+            "field": "partner_senior",
+            "kind": "state",
+            "node": "ia_ia1040_PartnerAge",
+            "policies": [
+              {
+                "absence": "zero",
+                "status": "Married/Sep"
+              }
+            ],
+            "required_when": [
+              {
+                "concepts": [],
+                "description": "Iowa alternate tax depends on both ages.",
+                "id": "ia.spouse_age",
+                "line": "ia_ia1040_NeedPartnerAge",
+                "statuses": [
+                  "Married/Sep"
+                ],
+                "unless_standard": false
+              }
+            ],
+            "source": "https://revenue.iowa.gov/media/4435/download?inline",
+            "surfaces": [
+              "Python",
+              "Raw"
+            ],
+            "unit": "Bool",
+            "whole_dollars": false
+          },
+          {
+            "description": "Direct federal obligations in taxable interest",
+            "field": "treasury",
+            "kind": "state",
+            "node": "ia_ia1040_Treasury",
+            "nonnegative_public_amount": true,
+            "policies": [
+              {
+                "absence": "zero",
+                "status": "Single"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Joint"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Sep"
+              },
+              {
+                "absence": "zero",
+                "status": "Head_of_House"
+              },
+              {
+                "absence": "zero",
+                "status": "Widow(er)"
+              }
+            ],
+            "required_when": [
+              {
+                "concepts": [],
+                "description": "Identify Treasury interest including zero.",
+                "id": "ia.treasury",
+                "line": "ia_ia1040_NeedTreasury",
+                "statuses": [
+                  "Single",
+                  "Married/Joint",
+                  "Married/Sep",
+                  "Head_of_House",
+                  "Widow(er)"
+                ],
+                "unless_standard": false
+              }
+            ],
+            "source": "https://revenue.iowa.gov/media/4435/download?inline",
+            "surfaces": [
+              "Python",
+              "Raw"
+            ],
+            "unit": "Dollars",
+            "whole_dollars": false
+          },
+          {
+            "description": "Federally exempt interest taxable by Iowa",
+            "field": "municipal",
+            "kind": "state",
+            "node": "ia_ia1040_Municipal",
+            "nonnegative_public_amount": true,
+            "policies": [
+              {
+                "absence": "zero",
+                "status": "Single"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Joint"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Sep"
+              },
+              {
+                "absence": "zero",
+                "status": "Head_of_House"
+              },
+              {
+                "absence": "zero",
+                "status": "Widow(er)"
+              }
+            ],
+            "required_when": [
+              {
+                "concepts": [],
+                "description": "Identify Iowa-taxable municipal interest including zero.",
+                "id": "ia.municipal",
+                "line": "ia_ia1040_NeedMunicipal",
+                "statuses": [
+                  "Single",
+                  "Married/Joint",
+                  "Married/Sep",
+                  "Head_of_House",
+                  "Widow(er)"
+                ],
+                "unless_standard": false
+              }
+            ],
+            "source": "https://revenue.iowa.gov/media/4435/download?inline",
+            "surfaces": [
+              "Python",
+              "Raw"
+            ],
+            "unit": "Dollars",
+            "whole_dollars": false
+          },
+          {
+            "description": "Taxable IRA and pension income eligible for Iowa subtraction",
+            "field": "eligible_pension",
+            "kind": "state",
+            "node": "ia_ia1040_Retirement",
+            "nonnegative_public_amount": true,
+            "policies": [
+              {
+                "absence": "zero",
+                "status": "Single"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Joint"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Sep"
+              },
+              {
+                "absence": "zero",
+                "status": "Head_of_House"
+              },
+              {
+                "absence": "zero",
+                "status": "Widow(er)"
+              }
+            ],
+            "required_when": [
+              {
+                "concepts": [],
+                "description": "Give eligible retirement income including zero.",
+                "id": "ia.retirement",
+                "line": "ia_ia1040_NeedPension",
+                "statuses": [
+                  "Single",
+                  "Married/Joint",
+                  "Married/Sep",
+                  "Head_of_House",
+                  "Widow(er)"
+                ],
+                "unless_standard": false
+              }
+            ],
+            "source": "https://revenue.iowa.gov/media/4435/download?inline",
+            "surfaces": [
+              "Python",
+              "Raw"
+            ],
+            "unit": "Dollars",
+            "whole_dollars": false
+          },
+          {
+            "description": "Eligible K-12 tuition and textbooks for one dependent",
+            "field": "textbooks",
+            "kind": "state",
+            "node": "ia_ia1040_Books",
+            "nonnegative_public_amount": true,
+            "policies": [
+              {
+                "absence": "zero",
+                "status": "Single"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Joint"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Sep"
+              },
+              {
+                "absence": "zero",
+                "status": "Head_of_House"
+              },
+              {
+                "absence": "zero",
+                "status": "Widow(er)"
+              }
+            ],
+            "source": "https://revenue.iowa.gov/media/4435/download?inline",
+            "surfaces": [
+              "Python",
+              "Raw"
+            ],
+            "unit": "Dollars",
+            "whole_dollars": false
+          },
+          {
+            "description": "Other spouse's worksheet line 1g",
+            "field": "partner_income",
+            "kind": "state",
+            "node": "ia_ia1040_PartnerIncome",
+            "policies": [
+              {
+                "absence": "zero",
+                "status": "Married/Sep"
+              }
+            ],
+            "required_when": [
+              {
+                "concepts": [],
+                "description": "Give the other spouse's adjusted Iowa income for 41-145.",
+                "id": "ia.spouse_income",
+                "line": "ia_ia1040_NeedPartner",
+                "statuses": [
+                  "Married/Sep"
+                ],
+                "unless_standard": false
+              }
+            ],
+            "source": "https://revenue.iowa.gov/media/4435/download?inline",
+            "surfaces": [
+              "Python",
+              "Raw"
+            ],
+            "unit": "Dollars",
+            "whole_dollars": false
+          },
+          {
+            "description": "Other spouse's Iowa line 4",
+            "field": "partner_taxable",
+            "kind": "state",
+            "node": "ia_ia1040_PartnerTaxable",
+            "policies": [
+              {
+                "absence": "zero",
+                "status": "Married/Sep"
+              }
+            ],
+            "required_when": [
+              {
+                "concepts": [],
+                "description": "Give the other spouse's Iowa line 4 for 41-145.",
+                "id": "ia.spouse_taxable",
+                "line": "ia_ia1040_NeedTaxable",
+                "statuses": [
+                  "Married/Sep"
+                ],
+                "unless_standard": false
+              }
+            ],
+            "source": "https://revenue.iowa.gov/media/4435/download?inline",
+            "surfaces": [
+              "Python",
+              "Raw"
+            ],
+            "unit": "Dollars",
+            "whole_dollars": false
+          },
+          {
+            "description": "Cap the deduction restored on 41-145 at federal AGI",
+            "field": "cap_deduction",
+            "kind": "state",
+            "node": "ia_ia1040_CapDeduction",
+            "policies": [
+              {
+                "absence": "zero",
+                "status": "Single"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Joint"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Sep"
+              },
+              {
+                "absence": "zero",
+                "status": "Head_of_House"
+              },
+              {
+                "absence": "zero",
+                "status": "Widow(er)"
+              }
+            ],
+            "source": "https://revenue.iowa.gov/media/4435/download?inline",
+            "surfaces": [
+              "Python",
+              "Raw"
+            ],
+            "unit": "Bool",
+            "whole_dollars": false
+          },
+          {
+            "description": "Receive the remainder on worksheet 41-145 line 11",
+            "field": "column_b",
+            "kind": "state",
+            "node": "ia_ia1040_ColumnB",
+            "policies": [
+              {
+                "absence": "zero",
+                "status": "Married/Sep"
+              }
+            ],
+            "required_when": [
+              {
+                "concepts": [],
+                "description": "State whether this is the second spouse on the joint alternate worksheet.",
+                "id": "ia.worksheet_column",
+                "line": "ia_ia1040_NeedColumn",
+                "statuses": [
+                  "Married/Sep"
+                ],
+                "unless_standard": false
+              }
+            ],
+            "source": "https://revenue.iowa.gov/media/4435/download?inline",
+            "surfaces": [
+              "Python",
+              "Raw"
+            ],
+            "unit": "Bool",
+            "whole_dollars": false
+          },
+          {
+            "description": "Round combined tax once instead of entering whole dollars on each line",
+            "field": "round_once",
+            "kind": "state",
+            "node": "ia_ia1040_Once",
+            "policies": [
+              {
+                "absence": "zero",
+                "status": "Single"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Joint"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Sep"
+              },
+              {
+                "absence": "zero",
+                "status": "Head_of_House"
+              },
+              {
+                "absence": "zero",
+                "status": "Widow(er)"
+              }
+            ],
+            "source": "https://revenue.iowa.gov/media/4435/download?inline",
+            "surfaces": [
+              "Python",
+              "Raw"
+            ],
+            "unit": "Bool",
             "whole_dollars": false
           }
         ]

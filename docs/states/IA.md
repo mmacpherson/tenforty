@@ -1,0 +1,35 @@
+# Iowa resident estimates for 2025
+
+Iowa remains outside the validated set. For a full-year resident, select the graph and opt in. Give the `county` and school `district` where you lived on December 31, using the numeric codes on [Iowa's 2025 surtax chart](https://revenue.iowa.gov/media/4382/download?inline). The pair determines the school and emergency medical services surtax. Both codes are required, including in zero-rate districts.
+
+```python
+import tenforty as tf
+
+result = tf.evaluate_return(
+    year=2025,
+    state="IA",
+    backend="graph",
+    allow_unvalidated=True,
+    w2_income=50_000,
+    state_facts=tf.state_facts.IA(county=77, district=1737),
+)
+```
+
+The [IA 1040](https://revenue.iowa.gov/media/4402/download?inline) outputs are federal AGI on line 1c, signed Iowa taxable income on line 4 and state and local tax on line 20. Line 4 can be negative even if federal taxable income is zero. Line 20 includes personal, age, blindness and dependent credits and the local surtax. Refundable earned income and child care credits enter later, outside this total. The estimate covers ordinary residents without special additions, carryovers, other credits or taxes.
+
+## Facts to supply
+
+- With taxable interest, state the direct federal obligation portion in `treasury`. With exempt interest, give the Iowa-taxable portion in `municipal`. With taxable pension or IRA income, give the amount eligible for Iowa's subtraction in `eligible_pension`. Supply zero where none qualifies. Taxable Social Security is removed separately.
+- If either filer checks a federal age box, say whether a filer had turned 65 by December 31 in `senior_dec31`. This matters for January 1 birthdays. Federal age and blindness boxes feed the personal credits.
+- For one qualifying student, `textbooks` is the eligible K–12 expense before the credit limit.
+- Separate filers give `partner_senior` for their spouse's December 31 age. Supply `partner_income` and `partner_taxable` from the other spouse's [41-145 worksheet](https://revenue.iowa.gov/media/4386/download?inline), lines 1g and 1a. Two under-65 wage earners taking full standard deductions can omit both amounts. Use the same worksheet for both returns. State `column_b=False` on the first and `column_b=True` on the second to receive the remainder after the first spouse's share.
+
+## Worksheet choices
+
+The [expanded instructions](https://revenue.iowa.gov/media/4435/download?inline) and the alternate worksheet leave two choices that can affect tax. The result records which was used. The estimate rounds Iowa entries to whole dollars. Set `round_once=True` to round the combined tax once instead. The income worksheets restore the full standard deduction by default. Select `cap_deduction=True` to limit the restored deduction to federal AGI. Use consistent choices for both spouses.
+
+Look for `ia.round.by_line` or `ia.round.once` for the rounding method and `ia.addback.full` or `ia.addback.capped` for the deduction restored.
+
+## 2024 limitation
+
+The 2024 graph leaves out the state exemption credit. For blindness it reports `ia.ia_1040.line_8.blind_exemption_credit_not_applied`. The 2025 calculation includes the credit.
