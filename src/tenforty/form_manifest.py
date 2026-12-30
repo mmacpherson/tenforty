@@ -48,6 +48,17 @@ _CONDITIONAL_FACT_CONCEPTS = {
 _LINE_CONDITIONAL_FACTS = frozenset(
     {
         "state.spouse_eligibility_income",
+        "ga.low_children",
+        "ga.low_limit",
+        "ga.treasury",
+        "ga.filer_age",
+        "ga.spouse_age",
+        "ga.filer_disability",
+        "ga.spouse_disability",
+        "ga.investment_owner",
+        "ga.earned_owner",
+        "ga.spouse_election",
+        "ga.tax_breakdown",
         "nj.retirement_exclusion.filer_age_62",
         "nj.retirement_exclusion.spouse_age_62",
         "nj.retirement_exclusion.eligible_spouse_income",

@@ -27,6 +27,8 @@ facts it requires and how it differs from OTS: [Arizona](states/AZ.md),
 [North Carolina](states/NC.md), [Ohio](states/OH.md), [Oregon](states/OR.md),
 [Pennsylvania](states/PA.md), [Virginia](states/VA.md).
 
+[Georgia 2025](states/GA.md) requires explicit opt-in.
+
 ## Facts a return cannot compute without
 
 Where no default would be right, a graph return raises `UnsupportedInputError`

@@ -20,8 +20,8 @@
         "generated_by": "resolveForms",
         "schema_version": 3,
         "year": 2025,
-        "sha256": "7a3b0409ea2a775cc4d9a88e5a8f69197ccd793450ed361425af571868accb86",
-        "manifest_sha256": "34684071b7f50699834e19cd034bc252945dc10d3db6c61f34d4de885d73b585"
+        "sha256": "19074e43c3f01eade93d127940e221410bcd7adff46e20fafbdf557ef2cc270c",
+        "manifest_sha256": "8502ae6e2874efaaf47ae6300016f90e34b78b8e1c97b3c9f7778c56bf5bd974"
       }
     }
   },
@@ -862,9 +862,7 @@
         "2024": {
           "itemized_deductions": ["ga_500_L5_itemized"]
         },
-        "2025": {
-          "itemized_deductions": ["ga_500_L5_itemized"]
-        }
+        "2025": {}
       },
       "output_nodes": {
         "2024": {
@@ -873,9 +871,9 @@
           "state_total_tax": "ga_500_L12_total_tax"
         },
         "2025": {
-          "state_adjusted_gross_income": "ga_500_L4_ga_agi",
-          "state_taxable_income": "ga_500_L7_ga_taxable_income",
-          "state_total_tax": "ga_500_L12_total_tax"
+          "state_adjusted_gross_income": "ga_500_L10_amount",
+          "state_taxable_income": "ga_500_L15c_amount",
+          "state_total_tax": "ga_500_L23_amount"
         }
       },
       "unsupported_inputs": {
@@ -884,10 +882,190 @@
       },
       "refused_statuses": {
         "2024": {},
-        "2025": {}
+        "2025": {
+          "married_separate": {
+            "message": "Georgia returns with this filing status need information this calculator doesn't collect yet; the Python library supports them.",
+            "detail": "The standard deduction requires a separate spouse who does not itemize. Pass state_facts=tenforty.state_facts.GA(spouse_itemizes=...), including an explicit zero if applicable."
+          }
+        }
       },
-      "required_facts": {},
-      "reported_assumptions": {},
+      "required_facts": {
+        "2025": [
+          {
+            "field": "state_facts.GA.treasury_interest",
+            "description": "Give direct federal obligation interest included in taxable interest, including zero.",
+            "unless_standard": false,
+            "inputs": [],
+            "node": "ga_500_NeedTreasury",
+            "statuses": [
+              "single",
+              "married_joint",
+              "married_separate",
+              "head_of_household",
+              "qualifying_widow"
+            ]
+          },
+          {
+            "field": "state_facts.GA.taxable_exempt_interest",
+            "description": "Identify the part of the exempt interest from obligations taxable by Georgia.",
+            "unless_standard": false,
+            "inputs": []
+          },
+          {
+            "field": "state_facts.GA.filer_62_or_older",
+            "description": "The retirement exclusion on investment or retirement income depends on the filer's age.",
+            "unless_standard": false,
+            "inputs": [],
+            "node": "ga_500_NeedAgeA",
+            "statuses": [
+              "single",
+              "married_joint",
+              "married_separate",
+              "head_of_household",
+              "qualifying_widow"
+            ]
+          },
+          {
+            "field": "state_facts.GA.spouse_62_or_older",
+            "description": "The retirement exclusion depends on the spouse's age.",
+            "unless_standard": false,
+            "inputs": [],
+            "node": "ga_500_NeedAgeB",
+            "statuses": ["married_joint"]
+          },
+          {
+            "field": "state_facts.GA.filer_disabled",
+            "description": "A filer under 62 can qualify through permanent disability.",
+            "unless_standard": false,
+            "inputs": [],
+            "node": "ga_500_NeedDisabilityA",
+            "statuses": [
+              "single",
+              "married_joint",
+              "married_separate",
+              "head_of_household",
+              "qualifying_widow"
+            ]
+          },
+          {
+            "field": "state_facts.GA.spouse_disabled",
+            "description": "A spouse under 62 can qualify through permanent disability.",
+            "unless_standard": false,
+            "inputs": [],
+            "node": "ga_500_NeedDisabilityB",
+            "statuses": ["married_joint"]
+          },
+          {
+            "field": "state_facts.GA.filer_investment_income",
+            "description": "Allocate investment and retirement income to the spouse who received it.",
+            "unless_standard": false,
+            "inputs": [],
+            "node": "ga_500_NeedShare",
+            "statuses": ["married_joint"]
+          },
+          {
+            "field": "state_facts.GA.filer_earned_income",
+            "description": "The earned-income exclusion is limited separately for each spouse.",
+            "unless_standard": false,
+            "inputs": [],
+            "node": "ga_500_NeedPay",
+            "statuses": ["married_joint"]
+          },
+          {
+            "field": "state_facts.GA.spouse_itemizes",
+            "description": "The standard deduction requires a separate spouse who does not itemize.",
+            "unless_standard": false,
+            "inputs": [],
+            "node": "ga_500_NeedElection",
+            "statuses": ["married_separate"]
+          },
+          {
+            "field": "state_facts.GA.georgia_or_sales_only",
+            "description": "Georgia line 12b needs the breakdown of taxes.",
+            "unless_standard": false,
+            "inputs": [],
+            "node": "ga_500_NeedTaxes",
+            "statuses": [
+              "single",
+              "married_joint",
+              "married_separate",
+              "head_of_household",
+              "qualifying_widow"
+            ]
+          },
+          {
+            "field": "state_facts.GA.low_credit_children",
+            "description": "State the number of Georgia dependents who are natural or legally adopted children.",
+            "unless_standard": false,
+            "inputs": [],
+            "node": "ga_500_NeedChildren",
+            "statuses": [
+              "single",
+              "married_joint",
+              "married_separate",
+              "head_of_household",
+              "qualifying_widow"
+            ]
+          },
+          {
+            "field": "state_facts.GA.low_credit_joint_limit",
+            "description": "A separate return must apply the available joint Georgia credit limit.",
+            "unless_standard": false,
+            "inputs": [],
+            "node": "ga_500_NeedLimit",
+            "statuses": ["married_separate"]
+          }
+        ]
+      },
+      "reported_assumptions": {
+        "2025": [
+          {
+            "id": "ga.retirement.disabled_excluded",
+            "node": "ga_500_DisExcluded",
+            "text": "DIS_WAGES_EXCLUDED applies the disability exclusion despite earnings. Set disabled_wages_gainful=True to treat earnings as gainful work."
+          },
+          {
+            "id": "ga.retirement.disabled_gainful",
+            "node": "ga_500_DisGainful",
+            "text": "DIS_WAGES_NOT_EXCLUDED treats earnings as gainful work and denies the disability exclusion to that earner."
+          },
+          {
+            "id": "ga.low_income_credit.not_claimed",
+            "node": "ga_500_ReportLow",
+            "text": "Georgia line 17 is left out. With federal AGI below $20,000 an eligible resident can claim the low-income credit with state_facts.GA(low_income_credit=True)."
+          },
+          {
+            "id": "ga.retirement.anniversary",
+            "node": "ga_500_ReportAge",
+            "text": "The Georgia exclusion uses age on the birthday for a January 1 birthday, even when the federal age box is checked."
+          },
+          {
+            "id": "ga.tax.half_dollar",
+            "node": "ga_500_ReportTie",
+            "text": "Line 16 rounds exact half dollars up unless drop_half_dollar is selected."
+          },
+          {
+            "id": "ga.retirement.filer_earned",
+            "node": "ga_500_ReportA",
+            "text": "Georgia treats the filer as under 62 and not permanently disabled. Otherwise Schedule 1 excludes up to $5,000 of this person's earnings, worth up to $259.50 at 5.19%. Supply filer_62_or_older or filer_disabled."
+          },
+          {
+            "id": "ga.retirement.spouse_earned",
+            "node": "ga_500_ReportB",
+            "text": "Georgia treats the spouse as under 62 and not permanently disabled. Otherwise Schedule 1 excludes up to $5,000 of this person's earnings, worth up to $259.50 at 5.19%. Supply spouse_62_or_older or spouse_disabled."
+          },
+          {
+            "id": "ga.itemizer_credit_claimed_in_full",
+            "node": "ga_500_ReportItem",
+            "text": "Georgia line 19 claims the full itemizer credit up to line 16. The joint limit is $600 unless one_itemizer_credit selects $300."
+          },
+          {
+            "id": "ga.schedule_a.salt",
+            "node": "ga_500_ReportSalt",
+            "text": "Georgia line 12b applies the IT-511 SALT limit unless use_federal_salt selects the federal amount."
+          }
+        ]
+      },
       "validated": {
         "2024": false,
         "2025": false
