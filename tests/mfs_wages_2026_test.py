@@ -106,14 +106,18 @@ def test_separate_policy():
         with pytest.raises(DevelopmentRefusalError) as err:
             admit_and_prepare(loaded, replace(request, variant=variant))
         assert err.value.field == "variant"
-    for bad in (
-        replace(request, route="Preferential"),
-        replace(request, w2_boxes={**request.w2_boxes, "spouse": {1: 0, 5: 0}}),
-        _request(loaded, Decimal("75000.001"), 0),
-        _request(loaded, 75000, Decimal("0.001")),
+    for expected_field, bad in (
+        ("route", replace(request, route="Preferential")),
+        (
+            "w2_boxes.spouse",
+            replace(request, w2_boxes={**request.w2_boxes, "spouse": {1: 0, 5: 0}}),
+        ),
+        ("w2_boxes.primary.1", _request(loaded, Decimal("75000.001"), 0)),
+        ("w2_boxes.primary.5", _request(loaded, 75000, Decimal("0.001"))),
     ):
-        with pytest.raises(DevelopmentRefusalError):
+        with pytest.raises(DevelopmentRefusalError) as refusal:
             admit_and_prepare(loaded, bad)
+        assert refusal.value.field == expected_field
 
 
 def test_separate_cases():

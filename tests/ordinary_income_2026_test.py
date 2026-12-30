@@ -193,3 +193,33 @@ def test_ordinary_scope_boundaries(loaded):
             )
         assert refusal.value.field == error
         assert refusal.value.row_index == 1
+
+
+@pytest.mark.parametrize(
+    "status,standard,threshold,base,lower,upper",
+    [
+        ("Q", 32200, 403550, 82048, 24, 32),
+        ("Q", 32200, 512450, 116896, 32, 35),
+        ("H", 24150, 105700, 16155, 22, 24),
+        ("H", 24150, 201750, 39207, 24, 32),
+        ("H", 24150, 256200, 56631, 32, 35),
+        ("M", 16100, 256225, 58448, 32, 35),
+    ],
+)
+@pytest.mark.parametrize("offset", [-1, 0, 1, 1000])
+def test_schedule_boundaries(
+    loaded, status, standard, threshold, base, lower, upper, offset
+):
+    """Published schedule rows for line 16, ordinary-2026/evidence.md."""
+    wages = threshold + standard + offset
+    facts, args = ordinary_request(loaded, dict(status=status, W=str(wages)))
+    bound = SCALAR.bind(**args)
+    bound.apply_defaults()
+    lines = _evaluate_prepared(
+        loaded,
+        _prepare(loaded, facts, bound.arguments),
+        additional_outputs={"taxable": NODES["f1040_15"], "regular": NODES["f1040_16"]},
+    )
+    assert lines["taxable"] == threshold + offset
+    percent = lower if offset < 0 else upper
+    assert lines["regular"] == (100 * base + offset * percent) / 100

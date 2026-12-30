@@ -152,17 +152,28 @@ def test_require_covered_w2():
         flags = dict(req.confirmations)
         del flags[name]
         for change in (flags, flags | {name: False}):
-            with pytest.raises(DevelopmentRefusalError):
+            with pytest.raises(DevelopmentRefusalError) as refusal:
                 admit_and_prepare(loaded, replace(req, confirmations=change))
+            assert refusal.value.field == f"confirmations.{name}"
     for amounts in (
         {"primary": {"schedule_c_profit": 10000}},
         {"return": {"provisional_line_13b": 1}},
     ):
-        with pytest.raises(DevelopmentRefusalError):
+        with pytest.raises(DevelopmentRefusalError) as refusal:
             admit_and_prepare(loaded, replace(req, variant_amounts=amounts))
+        assert refusal.value.field == (
+            "variant_amounts.return"
+            if "primary" in amounts
+            else "variant_amounts.primary"
+        )
     for profit in (0, -1, Decimal("1.001")):
-        with pytest.raises(DevelopmentRefusalError):
+        with pytest.raises(DevelopmentRefusalError) as refusal:
             admit_and_prepare(loaded, _request(loaded, boxes, profit, 1))
+        assert refusal.value.field == (
+            "us_schedule_1_FirstBusiness"
+            if profit == 0
+            else "variant_amounts.primary.schedule_c_profit"
+        )
 
 
 def test_guard_exception_cannot_exempt_amt_or_another_variant():
