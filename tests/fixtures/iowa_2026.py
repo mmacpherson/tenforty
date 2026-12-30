@@ -52,6 +52,27 @@ def _whole(field, value, *, signed=False):
     return int(amount)
 
 
+def _rule_three(facts):
+    child = "child_over_half_year"
+    apart = "apart_last_six_months"
+    written = "legally_separated_by_agreement_or_decree"
+    homes = "separate_homes_at_year_end"
+    for field in (child, apart, written, homes):
+        if facts.get(field) is not None and type(facts[field]) is not bool:
+            _refuse(field)
+    if facts.get(child) is False:
+        return False
+    if facts.get(apart) is not True and not (facts.get(written) and facts.get(homes)):
+        if facts.get(apart) is None:
+            _refuse(apart)
+        if facts.get(written) is False or facts.get(homes) is False:
+            return False
+        _refuse(written if facts.get(written) is None else homes)
+    if facts.get(child) is None:
+        _refuse(child)
+    return True
+
+
 def evaluate_iowa(federal, facts):
     """Compute the ordinary resident balance, before withholding or estimates."""
     for data, allowed in ((federal, FEDERAL), (facts, FACTS)):
@@ -132,15 +153,11 @@ def evaluate_iowa(federal, facts):
             if taxable > partner:
                 _refuse("partner_taxable")
         if v["eitc_eligible"] and v["num_eitc_children"]:
-            if facts.get("child_over_half_year") is not True:
-                _refuse("child_over_half_year")
-            if facts.get("apart_last_six_months") is not True:
-                if facts.get("legally_separated_by_agreement_or_decree") is not True:
-                    _refuse("legally_separated_by_agreement_or_decree")
-                if facts.get("separate_homes_at_year_end") is not True:
-                    _refuse("separate_homes_at_year_end")
-            supplements["refunds_Barred"] = 0.0
-            readings.append("ia.separated_spouse_eic")
+            allowed = _rule_three(facts)
+            supplements["refunds_Barred"] = float(not allowed)
+            readings.append(
+                "ia.separated_spouse_eic" if allowed else "ia.rule_3_eic_barred"
+            )
     else:
         for key in ("partner_income", "partner_taxable", "partner_senior"):
             if key in facts:

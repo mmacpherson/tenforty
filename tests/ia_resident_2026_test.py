@@ -117,3 +117,13 @@ def test_separated_parent():
     b = evaluate_iowa(f, written | dict(separate_homes_at_year_end=True))
     assert a["L25"] == b["L25"] > 0
     assert "ia.separated_spouse_eic" in a["readings"]
+    for answer in (
+        dict(child_over_half_year=False),
+        dict(
+            apart_last_six_months=False, legally_separated_by_agreement_or_decree=False
+        ),
+        dict(apart_last_six_months=False, separate_homes_at_year_end=False),
+    ):
+        result = evaluate_iowa(f, s | answer)
+        assert result["L25"] == 0
+        assert "ia.rule_3_eic_barred" in result["readings"]
