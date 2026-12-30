@@ -45,6 +45,20 @@ dollars, rounded half up, as the form requires; income lines and the Schedule B
 and D amounts are rounded before the No Tax Status and Limited Income Credit
 tests, so wages of $8,000.40 for a single filer are $8,000 and qualify.
 
+## Earned income credit
+
+`state_total_tax` stops before the refundable earned income credit on Massachusetts Form 1
+line 43 ([2024](https://www.mass.gov/doc/2024-form-1-massachusetts-resident-income-tax-return/download) and [2025](https://www.mass.gov/doc/2025-form-1-massachusetts-resident-income-tax-return/download)).
+Massachusetts can allow the credit under its own rules even when federal eligibility differs.
+
+The graph reports `ma.earned_income_credit.not_included`
+for a positive federal credit unless the state screen rules it out. With
+dependents and an unanswered federal credit question, it also reports a
+possible credit if the federal income tests allow one. This check uses the
+stated EIC child count, or the dependent count for the check alone. Supply
+`eitc_eligible` and, if eligible, `num_eitc_children` to determine the federal
+amount. A state-only claim can go unreported. Check the state return separately.
+
 ## Retirement income
 
 Form 1 has no line for Social Security, so `social_security_benefits` does

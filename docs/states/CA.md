@@ -53,6 +53,20 @@ spouses. For a joint return with $536,105 of federal AGI, the $31,694 excess
 takes 13 steps of $2,500 or part thereof. Each senior credit falls by
 13 × $6, leaving $75 of the original $153.
 
+## Earned income credit
+
+`state_total_tax` stops before the refundable earned income credit on California Form 540
+line 75 ([2024](https://www.ftb.ca.gov/forms/2024/2024-540.pdf) and [2025](https://www.ftb.ca.gov/forms/2025/2025-540.pdf)).
+The screen checks federal AGI and investment income against the limits in Form 3514. California may allow an ITIN and uses its own earned income rules.
+
+The graph reports `ca.earned_income_credit.not_included`
+for a positive federal credit unless the state screen rules it out. With
+dependents and an unanswered federal credit question, it also reports a
+possible credit if the federal income tests allow one. This check uses the
+stated EIC child count, or the dependent count for the check alone. Supply
+`eitc_eligible` and, if eligible, `num_eitc_children` to determine the federal
+amount. A state-only claim can go unreported. Check the state return separately.
+
 ## Required facts
 
 | Fact | When | Why |

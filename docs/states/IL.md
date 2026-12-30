@@ -79,6 +79,20 @@ obligations its instructions list as exempt (lines 34 and 35). tenforty
 enters line 2 from `tax_exempt_interest` and subtracts the part that is not
 `taxable_exempt_interest`.
 
+## Earned income credit
+
+`state_total_tax` stops before the refundable earned income credit on Illinois IL-1040
+line 29 ([2024](https://tax.illinois.gov/content/dam/soi/en/web/tax/forms/incometax/documents/2024/individual/il-1040-instr.pdf) and [2025](https://tax.illinois.gov/content/dam/soi/en/web/tax/forms/incometax/documents/currentyear/individual/il-1040.pdf)).
+Illinois can allow a credit even without a federal credit.
+
+The graph reports `il.earned_income_credit.not_included`
+for a positive federal credit unless the state screen rules it out. With
+dependents and an unanswered federal credit question, it also reports a
+possible credit if the federal income tests allow one. This check uses the
+stated EIC child count, or the dependent count for the check alone. Supply
+`eitc_eligible` and, if eligible, `num_eitc_children` to determine the federal
+amount. A state-only claim can go unreported. Check the state return separately.
+
 ## Changes for existing callers (2026-12-18)
 
 - **Tax-exempt interest is now taxed.** A return with `tax_exempt_interest`

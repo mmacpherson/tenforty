@@ -1333,6 +1333,45 @@ def _with_eic_facts(
     return determined
 
 
+def omitted_state_eic_possible(tax_input: TaxReturnInput, credit: float | None) -> bool:
+    """Screen a disclosure without changing any filed amount or eligibility fact."""
+    if credit is None:
+        if not tax_input.num_dependents:
+            return False
+        # An explicit count, including zero, supersedes the dependent-count
+        # scenario. The hypothetical eligibility is used only for this lookup.
+        children = tax_input.num_eitc_children
+        if children is None:
+            children = tax_input.num_dependents
+        evaluator, _ = _input_runtime(_with_eic_facts(tax_input, True, children))
+        credit = evaluator.eval(EIC_OUTPUT_NODE)
+    elif tax_input.state in (OTSState.CA, OTSState.NY) and credit > 0:
+        evaluator, _ = _input_runtime(tax_input)
+    else:
+        return credit > 0
+    if credit <= 0:
+        return False
+    if tax_input.state == OTSState.NY:
+        # IT-215 lines 12-16. Worksheet B has no resident or accumulation
+        # distribution credits on this route. Round the tentative credit half up.
+        offset = min(
+            evaluator.eval("ny_it201_L39_ny_bracket_tax"),
+            evaluator.eval("ny_it201_L40_household_credit"),
+        )
+        return (int(credit) * 3 + 5) // 10 > offset
+    if tax_input.state == OTSState.CA:
+        # FTB 3514 Steps 1-2. State-only wage adjustments and qualifying
+        # children can differ, so screen only known disqualifying amounts.
+        ceiling, investment = {2024: (31951, 4674), 2025: (32901, 4814)}[
+            tax_input.year.value
+        ]
+        return (
+            evaluator.eval("us_1040_L11_agi") < ceiling
+            and evaluator.eval("us_schedule_eic_INVESTMENT_INCOME") <= investment
+        )
+    return True
+
+
 STATE_PLANNING_DEFECT: str | None = None
 """While set to a tracking id, derivatives and solves of a state-dependent output are refused.
 
