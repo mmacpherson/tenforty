@@ -30,6 +30,8 @@ Ask a few relevant questions at a time. Leave out names and identifying numbers.
 
 - Filing status defaults to Single. Omitted income amounts generally count as zero.
 - The default `standard_or_itemized="Auto"` takes the larger deduction. Use `"Standard"` or `"Itemized"` to choose explicitly. If you file separately and your spouse itemizes federally, pass `standard_or_itemized="Itemized"`.
+- On a separate return, counting a spouse's age or blindness for the standard deduction assumes the spouse had no gross income, is not filing a return and cannot be claimed as a dependent.
+- A net qualified business loss can reduce next year's deduction. This estimate does not track the loss carryforward.
 - Omitting the child tax credit count treats every dependent as qualifying.
 - With eligibility unknown, the earned income credit can be undetermined. Check for `None`.
 
