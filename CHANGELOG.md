@@ -26,6 +26,10 @@
 
 ### Other changes
 
+- **Oregon 2024 and 2025.** Separate filers now see the spouse eligibility
+  conditions when Oregon uses the standard deduction increase for the
+  spouse’s age. Tax figures are unchanged.
+
 - **Federal assumption records for 2024 and 2025.** Separate filers see
   the eligibility conditions when a spouse's age or blindness increases
   the standard deduction. A net qualified business loss now flags the
