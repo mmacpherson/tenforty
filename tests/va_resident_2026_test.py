@@ -10,7 +10,11 @@ import pytest
 
 from tenforty import FederalItemized
 from tests.development_runner import DevelopmentRefusalError, _evaluate_prepared
-from tests.fixtures.development_projection import _checked_projection, _year
+from tests.fixtures.development_projection import (
+    SEPARATION_FIELDS,
+    _year,
+    state_credit_projection,
+)
 from tests.fixtures.ordinary_lines_2026 import STATUS
 
 pytestmark = pytest.mark.requires_graph
@@ -349,7 +353,7 @@ def _family_scope(federal, state):
 
 def _scope(federal, state):
     for facts, fields in (
-        (federal.keys() - TRANSFERS - ACTIVITY, FEDERAL_FIELDS),
+        (federal.keys() - TRANSFERS - ACTIVITY - SEPARATION_FIELDS, FEDERAL_FIELDS),
         (state.keys() - ALLOCATIONS, RESIDENT_FIELDS),
     ):
         for field in sorted(facts ^ fields):
@@ -366,8 +370,6 @@ def _scope(federal, state):
             _refuse("num_dependents")
         if federal["num_eitc_children"] != children:
             _refuse("num_eitc_children")
-        if federal["filing_status"] == STATUS["M"] and federal["eitc_eligible"]:
-            _refuse("eitc_eligible")
     if type(federal["eitc_eligible"]) is not bool:
         _refuse("eitc_eligible")
     if federal["pensions"] is None:
@@ -495,7 +497,8 @@ def _evaluate(federal, state):
             _refuse("PartnerTreasury")
     if state.get("SeparateVagi") is None:
         _refuse("SeparateVagi")
-    _, _, prepared, _, projected = _checked_projection(**federal)
+    residence = {k: getattr(family, k) for k in SEPARATION_FIELDS} if family else None
+    _, route, prepared, projected = state_credit_projection(federal, residence)
     if (
         allowance
         and Decimal(str(projected.federal_adjusted_gross_income))
@@ -504,27 +507,6 @@ def _evaluate(federal, state):
     ):
         _refuse("rental_loss_basis")
     loaded = _year()
-    separated = (
-        family is not None
-        and federal["filing_status"] == STATUS["M"]
-        and federal["eitc_eligible"]
-    )
-    if separated:
-        from tenforty.models import separate_parent_route
-
-        route = separate_parent_route(
-            federal["num_eitc_children"],
-            family.apart_last_six_months,
-            family.separation_agreement_or_decree,
-            family.separate_homes_at_year_end,
-        )
-        separated = route not in ("no_child", "barred")
-    if separated:
-        prepared = replace(
-            prepared,
-            node_inputs=prepared.node_inputs | {"refunds_Barred": 0.0},
-            eic_ineligible=False,
-        )
 
     def evaluate(claim_credit):
         facts = state | {"ForgoAge": claim_credit}
@@ -543,8 +525,6 @@ def _evaluate(federal, state):
     if choice == "E2" and blind and not family:
         _refuse("age_credit_election")
     values = evaluate(choice == "E2")
-    if separated and route not in ("apart", "document") and values["adj_l14"]:
-        _refuse(route)
     if choice == "E2" and older and not (values["adj_l13"] or values["adj_l14"]):
         _refuse("age_credit_election")
     if older and choice is None and (family or not blind):
@@ -566,12 +546,12 @@ def _evaluate(federal, state):
         federal.get(k) for k in ACTIVITY
     ):
         values["activity_reading"] = "va.sta.owner_income_and_half_se"
+    if route in ("apart", "document") and values["adj_l14"]:
+        values["separation_route"] = route
+        values["eic_reading"] = "va.schedule_adj.separate_federal_earnings"
     if family:
         if family.credit != "none" and values["exB_count"]:
             _refuse("credit")
-        if separated and route in ("apart", "document"):
-            values["separation_route"] = route
-            values["eic_reading"] = "va.schedule_adj.separate_federal_earnings"
         values["credit_choice"] = family.credit
     elif values["tie"]:
         values["election_record"] = "va.schedule_adj.line17.refundable_on_tie"

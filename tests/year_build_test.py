@@ -169,7 +169,7 @@ def test_development_2026_wage_contract():
     assert (
         len(inputs)
         == len(graph["inputs"])
-        == 90 + len(nj) + len(indiana) + len(va) + len(az) + len(ia) + len(ga)
+        == 93 + len(nj) + len(indiana) + len(va) + len(az) + len(ia) + len(ga)
     )
     assert set(inputs.values()) == {
         graph["nodes"][str(i)]["name"] for i in graph["inputs"]

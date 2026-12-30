@@ -5,7 +5,7 @@ from dataclasses import dataclass, field
 from fractions import Fraction
 
 from tenforty import state_facts
-from tenforty.models import Assumption
+from tenforty.models import Assumption, separate_parent_route
 from tests.development_runner import DevelopmentRefusalError
 
 
@@ -61,19 +61,29 @@ def _children(v, estimate):
             estimate.used.add("children")
 
 
+SEPARATION_INPUTS = {
+    "refunds_Apart": "apart_last_six_months",
+    "refunds_Agreement": "separation_agreement_or_decree",
+    "refunds_Homes": "separate_homes_at_year_end",
+}
+
+
 def _eic(v, estimate):
     estimate.used.add("eic")
     eligible = v["eitc_eligible"]
-    if eligible is False:
+    if v["filing_status"] == "Married/Sep":
+        estimate.route = separate_parent_route(
+            v["num_eitc_children"],
+            v["apart_last_six_months"],
+            v["separation_agreement_or_decree"],
+            v["separate_homes_at_year_end"],
+        )
+    if eligible is False or estimate.route in ("no_child", "barred"):
         estimate.eic = False
     elif eligible and v["num_eitc_children"] is not None:
-        if v["filing_status"] == "Married/Sep":
-            estimate.eic = False
-        elif v["schedule_1_income"]:
-            # The earnings split changes refundable credits only. Leave
-            # line 27a unrequested while computing lines 19 and 24a.
+        if v["schedule_1_income"]:
             estimate.used.add("other_earnings")
-        else:
+        elif estimate.route in (None, "apart", "document"):
             estimate.eic = True
 
 
@@ -156,7 +166,7 @@ RULES = {
     ),
     "eic": Rule(
         "EIC eligibility and child count",
-        "Leave federal_earned_income_credit (line 27a) undetermined without both facts, except explicit ineligibility gives zero. Use the independent EIC count even when it exceeds total dependents. Only the EIC table column stops at three. True asserts the demographic rules including childless Rule 11. Separate returns exclude the separated-spouse exception.",
+        "Use the independent EIC child count, capped at three only for table lookup. True covers the other eligibility rules, including childless Rule 11. Separate filers need a qualifying child and either different main homes throughout July to December or a qualifying document and separate households at year end. A decisive bar gives zero. Leave line 27a undetermined when a missing answer could change it.",
         "eitc_eligible num_eitc_children apart_last_six_months separation_agreement_or_decree separate_homes_at_year_end",
         apply=_eic,
     ),
@@ -227,6 +237,14 @@ class Estimate:
     missing_covered: bool = False
 
     eic: bool | None = None
+    route: str | None = None
+
+    def missing_eic_fact(self, values):
+        """Name the next answer needed to decide line 27a."""
+        for name in ("eitc_eligible", "num_eitc_children"):
+            if values[name] is None:
+                return name
+        return self.route if self.route in SEPARATION_INPUTS.values() else None
 
     @classmethod
     def resolve(cls, values, supplied):
@@ -240,6 +258,38 @@ class Estimate:
         estimate.require_type = estimate.business and "qbi_is_sstb" not in supplied
         return estimate
 
+    def _route_records(self, values):
+        route = self.route
+        path = None
+        if self.eic is None and self.missing_eic_fact(values):
+            path = self.missing_eic_fact(values)
+            route = "undetermined"
+            text = f"The separate filer's earned income credit is undetermined. Supply {path} to continue the eligibility test."
+        elif route == "no_child":
+            text = "A separate filer without an EIC qualifying child receives no earned income credit."
+        elif route == "barred":
+            text = (
+                "Neither separation test is met, so the earned income credit is zero."
+            )
+        elif route == "apart":
+            text = "The parents had different main homes throughout July through December, satisfying the separate-filer residence test."
+        elif route == "document":
+            text = (
+                "Separate households at year end and a qualifying agreement or decree satisfy sections 32(d)(2) and 121(d)(3)(C). "
+                "This includes related instruments and support or maintenance decrees. Publication 596 Rule 3 describes legal separation under state law by written agreement or separate maintenance decree more narrowly."
+            )
+        else:
+            return []
+        return [
+            Assumption(
+                id="federal.schedule_eic.separate_parent",
+                state=None,
+                input_path=path,
+                value=route,
+                text=text,
+            )
+        ]
+
     def credit_inputs(self, values, wages):
         """Use 8812 and line 27a only. No claim is made on line 28."""
         ct = values["num_ctc_dependents"]
@@ -250,7 +300,11 @@ class Estimate:
             refunds_L18a=wages / 100,
             refunds_SeparateEIC=1,
             refunds_EICChildren=values["num_eitc_children"] or 0,
-            refunds_Barred=int(self.eic is False),
+            refunds_Barred=int(values["eitc_eligible"] is False),
+            **{
+                node: int(values[name] is True)
+                for node, name in SEPARATION_INPUTS.items()
+            },
         )
 
     def account(self, names):
@@ -346,6 +400,14 @@ class Estimate:
         if any(record.id == state_facts.JOINT_SCHEDULE_SE_ID for record in shared):
             covered.add("owners")
         records = list(shared)
+        if (
+            self.route
+            and values["eitc_eligible"] is not False
+            and any(
+                values[name] is not None for name in RULES["eic"].parameters.split()
+            )
+        ):
+            records.extend(self._route_records(values))
         if result.federal_effective_tax_rate is None:
             records.append(
                 Assumption(
@@ -360,10 +422,7 @@ class Estimate:
             unknown = key in {"eic", "other_earnings"} and self.eic is None
             path = None
             if key == "eic" and unknown:
-                if values["eitc_eligible"] is None:
-                    path = "eitc_eligible"
-                elif values["num_eitc_children"] is None:
-                    path = "num_eitc_children"
+                path = self.missing_eic_fact(values)
             records.append(
                 Assumption(
                     id=f"preview.{key}",

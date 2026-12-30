@@ -166,19 +166,29 @@ for AMT. The other three Schedule 1-A deductions remain in the calculation.
 | `num_dependents` | Subset | Count claimed dependents including older children and parents. The EIC count can be larger or smaller. The retirement-only child calculation allows at most two, all eligible for the child credit. |
 | `num_ctc_dependents` | Subset | Enter the qualifying children under 17 for Schedule 8812. The remaining dependents count on line 6. A noncustodial parent with a valid Form 8332 release can claim the child credit without counting that child for EIC. |
 | `num_eitc_children` | Subset | Count EIC qualifying children independently under Schedule EIC. A custodial parent can still count a child after releasing the dependent claim. Only the table column stops at three. |
-| `apart_last_six_months` | Refused | The 2026 projection does not yet test separate homes from July through December. |
-| `separation_agreement_or_decree` | Refused | The 2026 projection does not yet test the separation document. |
-| `separate_homes_at_year_end` | Refused | The 2026 projection does not yet test year-end households. |
-| `eitc_eligible` | Subset | On the scalar estimate, false gives zero. Missing eligibility or true without a count leaves line 27a undetermined while lines 19 and 24a remain available. Explicit households use verified facts instead. |
+| `apart_last_six_months` | Subset | Did the spouses have different main homes throughout July 1 to December 31? This differs from the full-year Social Security question. |
+| `separation_agreement_or_decree` | Subset | If they shared a main home during those months, did they have a qualifying separation document? |
+| `separate_homes_at_year_end` | Subset | For the document route, were they in separate households on December 31? |
+| `eitc_eligible` | Subset | Supply the other eligibility tests. False gives zero. An unanswered material question leaves line 27a undetermined while lines 19 and 24a remain available. |
 
 With zero EIC children and verified eligibility, head of household and
 qualifying surviving spouse use the same zero-child column as Single
 ([Publication 1040, p. 16](https://www.irs.gov/pub/irs-pdf/p1040.pdf)).
 The age and other childless tests in [Publication 596, chapter 3](https://www.irs.gov/publications/p596)
 apply. A married separate filer with zero qualifying children gets zero
-under Rule 3. Even with a qualifying child, the scalar estimate follows
-the original preview convention and excludes the separated-spouse exception. The
-explicit household calculation checks the residence and separation facts.
+under Rule 3. The EIC count already requires the child to have lived
+with the filer for more than half the year. With a qualifying child,
+[the separate-filer exception](../evidence-summary.md#separated-parents)
+requires either different main homes for the last six months or a qualifying
+document and separate households at year end. The statutory document list
+includes a written separation agreement, a decree of separate maintenance
+or related instrument, and a decree requiring support or maintenance payments.
+Publication 596 describes this route more narrowly. Use the actual filing
+status, which a decree may itself affect.
+
+The record `federal.schedule_eic.separate_parent` identifies the route,
+a decisive bar or the next answer needed. When income rules out any
+credit, a missing separation answer does not prevent a zero result.
 
 Supply birth dates and the children's eligibility facts. For three or more
 child-credit children, Schedule 8812 Part II-B may require actual W-2
@@ -339,7 +349,7 @@ Private estimates only. The source column identifies the omitted-facts rows of t
 | `preview.deduction` | MFS spouse itemizes, spouse age or blindness eligibility `standard_or_itemized='Auto'`, `filer_65_or_older=False`, `spouse_65_or_older=False`, `filer_blind=False`, `spouse_blind=False` | Auto compares deduction amounts and takes Standard on ties. Separate filers must choose Itemized if required. Otherwise assume Standard available. The estimate treats the age and blindness flags as qualifying boxes. | Convention |
 | `preview.living` | Living arrangement on M `lived_with_spouse=None` | Require lived_with_spouse for positive benefits or a contingent age credit on separate returns. | Convention |
 | `preview.children` | CTC subset, ages and IDs `num_dependents=0`, `num_ctc_dependents=None` | Count all dependents as qualifying children when the subset is omitted. The remainder qualifies for ODC. Neither count determines EIC. | Convention |
-| `preview.eic` | EIC eligibility and child count `eitc_eligible=None`, `num_eitc_children=None`, `apart_last_six_months=None`, `separation_agreement_or_decree=None`, `separate_homes_at_year_end=None` | Leave federal_earned_income_credit (line 27a) undetermined without both facts, except explicit ineligibility gives zero. Use the independent EIC count even when it exceeds total dependents. Only the EIC table column stops at three. True asserts the demographic rules including childless Rule 11. Separate returns exclude the separated-spouse exception. | Convention |
+| `preview.eic` | EIC eligibility and child count `eitc_eligible=None`, `num_eitc_children=None`, `apart_last_six_months=None`, `separation_agreement_or_decree=None`, `separate_homes_at_year_end=None` | Use the independent EIC child count, capped at three only for table lookup. True covers the other eligibility rules, including childless Rule 11. Separate filers need a qualifying child and either different main homes throughout July to December or a qualifying document and separate households at year end. A decisive bar gives zero. Leave line 27a undetermined when a missing answer could change it. | Convention |
 | `preview.rent` | Rental participation, losses, investment expenses and signed other income `rental_income=0.0`, `schedule_1_income=0.0` | Use allowed net passive rent with no investment expenses. Other income is outside investment income. Refuse potential excess business losses without the Form 461 classification. | Decided 2026-12-28, Departure |
 | `preview.other_earnings` | Schedule 1 line 9 and EIC earned income | The other income total does not identify earnings. Leave line 27a undetermined when EIC would otherwise be calculated. Keep the nonrefundable credit and total tax. | Departure |
 | `preview.business` | Business qualification, loss carryovers and SSTB `qbi_is_sstb=False`, `qbi_w2_wages=0.0`, `qbi_ubia=0.0` | Use domestic regular-method Schedule C with allowed losses, no carryovers and supplied expensed wages and qualified basis. Require explicit SSTB status for positive QBI above the income threshold. Refuse two businesses requiring 8995-A. | Decided 2026-12-28, Departure |

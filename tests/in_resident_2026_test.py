@@ -9,7 +9,11 @@ from pathlib import Path
 import pytest
 
 from tests.development_runner import DevelopmentRefusalError, _evaluate_prepared
-from tests.fixtures.development_projection import _checked_projection, _year
+from tests.fixtures.development_projection import (
+    SEPARATION_FIELDS,
+    _year,
+    state_credit_projection,
+)
 from tests.fixtures.ordinary_lines_2026 import STATUS
 
 pytestmark = pytest.mark.requires_graph
@@ -350,6 +354,7 @@ def _scope(federal, state):
             if facts is federal and (
                 field
                 in {"spouse_blind", "state_and_local_taxes", "federal_itemized"}
+                | SEPARATION_FIELDS
                 | TRANSFER_FIELDS
                 | ACTIVITY
             ):
@@ -362,10 +367,10 @@ def _scope(federal, state):
         _refuse("ohio")
     count = _dependent_count(federal, state)
     if federal["filing_status"] == STATUS["M"]:
-        if federal["lived_with_spouse"] is not True:
+        if federal["lived_with_spouse"] is not True and federal.get(
+            "social_security_benefits"
+        ):
             _refuse("lived_with_spouse")
-        if federal["eitc_eligible"]:
-            _refuse("eitc_eligible")
     if federal["filing_status"] != STATUS["J"]:
         for field in ("spouse_blind", "spouse_65_or_older"):
             if federal.get(field):
@@ -428,7 +433,7 @@ def _evaluate(federal, state):
     transfer = state["transfer"]
     if transfer is not None and type(transfer) is not bool:
         _refuse("transfer")
-    _, _, prepared, _, _ = _checked_projection(**federal)
+    _, _, prepared, _ = state_credit_projection(federal)
     loaded = _year()
     facts = dict(
         Treasury=state["treasury_interest"],

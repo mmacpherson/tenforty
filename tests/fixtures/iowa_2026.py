@@ -10,7 +10,11 @@ from tests.development_runner import (
     _evaluate_prepared,
     _parse_amount,
 )
-from tests.fixtures.development_projection import _checked_projection, _year
+from tests.fixtures.development_projection import (
+    SEPARATION_FIELDS,
+    _year,
+    state_credit_projection,
+)
 from tests.fixtures.ordinary_lines_2026 import STATUS
 
 with (Path(__file__).parent / "states/ia-2026/districts.csv").open() as source:
@@ -52,23 +56,9 @@ def _whole(field, value, *, signed=False):
     return int(amount)
 
 
-def _rule_three(facts, children):
-    from tenforty.models import separate_parent_route
-
-    fields = (
-        "apart_last_six_months",
-        "separation_agreement_or_decree",
-        "separate_homes_at_year_end",
-    )
-    for field in fields:
-        if facts.get(field) is not None and type(facts[field]) is not bool:
-            _refuse(field)
-    return separate_parent_route(children, *(facts.get(k) for k in fields))
-
-
 def evaluate_iowa(federal, facts):
     """Compute the ordinary resident balance, before withholding or estimates."""
-    for data, allowed in ((federal, FEDERAL), (facts, FACTS)):
+    for data, allowed in ((federal, FEDERAL | SEPARATION_FIELDS), (facts, FACTS)):
         unknown = set(data) - allowed
         if unknown:
             _refuse(sorted(unknown)[0])
@@ -87,9 +77,7 @@ def evaluate_iowa(federal, facts):
         _refuse("district")
     if type(federal.get("eitc_eligible")) is not bool:
         _refuse("eitc_eligible")
-    v, _, prepared, _, result = _checked_projection(**federal)
-    if result.federal_earned_income_credit is None:
-        _refuse("eitc_eligible")
+    v, route, prepared, _ = state_credit_projection(federal, facts)
 
     def part(name, key):
         total = _whole(key, v[key] or 0)
@@ -156,12 +144,10 @@ def evaluate_iowa(federal, facts):
             if taxable > partner:
                 _refuse("partner_taxable")
         if v["eitc_eligible"] and v["num_eitc_children"]:
-            route = _rule_three(facts, v["num_eitc_children"])
-            allowed = route != "barred"
-            supplements["refunds_Barred"] = float(not allowed)
-            readings.append(
-                "ia.separated_spouse_eic" if allowed else "ia.rule_3_eic_barred"
-            )
+            if route == "barred":
+                readings.append("ia.rule_3_eic_barred")
+            elif route in ("apart", "document"):
+                readings.extend(("ia.separated_spouse_eic", "ia.rule_3." + route))
     else:
         for key in (
             "worksheet_column",
@@ -243,11 +229,4 @@ def evaluate_iowa(federal, facts):
         ),
         additional_outputs=outputs,
     )
-    if status == STATUS["M"] and v["eitc_eligible"] and v["num_eitc_children"]:
-        if route not in ("apart", "document", "barred"):
-            if lines["L25"]:
-                _refuse(route)
-            readings.remove("ia.separated_spouse_eic")
-        elif allowed:
-            readings.append("ia.rule_3." + route)
     return {key: lines[key] for key in outputs} | {"readings": tuple(readings)}
