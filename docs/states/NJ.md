@@ -51,6 +51,23 @@ student exemptions. `filer_blind`, or `spouse_blind` on a joint return, does
 not add the $1,000 blind exemption (line 8); the return records
 `nj.nj_1040.line_8.blind_exemption_not_applied` (OTS years too).
 
+## Earned income credit
+
+`state_total_tax` stops before the refundable earned income credit on New Jersey NJ-1040
+line 58 ([2024](https://www.nj.gov/treasury/taxation/pdf/other_forms/tgi-ee/2024/1040.pdf) and [2025](https://www.nj.gov/treasury/taxation/pdf/other_forms/tgi-ee/2025/1040.pdf)).
+New Jersey can allow a credit even when the federal age test fails.
+
+The graph reports `nj.earned_income_credit.not_included`
+for a positive federal credit unless the state screen rules it out. With
+dependents and an unanswered federal credit question, it also reports a
+possible credit if the federal income tests allow one. This check uses the
+stated EIC child count, or the dependent count for the check alone. Supply
+`eitc_eligible` and, if eligible, `num_eitc_children` to determine the federal
+amount. A state-only claim can go unreported. Check the state return separately.
+With `eitc_eligible=True` and no child count, the graph checks all possible
+EIC table columns even when you claim no dependents. It reports a possible
+credit if any column passes the income and state screens.
+
 ## Retirement exclusions (lines 28a to 28c)
 
 A filer, or on a joint return a spouse, who was 62 or older on December 31

@@ -1,5 +1,11 @@
 ## [Unreleased]
 
+- **State earned income credits, 2024 and 2025.** Graph results for CA,
+  IL, MA, MI, NJ, NY and OR flag refundable credits outside the reported
+  tax. Returns with dependents can also flag a possible credit while the
+  federal amount is undetermined, including in Iowa and Maine. Tax figures
+  stay the same.
+
 - **Iowa 2025, opt-in graph.** Supply December 31 county and school district
   in `state_facts.IA`. Iowa now preserves negative taxable income, applies
   exemption credits and low-income worksheets, and includes the local surtax.

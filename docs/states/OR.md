@@ -93,6 +93,23 @@ OR-17, 2025, "Other items"). Graph takes them from federal Schedule 1-A lines
 13, 21 and 30. The federal senior deduction is not among them and is not
 subtracted.
 
+## Earned income credit
+
+`state_total_tax` stops before the refundable earned income credit on Oregon OR-40
+line 36 in 2024 and line 37 in 2025 ([2024](https://www.oregon.gov/dor/forms/FormsPubs/form-or-40_101-040_2024.pdf) and [2025](https://www.oregon.gov/dor/forms/FormsPubs/form-or-40_101-040_2025.pdf)).
+Oregon can allow a credit for filers using an ITIN.
+
+The graph reports `or.earned_income_credit.not_included`
+for a positive federal credit unless the state screen rules it out. With
+dependents and an unanswered federal credit question, it also reports a
+possible credit if the federal income tests allow one. This check uses the
+stated EIC child count, or the dependent count for the check alone. Supply
+`eitc_eligible` and, if eligible, `num_eitc_children` to determine the federal
+amount. A state-only claim can go unreported. Check the state return separately.
+With `eitc_eligible=True` and no child count, the graph checks all possible
+EIC table columns even when you claim no dependents. It reports a possible
+credit if any column passes the income and state screens.
+
 ## Changes for existing callers (2026-12-18)
 
 - **New refusal on graph and auto, federal itemized expenses without

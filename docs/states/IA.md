@@ -35,3 +35,17 @@ Look for `ia.round.by_line` or `ia.round.once` for the rounding method and `ia.a
 ## 2024 limitation
 
 The 2024 graph leaves out the state exemption credit. For blindness it reports `ia.ia_1040.line_8.blind_exemption_credit_not_applied`. The 2025 calculation includes the credit.
+
+## Earned income credit notices
+
+For both years the graph flags a possible refundable credit on
+[IA 1040 line 25](https://revenue.iowa.gov/media/4090/download?inline=)
+when you claim dependents and the federal credit could be positive but
+is undetermined. It checks the stated EIC child count or, for this check
+alone, the dependent count. Supply `eitc_eligible` and, if eligible,
+`num_eitc_children` to determine the federal credit. The record
+`ia.earned_income_credit.not_included` also flags a positive federal
+credit in 2024. In 2025 the existing line 25 notice covers that case.
+With `eitc_eligible=True` and no child count, the graph checks all possible
+EIC table columns even when you claim no dependents. It reports a possible
+credit if any column passes the income and state screens.

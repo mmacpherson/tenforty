@@ -2090,6 +2090,84 @@ _ME_EARNED_INCOME_CREDIT_TEXT = (
 )
 
 
+# State, return line(s) for 2024 and 2025, and any eligibility caveat.
+_STATE_EIC_LINES = {
+    "CA": (
+        "California Form 540",
+        75,
+        75,
+        "California can allow an ITIN and uses its own earned income rules.",
+    ),
+    "IL": (
+        "Illinois IL-1040",
+        29,
+        29,
+        "Illinois can allow a credit even without a federal credit.",
+    ),
+    "MA": (
+        "Massachusetts Form 1",
+        43,
+        43,
+        "Massachusetts eligibility can differ from federal eligibility.",
+    ),
+    "MI": ("Michigan MI-1040", 27, 28, ""),
+    "NJ": (
+        "New Jersey NJ-1040",
+        58,
+        58,
+        "New Jersey can allow a credit even when the federal age test fails.",
+    ),
+    "NY": (
+        "New York IT-201",
+        65,
+        65,
+        "The household credit can reduce the New York credit. A noncustodial parent may qualify separately on line 66.",
+    ),
+    "OR": (
+        "Oregon OR-40",
+        36,
+        37,
+        "Oregon can allow a credit for filers using an ITIN.",
+    ),
+    "IA": ("Iowa IA 1040", 25, 25, ""),
+}
+
+
+def screen_state_eic(row: FactRow, federal_eic: float | None) -> bool:
+    """Maine eligibility and Iowa's 2025 manifest already cover determined claims."""
+    if row.engine != "graph" or row.year not in (2024, 2025):
+        return False
+    if row.state == "ME" or (row.state == "IA" and row.year == 2025):
+        return federal_eic is None
+    return row.state in _STATE_EIC_LINES
+
+
+def state_eic_notice(row: FactRow, *, undetermined: bool) -> Assumption:
+    if row.state == "ME":
+        ident = ME_EARNED_INCOME_CREDIT_ID
+        text = _ME_EARNED_INCOME_CREDIT_TEXT
+    else:
+        assert row.state is not None
+        form, first, second, caveat = _STATE_EIC_LINES[row.state]
+        line = first if row.year == 2024 else second
+        ident = f"{row.state.lower()}.earned_income_credit.not_included"
+        text = f"state_total_tax excludes the refundable earned income credit on {form} line {line}."
+        if caveat:
+            text += " " + caveat
+    if undetermined:
+        text += (
+            " The federal credit is undetermined. Supply eitc_eligible and, if eligible, "
+            "num_eitc_children to determine the federal amount."
+        )
+    return Assumption(
+        id=ident,
+        state=row.state,
+        input_path="eitc_eligible",
+        value="undetermined" if undetermined else "not_subtracted",
+        text=text,
+    )
+
+
 ME_SEPARATE_SPOUSE_EXEMPTION_ID = "me.form_1040me.line_13.spouse_exemption_not_included"
 ME_TWO_EXEMPTIONS: dict[int, int] = {2024: 10_000, 2025: 10_300}
 """Form 1040ME line 18 for two line 13 exemptions ($5,000 or $5,150 each)."""
@@ -4313,13 +4391,23 @@ DEFAULT_INVENTORY: tuple[DefaultDecision, ...] = (
         "the default count is the owner's decision, so the omitted spouse "
         "exemption is reported until dependent_exemptions supplies it.",
     ),
+    *(
+        DefaultDecision(
+            f"{state.lower()}.earned_income_credit.not_included",
+            "transition",
+            "eitc_eligible",
+            f"{form} lists the refundable earned income credit after the reported tax. "
+            "Report when federal credit is positive or could apply with dependents.",
+        )
+        for state, (form, *_) in _STATE_EIC_LINES.items()
+    ),
     DefaultDecision(
         ME_EARNED_INCOME_CREDIT_ID,
         "transition",
         "eitc_eligible",
         "Review decision, 2026-12-18: the Maine earned income tax credit is "
         "refundable for residents and so not in state_total_tax (net tax); "
-        "reported on graph ME returns with eitc_eligible=True, not computed.",
+        "reported on stated eligibility or a possible undetermined credit with dependents.",
     ),
     DefaultDecision(
         NC_US_INTEREST_ID,

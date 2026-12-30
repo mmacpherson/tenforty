@@ -1926,6 +1926,9 @@ def recorded_assumptions(
     present: frozenset[str] = frozenset(),
     net_qbi: float | None = None,
     federal_total_tax: float | None = None,
+    *,
+    tax_input: TaxReturnInput | None = None,
+    federal_eic: float | None = None,
 ) -> tuple[Assumption, ...]:
     """Every convention this engine applied to this return, ordered by id.
 
@@ -1938,7 +1941,8 @@ def recorded_assumptions(
     inputs the caller supplied non-null. ``net_qbi`` is Form 8995's net
     qualified business income on a return split by spouse, else None.
     inputs the caller supplied non-null. ``federal_total_tax`` is the
-    computed Form 1040 line 24, for records that depend on it.
+    computed Form 1040 line 24, for records that depend on it. The validated
+    input and federal EIC distinguish an unanswered question from a zero credit.
     """
     records = list(
         _facts.recorded_assumptions(
@@ -1976,6 +1980,13 @@ def recorded_assumptions(
     records.extend(_facts.il_line_assumptions(row, inputs, state_facts))
     records.extend(_facts.mi_line_assumptions(row, inputs, state_facts))
     records.extend(_facts.me_line_assumptions(row, inputs))
+    if tax_input is not None and _facts.screen_state_eic(row, federal_eic):
+        from .backends.graph import omitted_state_eic_possible
+
+        if omitted_state_eic_possible(tax_input, federal_eic):
+            records.append(
+                _facts.state_eic_notice(row, undetermined=federal_eic is None)
+            )
     records.extend(_facts.nc_line_assumptions(row, inputs))
     rental_qbi = _facts.rental_qbi_assumption(row, inputs)
     if rental_qbi is not None:
@@ -2117,6 +2128,8 @@ def _evaluate_with_engine(
                     _present_inputs(tax_input),
                     net_qbi,
                     result.federal_total_tax,
+                    tax_input=tax_input,
+                    federal_eic=result.federal_earned_income_credit,
                 )
             }
         )
@@ -2993,6 +3006,8 @@ def _evaluate_returns(
                                 _present_inputs(validated_input),
                                 output.get(NET_QBI),
                                 output["federal_total_tax"],
+                                tax_input=validated_input,
+                                federal_eic=output["federal_earned_income_credit"],
                             )
                         ]
                     }
