@@ -154,10 +154,16 @@ def test_development_2026_wage_contract():
         for key in "OtherMuni Treasury LaterNet GainCap KeepSalt PublicA PublicB Military Parents Young Older Itemize Gifts Medical AllowedMedical Care CareCredit Withheld Estimated Extension".split()
     }
     assert az <= set(coverage["excluded_inputs_zero"])
+    ga = {name for name in inputs if name.startswith("ga_500_")}
+    assert ga == {
+        "ga_500_" + key
+        for key in "AgeA AgeB DisabledA DisabledB WagesA WagesB IncomeA IncomeB OtherMuni Treasury Dependents Children LowClaim JointLimit Itemizer Withheld Estimated".split()
+    }
+    assert ga <= set(coverage["excluded_inputs_zero"])
     assert (
         len(inputs)
         == len(graph["inputs"])
-        == 90 + len(nj) + len(indiana) + len(va) + len(az)
+        == 90 + len(nj) + len(indiana) + len(va) + len(az) + len(ga)
     )
     assert set(inputs.values()) == {
         graph["nodes"][str(i)]["name"] for i in graph["inputs"]

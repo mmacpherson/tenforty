@@ -123,7 +123,8 @@ def test_wage_replay_2026():
     assert sum(name.startswith("in_it40_") for name in names) == 17
     assert sum(name.startswith("nj_1040_") for name in names) == 26
     assert sum(name.startswith("az_140_") for name in names) == 20
-    assert len(names) == 175
+    assert sum(name.startswith("ga_500_") for name in names) == 17
+    assert len(names) == 192
     for key, inputs, case, lines in _accepted():
         runtime = graph.runtime(FilingStatus.single())
         _set_inputs(runtime, names, inputs)

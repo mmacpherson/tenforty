@@ -12,6 +12,7 @@ import Data.List (isSuffixOf, nub, sort, (\\))
 import Data.Map.Strict qualified as Map
 import Data.Maybe (fromMaybe)
 import Data.Text qualified as T
+import GAForm500_2026 (ga500)
 import INFormIT40_2026 (it40)
 import NJ1040_2026 (nj1040_2026)
 import Refundable2026 (payroll, refundableInputs)
@@ -44,7 +45,7 @@ catalog :: [YearSet]
 catalog =
   [ released 2024,
     released 2025,
-    YearSet 2026 (Development WageHouseholds) (wageForms ++ zeroTaxForms ++ [("nj_1040_2026.json", nj1040_2026), ("in_it40_2026.json", it40), ("va_760_2026.json", va760), ("az_140_2026.json", az140)])
+    YearSet 2026 (Development WageHouseholds) (wageForms ++ zeroTaxForms ++ [("nj_1040_2026.json", nj1040_2026), ("in_it40_2026.json", it40), ("va_760_2026.json", va760), ("az_140_2026.json", az140), ("ga_500_2026.json", ga500)])
   ]
   where
     released y = YearSet y Released (filter (isSuffixOf ("_" ++ show y ++ ".json") . fst) allForms)
