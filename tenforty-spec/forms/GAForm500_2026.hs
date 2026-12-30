@@ -7,7 +7,7 @@ import Data.Text (Text)
 import TenForty
 
 georgiaInputs :: [Text]
-georgiaInputs = map ("ga_500_" <>) ["AgeA", "AgeB", "DisabledA", "DisabledB", "WagesA", "WagesB", "IncomeA", "IncomeB", "OtherMuni", "Treasury", "Dependents", "Children", "LowClaim", "JointLimit", "Itemizer", "Withheld", "Estimated"]
+georgiaInputs = map ("ga_500_" <>) ["AgeA", "AgeB", "DisabledA", "DisabledB", "WagesA", "WagesB", "IncomeA", "IncomeB", "OtherMuni", "Treasury", "Dependents", "Children", "UnderSix", "LowClaim", "JointLimit", "Itemizer", "Withheld", "Estimated"]
 
 ga500 :: Either FormError Form
 ga500 = form "ga_500" 2026 $ do
@@ -35,6 +35,7 @@ ga500 = form "ga_500" 2026 $ do
   treasury <- amount "Treasury" "Direct US obligation interest included federally"
   deps <- amount "Dependents" "Georgia dependents on line 7c"
   children <- amount "Children" "Natural or legally adopted dependent children"
+  young <- amount "UnderSix" "IND-CR 215 eligible children under six on December 31"
   claim <- amount "LowClaim" "Eligible low-income credit claimed on time"
   jointLimit <- amount "JointLimit" "Separate filer's available joint credit limit"
   credit <- amount "Itemizer" "Eligible itemizer credit claimed before tax limit"
@@ -65,7 +66,9 @@ ga500 = form "ga_500" 2026 $ do
   let settle suffix rounded = do
         tax <- cell (fromString ("L16" <> suffix)) rounded
         itemizer <- cell (fromString ("L19" <> suffix)) (smallerOf tax credit)
-        credits <- cell (fromString ("L22" <> suffix)) (smallerOf tax (reduced .+. itemizer))
+        let prior = smallerOf tax (reduced .+. itemizer)
+        child <- cell (fromString ("L20" <> suffix)) (smallerOf (tax .-. prior) (young .*. rate 250))
+        credits <- cell (fromString ("L22" <> suffix)) (prior .+. child)
         liability <- cell (fromString ("L23" <> suffix)) (tax .-. credits)
         _ <- cell (fromString ("L29" <> suffix)) (liability `subtractNotBelowZero` payments)
         _ <- cell (fromString ("L30" <> suffix)) (payments `subtractNotBelowZero` liability)

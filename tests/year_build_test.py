@@ -157,7 +157,7 @@ def test_development_2026_wage_contract():
     ga = {name for name in inputs if name.startswith("ga_500_")}
     assert ga == {
         "ga_500_" + key
-        for key in "AgeA AgeB DisabledA DisabledB WagesA WagesB IncomeA IncomeB OtherMuni Treasury Dependents Children LowClaim JointLimit Itemizer Withheld Estimated".split()
+        for key in "AgeA AgeB DisabledA DisabledB WagesA WagesB IncomeA IncomeB OtherMuni Treasury Dependents Children UnderSix LowClaim JointLimit Itemizer Withheld Estimated".split()
     }
     assert ga <= set(coverage["excluded_inputs_zero"])
     ia = {name for name in inputs if name.startswith("ia_1040_")}

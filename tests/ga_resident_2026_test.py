@@ -59,7 +59,7 @@ ITEM = SINGLE | dict(
             "spouse_itemizes",
         ),
         (
-            SINGLE | dict(filing_status="Married/Sep"),
+            SINGLE | dict(filing_status="Married/Sep", w2_income=19000),
             FACTS | dict(spouse_itemizes=False, low_credit=True),
             "joint_limit",
         ),

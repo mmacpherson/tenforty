@@ -23,12 +23,12 @@ federal_itemized state_and_local_taxes""".split()
 )
 FACTS = set(
     """age_reading credit_reading rounding filer_age_band spouse_age_band ordinary_resident filer_birth spouse_birth filer_disability spouse_disability
-treasury other_muni private_retirement filer_share low_credit children joint_limit
+treasury other_muni private_retirement filer_share low_credit children joint_limit qualifying_under_six disability_reading
 spouse_itemizes ga_or_sales_only withheld estimated""".split()
 )
 LINES = {
     k: f"ga_500_{k}_amount"
-    for k in "L8 L9 L10 L11 L12a L12b L12c L13 L14 L15c L16 L17a L17b L17c L19 L22 L23 L28 L29 L30".split()
+    for k in "L8 L9 L10 L11 L12a L12b L12c L13 L14 L15c L16 L17a L17b L17c L19 L20 L22 L23 L28 L29 L30".split()
 }
 LINES.update(
     {
@@ -199,6 +199,14 @@ def _owners(v, facts, joint):
         return 65000 if age >= 65 else 35000 if age >= 62 or disabled else 0
 
     limits = (cap(age, disabled), cap(age_b, disabled_b))
+    if missing and (disabled or disabled_b) and wages:
+        if uncertain_pay:
+            _refuse("filer_share.w2_income")
+        if (
+            facts.get("disability_reading") == "DIS_WAGES_NOT_EXCLUDED"
+            and uncertain_other
+        ):
+            _refuse("filer_share." + next(k for k in missing if k in amounts))
     if missing and max(limits):
         if uncertain_pay and (
             not min(limits)
@@ -269,6 +277,7 @@ def evaluate_georgia(federal, facts):
     v, _, prepared, _, _ = _checked_projection(**federal)
     joint = v["filing_status"] == STATUS["J"]
     for key, choices in {
+        "disability_reading": ("DIS_WAGES_EXCLUDED", "DIS_WAGES_NOT_EXCLUDED"),
         "age_reading": ("AGE_ANNIVERSARY", "AGE_DAYBEFORE"),
         "credit_reading": ("CREDIT_PER_SPOUSE", "CREDIT_PER_RETURN"),
         "rounding": ("HALF_UP", "HALF_DOWN"),
@@ -276,6 +285,14 @@ def evaluate_georgia(federal, facts):
         if key in facts and facts[key] not in choices:
             _refuse(key)
     assumptions, missing, fields = _owners(v, facts, joint)
+    disability_reading = facts.get("disability_reading", "DIS_WAGES_EXCLUDED")
+    affected = [k for k in ("A", "B") if fields["Disabled" + k] and fields["Wages" + k]]
+    if disability_reading == "DIS_WAGES_NOT_EXCLUDED":
+        for k in affected:
+            fields["Disabled" + k] = 0
+    young = facts.get("qualifying_under_six", 0)
+    if type(young) is not int or not 0 <= young <= v["num_dependents"]:
+        _refuse("qualifying_under_six")
     claim = facts.get("low_credit", False)
     if type(claim) is not bool:
         _refuse("low_credit")
@@ -283,7 +300,7 @@ def evaluate_georgia(federal, facts):
     if type(children) is not int or not 0 <= children <= v["num_dependents"]:
         _refuse("children")
     if claim and v["filing_status"] == STATUS["M"]:
-        limit = _amount("joint_limit", facts.get("joint_limit"))
+        limit = _amount("joint_limit", facts.get("joint_limit", 0))
     elif "joint_limit" in facts:
         _refuse("joint_limit")
     else:
@@ -291,6 +308,7 @@ def evaluate_georgia(federal, facts):
     fields.update(
         Dependents=v["num_dependents"],
         Children=children,
+        UnderSix=young,
         LowClaim=int(claim),
         JointLimit=limit,
         Itemizer=_deduction(v, facts),
@@ -304,14 +322,26 @@ def evaluate_georgia(federal, facts):
     assert all(prepared.node_inputs[n] == 0 for n in inputs)
     outputs = LINES.copy()
     if facts.get("rounding") == "HALF_DOWN":
-        for line in ("L16", "L19", "L22", "L23", "L29", "L30"):
+        for line in ("L16", "L19", "L20", "L22", "L23", "L29", "L30"):
             outputs[line] = f"ga_500_{line}HalfDown_amount"
     lines = _evaluate_prepared(
         loaded,
         replace(prepared, node_inputs=prepared.node_inputs | inputs),
         additional_outputs=outputs,
     )
+    if (
+        claim
+        and v["filing_status"] == STATUS["M"]
+        and "joint_limit" not in facts
+        and lines["L17b"]
+        and lines["L16"] > lines["L19"]
+    ):
+        _refuse("joint_limit")
+    if v["num_dependents"] and lines["L23"] and "qualifying_under_six" not in facts:
+        _refuse("qualifying_under_six")
     readings = assumptions if lines["L23"] > 0 else []
+    if affected:
+        readings.append(disability_reading)
     if lines["L8"] < 20000 and lines["L23"] > 0 and "low_credit" not in facts:
         readings.append("ga.low_income_credit.not_claimed")
     if any(
