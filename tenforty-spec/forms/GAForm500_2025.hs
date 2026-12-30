@@ -72,7 +72,7 @@ gaForm500_2025 = form "ga_500" 2025 $ do
   bound "ga_pay_bound" "PayRounded" "Earned" "Filer earned income cannot exceed household earned income."
   let ownerA = ifPos hasShare share unearned
       ownerB = ifPos hasShare (unearned .-. share) unearned
-      needAge older amount = ifTrue older zero amount
+      needAge older = ifTrue older zero
       needDisability older early amount = ifTrue early zero (needAge older amount)
   needed "filer_62_or_older" "ga.filer_age" allFilingStatuses "NeedAgeA" (needAge olderA ownerA) "The retirement exclusion on investment or retirement income depends on the filer's age."
   needed "spouse_62_or_older" "ga.spouse_age" [MarriedJoint] "NeedAgeB" (needAge olderB ownerB) "The retirement exclusion depends on the spouse's age."
