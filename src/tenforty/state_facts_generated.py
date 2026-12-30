@@ -26,6 +26,30 @@ class CA(StateFacts):
     alternative_minimum_tax: float | None = None
 
 
+class GA(StateFacts):
+    """Facts for GA returns."""
+
+    treasury_interest: float | None = None
+    taxable_exempt_interest: float | None = None
+    filer_62_or_older: bool | None = None
+    spouse_62_or_older: bool | None = None
+    filer_disabled: bool | None = None
+    spouse_disabled: bool | None = None
+    filer_turns_65_january_1: bool | None = None
+    spouse_turns_65_january_1: bool | None = None
+    filer_investment_income: float | None = None
+    filer_earned_income: float | None = None
+    disabled_wages_gainful: bool | None = None
+    spouse_itemizes: bool | None = None
+    georgia_or_sales_only: bool | None = None
+    use_federal_salt: bool | None = None
+    one_itemizer_credit: bool | None = None
+    drop_half_dollar: bool | None = None
+    low_income_credit: bool | None = None
+    low_credit_children: int | None = None
+    low_credit_joint_limit: float | None = None
+
+
 class IA(StateFacts):
     """Facts for IA returns."""
 

@@ -108,6 +108,7 @@ and W-2 box 5 Medicare wages were taken to equal box 1 for Form 8959. The
   [Backends][states-before-2024] lists them.
 - **Other states:** still in progress, so not computed unless you ask; see
   [Backends][backends]. For [Iowa 2025][ia], give your county and district.
+  See [Georgia 2025][ga] for the opt-in inputs.
 - **Retirement income, 2024–2025:** Social Security benefits, IRA
   distributions, pensions and unemployment compensation federally, with the
   credit for the elderly; state figures with them are provisional.
@@ -344,6 +345,7 @@ how tests use official sources.
 [ca]: https://github.com/mmacpherson/tenforty/blob/main/docs/states/CA.md
 [az]: https://github.com/mmacpherson/tenforty/blob/main/docs/states/AZ.md
 [il]: https://github.com/mmacpherson/tenforty/blob/main/docs/states/IL.md
+[ga]: https://github.com/mmacpherson/tenforty/blob/main/docs/states/GA.md
 [in]: https://github.com/mmacpherson/tenforty/blob/main/docs/states/IN.md
 [ia]: https://github.com/mmacpherson/tenforty/blob/main/docs/states/IA.md
 [me]: https://github.com/mmacpherson/tenforty/blob/main/docs/states/ME.md

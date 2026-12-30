@@ -105,7 +105,26 @@ GA_CASES = [
             w2_income=100_000,
             dependent_exemptions=8_000,
         ),
-        _ga(year, "c10", "S", 83_000, taxes[10], w2_income=80_000, **INTEREST_GAIN),
+        _ga(
+            year,
+            "c10",
+            "S",
+            83_000,
+            taxes[10],
+            w2_income=80_000,
+            **INTEREST_GAIN,
+            **(
+                {
+                    "state_facts": dict(
+                        filer_62_or_older=False,
+                        filer_disabled=False,
+                        treasury_interest=0,
+                    )
+                }
+                if year == 2025
+                else {}
+            ),
+        ),
     )
 ]
 
@@ -527,7 +546,7 @@ def _deduction_missing(
 def _defects(case: OfficialCase) -> dict[str, GraphDefect]:
     agi = _agi(case)
     taxable = case.outcomes[0][0]
-    if case.state == "GA":
+    if case.state == "GA" and case.year == 2024:
         return _rounding(case)
     if case.state == "CO":
         rate = RATE[("CO", case.year)]

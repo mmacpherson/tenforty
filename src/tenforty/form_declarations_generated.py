@@ -3502,7 +3502,7 @@ DECLARATIONS_BY_YEAR = {
     }
   },
   "2025": {
-    "manifest_sha256": "c68f0ec69f915bbef370e712eff4919fc966e6bdb9f64e0559cc04a06bd5858c",
+    "manifest_sha256": "e8be48e7cf81f0fac78d3f1bb3a98930c326873403d6bb436c7e0a26d1f63d80",
     "forms": {
       "AZ": {
         "form": "az_140",
@@ -4011,6 +4011,722 @@ DECLARATIONS_BY_YEAR = {
               }
             ],
             "source": "https://www.ftb.ca.gov/forms/2025/2025-540-p.pdf",
+            "surfaces": [
+              "Python",
+              "Raw"
+            ],
+            "unit": "Dollars",
+            "whole_dollars": false
+          }
+        ]
+      },
+      "GA": {
+        "form": "ga_500",
+        "state_facts": [
+          {
+            "description": "Direct federal obligation interest included in taxable interest",
+            "field": "treasury_interest",
+            "kind": "state",
+            "node": "ga_500_Treasury",
+            "nonnegative_public_amount": true,
+            "policies": [
+              {
+                "absence": "zero",
+                "status": "Single"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Joint"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Sep"
+              },
+              {
+                "absence": "zero",
+                "status": "Head_of_House"
+              },
+              {
+                "absence": "zero",
+                "status": "Widow(er)"
+              }
+            ],
+            "required_when": [
+              {
+                "concepts": [],
+                "description": "Give direct federal obligation interest included in taxable interest, including zero.",
+                "id": "ga.treasury",
+                "line": "ga_500_NeedTreasury",
+                "statuses": [
+                  "Single",
+                  "Married/Joint",
+                  "Married/Sep",
+                  "Head_of_House",
+                  "Widow(er)"
+                ],
+                "unless_standard": false
+              }
+            ],
+            "source": "https://dor.georgia.gov/document/document/2025-it-511-individual-income-tax-booklet/download",
+            "surfaces": [
+              "Python",
+              "Raw"
+            ],
+            "unit": "Dollars",
+            "whole_dollars": false
+          },
+          {
+            "description": "Federally exempt interest taxable by Georgia",
+            "field": "taxable_exempt_interest",
+            "kind": "state",
+            "node": "ga_500_Municipal",
+            "nonnegative_public_amount": true,
+            "policies": [
+              {
+                "absence": "zero",
+                "status": "Single"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Joint"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Sep"
+              },
+              {
+                "absence": "zero",
+                "status": "Head_of_House"
+              },
+              {
+                "absence": "zero",
+                "status": "Widow(er)"
+              }
+            ],
+            "required_when": [
+              {
+                "concepts": [
+                  "tax-exempt-interest"
+                ],
+                "description": "Identify the part of the exempt interest from obligations taxable by Georgia.",
+                "id": "state.tax_exempt_interest.federal_amount",
+                "unless_standard": false
+              }
+            ],
+            "source": "https://dor.georgia.gov/document/document/2025-it-511-individual-income-tax-booklet/download",
+            "surfaces": [
+              "Python",
+              "Raw"
+            ],
+            "unit": "Dollars",
+            "whole_dollars": false
+          },
+          {
+            "description": "Filer aged 62 or older on the Georgia retirement worksheet. With earnings alone and no eligibility answer the estimate assumes under 62 and no permanent disability, forgoing up to $5,000 of exclusion ($259.50 at 5.19% before rounding)",
+            "field": "filer_62_or_older",
+            "kind": "state",
+            "node": "ga_500_EarlyA",
+            "policies": [
+              {
+                "absence": "zero",
+                "status": "Single"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Joint"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Sep"
+              },
+              {
+                "absence": "zero",
+                "status": "Head_of_House"
+              },
+              {
+                "absence": "zero",
+                "status": "Widow(er)"
+              }
+            ],
+            "presence_node": "ga_500_EarlyAGiven",
+            "required_when": [
+              {
+                "concepts": [],
+                "description": "The retirement exclusion on investment or retirement income depends on the filer's age.",
+                "id": "ga.filer_age",
+                "line": "ga_500_NeedAgeA",
+                "statuses": [
+                  "Single",
+                  "Married/Joint",
+                  "Married/Sep",
+                  "Head_of_House",
+                  "Widow(er)"
+                ],
+                "unless_standard": false
+              }
+            ],
+            "source": "https://dor.georgia.gov/document/document/2025-it-511-individual-income-tax-booklet/download",
+            "surfaces": [
+              "Python",
+              "Raw"
+            ],
+            "unit": "Bool",
+            "whole_dollars": false
+          },
+          {
+            "description": "Spouse aged 62 or older on the Georgia retirement worksheet. With earnings alone and no eligibility answer the estimate assumes under 62 and no permanent disability, forgoing up to $5,000 of exclusion ($259.50 at 5.19% before rounding)",
+            "field": "spouse_62_or_older",
+            "kind": "state",
+            "node": "ga_500_EarlyB",
+            "policies": [
+              {
+                "absence": "zero",
+                "status": "Married/Joint"
+              }
+            ],
+            "presence_node": "ga_500_EarlyBGiven",
+            "required_when": [
+              {
+                "concepts": [],
+                "description": "The retirement exclusion depends on the spouse's age.",
+                "id": "ga.spouse_age",
+                "line": "ga_500_NeedAgeB",
+                "statuses": [
+                  "Married/Joint"
+                ],
+                "unless_standard": false
+              }
+            ],
+            "source": "https://dor.georgia.gov/document/document/2025-it-511-individual-income-tax-booklet/download",
+            "surfaces": [
+              "Python",
+              "Raw"
+            ],
+            "unit": "Bool",
+            "whole_dollars": false
+          },
+          {
+            "description": "Filer permanently and totally disabled throughout the year, unable to do any gainful work",
+            "field": "filer_disabled",
+            "kind": "state",
+            "node": "ga_500_DisabledA",
+            "policies": [
+              {
+                "absence": "zero",
+                "status": "Single"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Joint"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Sep"
+              },
+              {
+                "absence": "zero",
+                "status": "Head_of_House"
+              },
+              {
+                "absence": "zero",
+                "status": "Widow(er)"
+              }
+            ],
+            "presence_node": "ga_500_DisabledAGiven",
+            "required_when": [
+              {
+                "concepts": [],
+                "description": "A filer under 62 can qualify through permanent disability.",
+                "id": "ga.filer_disability",
+                "line": "ga_500_NeedDisabilityA",
+                "statuses": [
+                  "Single",
+                  "Married/Joint",
+                  "Married/Sep",
+                  "Head_of_House",
+                  "Widow(er)"
+                ],
+                "unless_standard": false
+              }
+            ],
+            "source": "https://dor.georgia.gov/document/document/2025-it-511-individual-income-tax-booklet/download",
+            "surfaces": [
+              "Python",
+              "Raw"
+            ],
+            "unit": "Bool",
+            "whole_dollars": false
+          },
+          {
+            "description": "Spouse permanently and totally disabled throughout the year, unable to do any gainful work",
+            "field": "spouse_disabled",
+            "kind": "state",
+            "node": "ga_500_DisabledB",
+            "policies": [
+              {
+                "absence": "zero",
+                "status": "Married/Joint"
+              }
+            ],
+            "presence_node": "ga_500_DisabledBGiven",
+            "required_when": [
+              {
+                "concepts": [],
+                "description": "A spouse under 62 can qualify through permanent disability.",
+                "id": "ga.spouse_disability",
+                "line": "ga_500_NeedDisabilityB",
+                "statuses": [
+                  "Married/Joint"
+                ],
+                "unless_standard": false
+              }
+            ],
+            "source": "https://dor.georgia.gov/document/document/2025-it-511-individual-income-tax-booklet/download",
+            "surfaces": [
+              "Python",
+              "Raw"
+            ],
+            "unit": "Bool",
+            "whole_dollars": false
+          },
+          {
+            "description": "Use Georgia anniversary age for a filer turning 65 on January 1, 2026",
+            "field": "filer_turns_65_january_1",
+            "kind": "state",
+            "node": "ga_500_AnniversaryA",
+            "policies": [
+              {
+                "absence": "zero",
+                "status": "Single"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Joint"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Sep"
+              },
+              {
+                "absence": "zero",
+                "status": "Head_of_House"
+              },
+              {
+                "absence": "zero",
+                "status": "Widow(er)"
+              }
+            ],
+            "source": "https://dor.georgia.gov/document/document/2025-it-511-individual-income-tax-booklet/download",
+            "surfaces": [
+              "Python",
+              "Raw"
+            ],
+            "unit": "Bool",
+            "whole_dollars": false
+          },
+          {
+            "description": "Use Georgia anniversary age for a spouse turning 65 on January 1, 2026",
+            "field": "spouse_turns_65_january_1",
+            "kind": "state",
+            "node": "ga_500_AnniversaryB",
+            "policies": [
+              {
+                "absence": "zero",
+                "status": "Married/Joint"
+              }
+            ],
+            "source": "https://dor.georgia.gov/document/document/2025-it-511-individual-income-tax-booklet/download",
+            "surfaces": [
+              "Python",
+              "Raw"
+            ],
+            "unit": "Bool",
+            "whole_dollars": false
+          },
+          {
+            "description": "Filer's share of Schedule 1 retirement worksheet unearned income, including half of jointly held amounts",
+            "field": "filer_investment_income",
+            "kind": "state",
+            "node": "ga_500_Share",
+            "nonnegative_public_amount": true,
+            "policies": [
+              {
+                "absence": "zero",
+                "status": "Married/Joint"
+              }
+            ],
+            "presence_node": "ga_500_ShareGiven",
+            "required_when": [
+              {
+                "concepts": [],
+                "description": "Allocate investment and retirement income to the spouse who received it.",
+                "id": "ga.investment_owner",
+                "line": "ga_500_NeedShare",
+                "statuses": [
+                  "Married/Joint"
+                ],
+                "unless_standard": false
+              }
+            ],
+            "source": "https://dor.georgia.gov/document/document/2025-it-511-individual-income-tax-booklet/download",
+            "surfaces": [
+              "Python",
+              "Raw"
+            ],
+            "unit": "Dollars",
+            "whole_dollars": false
+          },
+          {
+            "description": "Filer's share of earned income before the $5,000 retirement limit",
+            "field": "filer_earned_income",
+            "kind": "state",
+            "node": "ga_500_Pay",
+            "nonnegative_public_amount": true,
+            "policies": [
+              {
+                "absence": "zero",
+                "status": "Married/Joint"
+              }
+            ],
+            "presence_node": "ga_500_PayGiven",
+            "required_when": [
+              {
+                "concepts": [],
+                "description": "The earned-income exclusion is limited separately for each spouse.",
+                "id": "ga.earned_owner",
+                "line": "ga_500_NeedPay",
+                "statuses": [
+                  "Married/Joint"
+                ],
+                "unless_standard": false
+              }
+            ],
+            "source": "https://dor.georgia.gov/document/document/2025-it-511-individual-income-tax-booklet/download",
+            "surfaces": [
+              "Python",
+              "Raw"
+            ],
+            "unit": "Dollars",
+            "whole_dollars": false
+          },
+          {
+            "description": "Treat earnings before age 62 as evidence of gainful work despite a disability answer",
+            "field": "disabled_wages_gainful",
+            "kind": "state",
+            "node": "ga_500_Gainful",
+            "policies": [
+              {
+                "absence": "zero",
+                "status": "Single"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Joint"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Sep"
+              },
+              {
+                "absence": "zero",
+                "status": "Head_of_House"
+              },
+              {
+                "absence": "zero",
+                "status": "Widow(er)"
+              }
+            ],
+            "source": "https://dor.georgia.gov/document/document/2025-it-511-individual-income-tax-booklet/download",
+            "surfaces": [
+              "Python",
+              "Raw"
+            ],
+            "unit": "Bool",
+            "whole_dollars": false
+          },
+          {
+            "description": "Spouse itemizes on a separate Georgia return",
+            "field": "spouse_itemizes",
+            "kind": "state",
+            "node": "ga_500_SpouseItem",
+            "policies": [
+              {
+                "absence": "zero",
+                "status": "Married/Sep"
+              }
+            ],
+            "required_when": [
+              {
+                "concepts": [],
+                "description": "The standard deduction requires a separate spouse who does not itemize.",
+                "id": "ga.spouse_election",
+                "line": "ga_500_NeedElection",
+                "statuses": [
+                  "Married/Sep"
+                ],
+                "unless_standard": false
+              }
+            ],
+            "source": "https://dor.georgia.gov/document/document/2025-it-511-individual-income-tax-booklet/download",
+            "surfaces": [
+              "Python",
+              "Raw"
+            ],
+            "unit": "Bool",
+            "whole_dollars": false
+          },
+          {
+            "description": "Schedule A taxes are Georgia income tax or sales tax and property taxes only, with no other adjustments",
+            "field": "georgia_or_sales_only",
+            "kind": "state",
+            "node": "ga_500_TaxesClassified",
+            "policies": [
+              {
+                "absence": "zero",
+                "status": "Single"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Joint"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Sep"
+              },
+              {
+                "absence": "zero",
+                "status": "Head_of_House"
+              },
+              {
+                "absence": "zero",
+                "status": "Widow(er)"
+              }
+            ],
+            "required_when": [
+              {
+                "concepts": [],
+                "description": "Georgia line 12b needs the breakdown of taxes.",
+                "id": "ga.tax_breakdown",
+                "line": "ga_500_NeedTaxes",
+                "statuses": [
+                  "Single",
+                  "Married/Joint",
+                  "Married/Sep",
+                  "Head_of_House",
+                  "Widow(er)"
+                ],
+                "unless_standard": false
+              }
+            ],
+            "source": "https://dor.georgia.gov/document/document/2025-it-511-individual-income-tax-booklet/download",
+            "surfaces": [
+              "Python",
+              "Raw"
+            ],
+            "unit": "Bool",
+            "whole_dollars": false
+          },
+          {
+            "description": "Use the federal amount instead of the IT-511 Georgia SALT limit",
+            "field": "use_federal_salt",
+            "kind": "state",
+            "node": "ga_500_FederalSalt",
+            "policies": [
+              {
+                "absence": "zero",
+                "status": "Single"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Joint"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Sep"
+              },
+              {
+                "absence": "zero",
+                "status": "Head_of_House"
+              },
+              {
+                "absence": "zero",
+                "status": "Widow(er)"
+              }
+            ],
+            "source": "https://dor.georgia.gov/document/document/2025-it-511-individual-income-tax-booklet/download",
+            "surfaces": [
+              "Python",
+              "Raw"
+            ],
+            "unit": "Bool",
+            "whole_dollars": false
+          },
+          {
+            "description": "Apply one itemizer credit limit to a joint return",
+            "field": "one_itemizer_credit",
+            "kind": "state",
+            "node": "ga_500_PerReturn",
+            "policies": [
+              {
+                "absence": "zero",
+                "status": "Married/Joint"
+              }
+            ],
+            "source": "https://dor.georgia.gov/document/document/2025-it-511-individual-income-tax-booklet/download",
+            "surfaces": [
+              "Python",
+              "Raw"
+            ],
+            "unit": "Bool",
+            "whole_dollars": false
+          },
+          {
+            "description": "Drop exact half dollars on line 16",
+            "field": "drop_half_dollar",
+            "kind": "state",
+            "node": "ga_500_HalfDown",
+            "policies": [
+              {
+                "absence": "zero",
+                "status": "Single"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Joint"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Sep"
+              },
+              {
+                "absence": "zero",
+                "status": "Head_of_House"
+              },
+              {
+                "absence": "zero",
+                "status": "Widow(er)"
+              }
+            ],
+            "source": "https://dor.georgia.gov/document/document/2025-it-511-individual-income-tax-booklet/download",
+            "surfaces": [
+              "Python",
+              "Raw"
+            ],
+            "unit": "Bool",
+            "whole_dollars": false
+          },
+          {
+            "description": "Claim Georgia line 17 by December 31, 2026 as an eligible resident, neither claimable on another return nor incarcerated",
+            "field": "low_income_credit",
+            "kind": "state",
+            "node": "ga_500_LowClaim_low_income_credit",
+            "policies": [
+              {
+                "absence": "zero",
+                "status": "Single"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Joint"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Sep"
+              },
+              {
+                "absence": "zero",
+                "status": "Head_of_House"
+              },
+              {
+                "absence": "zero",
+                "status": "Widow(er)"
+              }
+            ],
+            "presence_node": "ga_500_ClaimGiven",
+            "source": "https://dor.georgia.gov/document/document/2025-it-511-individual-income-tax-booklet/download",
+            "surfaces": [
+              "Python",
+              "Raw"
+            ],
+            "unit": "Bool",
+            "whole_dollars": false
+          },
+          {
+            "description": "Natural and legally adopted dependent children for line 17, excluding unborn children",
+            "field": "low_credit_children",
+            "kind": "state",
+            "node": "ga_500_Children",
+            "policies": [
+              {
+                "absence": "zero",
+                "status": "Single"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Joint"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Sep"
+              },
+              {
+                "absence": "zero",
+                "status": "Head_of_House"
+              },
+              {
+                "absence": "zero",
+                "status": "Widow(er)"
+              }
+            ],
+            "required_when": [
+              {
+                "concepts": [],
+                "description": "State the number of Georgia dependents who are natural or legally adopted children.",
+                "id": "ga.low_children",
+                "line": "ga_500_NeedChildren",
+                "statuses": [
+                  "Single",
+                  "Married/Joint",
+                  "Married/Sep",
+                  "Head_of_House",
+                  "Widow(er)"
+                ],
+                "unless_standard": false
+              }
+            ],
+            "source": "https://dor.georgia.gov/document/document/2025-it-511-individual-income-tax-booklet/download",
+            "surfaces": [
+              "Python",
+              "Raw"
+            ],
+            "unit": "Count",
+            "whole_dollars": false
+          },
+          {
+            "description": "Available Georgia line 17 credit under the joint-return limit",
+            "field": "low_credit_joint_limit",
+            "kind": "state",
+            "node": "ga_500_JointLimit",
+            "nonnegative_public_amount": true,
+            "policies": [
+              {
+                "absence": "zero",
+                "status": "Married/Sep"
+              }
+            ],
+            "required_when": [
+              {
+                "concepts": [],
+                "description": "A separate return must apply the available joint Georgia credit limit.",
+                "id": "ga.low_limit",
+                "line": "ga_500_NeedLimit",
+                "statuses": [
+                  "Married/Sep"
+                ],
+                "unless_standard": false
+              }
+            ],
+            "source": "https://dor.georgia.gov/document/document/2025-it-511-individual-income-tax-booklet/download",
             "surfaces": [
               "Python",
               "Raw"
