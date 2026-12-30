@@ -44,7 +44,7 @@ _OUTPUTS = sorted(
 GUIDANCE = (
     "Provisional 2026 solve under draft IRS instructions. Federal only or AK, FL, NV, SD, TN, TX, WA, WY. "
     "Vary one federal dollar input, holding other arguments fixed, for total_tax or a determined federal dollar field or bracket. "
-    "Try the supplied cent first, then sample $0 through $2,097,152 within input constraints and bisect the first sampled crossing. "
+    "Try the supplied cent first, then sample $0 through $2,097,152 within input constraints and bisect the first sampled crossing. If none appears, refine both sides of sampled peaks and troughs nearest the target. "
     "Return the first hit found within 0.000001 of the public output. Credits can make tax fall and other solutions may exist. "
     "Adjacent cents skipping the target raise bracket_exhausted with both neighbours or on_step='closer' selects the nearer output (lower income on ties). "
     "Refused probes have no sign. Search each admissible side separately, up to 128 evaluations including replay. If no answer is found, report the first refusal. Use with_assumptions=True for records."
@@ -85,7 +85,7 @@ def _bounds(axis, facts):
         high = (
             0
             if cents("short_term_capital_gains") < 0
-            else cents("long_term_capital_gains") - cents(other)
+            else max(0, cents("long_term_capital_gains") - cents(other))
         )
     elif axis in ("ira_distributions", "pensions"):
         low = cents("taxable_" + axis)
@@ -145,7 +145,7 @@ def _fixed_refusal(error, axis, facts):
         if field in {"filer_social_security_wages", "spouse_social_security_wages"}:
             return axis != "w2_income"
         if field in {"filer_self_employment_income", "spouse_self_employment_income"}:
-            return not axis.endswith("_self_employment_income")
+            return field != axis
     return False
 
 
@@ -155,6 +155,12 @@ def _search(evaluate, low, high, seed):
     If a midpoint refuses, the two resulting intervals are independent.
     Neither a hit nor a step can be inferred across the missing region.
     """
+    probes = {}
+
+    def sample(cents):
+        point = evaluate(cents)
+        probes[cents] = point
+        return point
 
     def interval(lo, left, hi, right):
         if left is None and right is None:
@@ -167,7 +173,7 @@ def _search(evaluate, low, high, seed):
         if hi - lo <= 1:
             return None
         mid = (lo + hi) // 2
-        point = evaluate(mid)
+        point = sample(mid)
         if point and abs(point.residual) <= SOLVE_TOLERANCE:
             return (point,)
         return interval(lo, left, mid, point) or interval(mid, point, hi, right)
@@ -175,7 +181,7 @@ def _search(evaluate, low, high, seed):
     samples = {low, high, *(100 << k for k in range(10, 22))}
     initial = None
     if low <= seed <= high:
-        initial = evaluate(seed)
+        initial = sample(seed)
         if initial and abs(initial.residual) <= SOLVE_TOLERANCE:
             return (initial,)
         samples.add(seed)
@@ -183,7 +189,7 @@ def _search(evaluate, low, high, seed):
     for cents in sorted(samples):
         if not low <= cents <= high:
             continue
-        current = initial if cents == seed else evaluate(cents)
+        current = initial if cents == seed else sample(cents)
         if current and abs(current.residual) <= SOLVE_TOLERANCE:
             return (current,)
         if previous:
@@ -191,6 +197,36 @@ def _search(evaluate, low, high, seed):
             if found:
                 return found
         previous = cents, current
+
+    # The same sign at both ends can hide a peak or trough. Refine both
+    # sides of the closest local turn, including the edge of a plateau.
+    # A refused sample separates runs, just as in the coarse pass.
+    while len(probes) <= _LIMIT - 4:
+        keys = sorted(probes)
+        turns = []
+        for lo, mid, hi in zip(keys, keys[1:], keys[2:], strict=False):
+            left, center, right = probes[lo], probes[mid], probes[hi]
+            if not (left and center and right) or hi - lo == 2:
+                continue
+            distance = abs(center.residual)
+            a, b = abs(left.residual), abs(right.residual)
+            if distance <= min(a, b) and distance < max(a, b):
+                turns.append((distance, lo, mid, hi))
+        if not turns:
+            break
+        _, lo, mid, hi = min(turns)
+        for start, end in ((lo, mid), (mid, hi)):
+            if end - start < 2:
+                continue
+            pivot = (start + end) // 2
+            point = sample(pivot)
+            if point and abs(point.residual) <= SOLVE_TOLERANCE:
+                return (point,)
+            found = interval(start, probes[start], pivot, point) or interval(
+                pivot, point, end, probes[end]
+            )
+            if found:
+                return found
     return None
 
 
@@ -262,6 +298,16 @@ def solve(
                     ),
                     None,
                 )
+                if not key:
+                    key = next(
+                        (
+                            r.input_path
+                            for r in result.assumptions
+                            if r.id == "federal.schedule_eic.separate_parent"
+                            and r.value == "undetermined"
+                        ),
+                        None,
+                    )
                 raise UnsupportedReturnError(
                     f"Pass {key} to determine {output}"
                     if key

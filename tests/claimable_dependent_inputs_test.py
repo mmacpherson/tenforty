@@ -560,6 +560,11 @@ def test_states_reading_a_federal_figure_record_that_they_follow_it(state, year)
         w2_income=8_000,
         taxable_interest=2_000,
         filer_claimable_as_dependent=True,
+        **(
+            {"state_facts": state_facts.IA(county=77, district=1737, treasury=0)}
+            if (state, year) == ("IA", 2025)
+            else {}
+        ),
     )
     assert _ids(result) == {FOLLOWS}
 

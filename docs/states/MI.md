@@ -77,6 +77,22 @@ Two Schedule 1 additions are computed from the inputs:
   page 1).
   This changes computed tax for existing callers; see below.
 
+## Earned income credit
+
+`state_total_tax` stops before the refundable earned income credit on Michigan MI-1040
+line 27 in 2024 and line 28 in 2025 ([2024](https://www.michigan.gov/taxes/-/media/Project/Websites/taxes/Forms/IIT/TY2024/MI-1040.pdf) and [2025](https://www.michigan.gov/taxes/-/media/Project/Websites/taxes/Forms/IIT/TY2025/MI-1040.pdf)).
+
+The graph reports `mi.earned_income_credit.not_included`
+for a positive federal credit unless the state screen rules it out. With
+dependents and an unanswered federal credit question, it also reports a
+possible credit if the federal income tests allow one. This check uses the
+stated EIC child count, or the dependent count for the check alone. Supply
+`eitc_eligible` and, if eligible, `num_eitc_children` to determine the federal
+amount. A state-only claim can go unreported. Check the state return separately.
+With `eitc_eligible=True` and no child count, the graph checks all possible
+EIC table columns even when you claim no dependents. It reports a possible
+credit if any column passes the income and state screens.
+
 ## Changes for existing callers (2026-12-18)
 
 - **Self-employment tax add-back.** A return with `self_employment_income` now

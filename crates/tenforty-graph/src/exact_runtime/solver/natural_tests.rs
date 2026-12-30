@@ -1939,3 +1939,86 @@ fn cent_midpoint_rounds_down_and_rejects_off_grid_configuration() {
         assert_eq!(outcome.stats.trials, 0);
     }
 }
+
+#[test]
+fn separate_parent_route_binds_eligibility_or_names_the_next_fact() {
+    use super::federal::*;
+    let graph = federal_graph(2025).ok().unwrap();
+    let eic = graph.data.node_id_by_name("us_schedule_eic_EITC").unwrap();
+    let raw = [("w2_income", amount("20000"))];
+    let yes = Some(true);
+    let no = Some(false);
+    for (eligible, children, apart, document, homes, missing, positive) in [
+        (None, None, None, None, None, Some("eitc_eligible"), false),
+        (
+            yes,
+            None,
+            None,
+            None,
+            None,
+            Some("num_eitc_children"),
+            false,
+        ),
+        (
+            yes,
+            Some(1),
+            None,
+            None,
+            None,
+            Some("apart_last_six_months"),
+            false,
+        ),
+        (
+            yes,
+            Some(1),
+            no,
+            None,
+            None,
+            Some("separation_agreement_or_decree"),
+            false,
+        ),
+        (
+            yes,
+            Some(1),
+            no,
+            yes,
+            None,
+            Some("separate_homes_at_year_end"),
+            false,
+        ),
+        (yes, Some(1), yes, None, None, None, true),
+        (yes, Some(1), no, yes, yes, None, true),
+        (yes, Some(1), no, no, None, None, false),
+        (yes, Some(1), no, None, no, None, false),
+        (yes, Some(0), yes, None, None, None, false),
+        (no, None, None, None, None, None, false),
+    ] {
+        let details = Details {
+            eic_children: children,
+            eic_eligible: eligible,
+            apart_last_six_months: apart,
+            separation_agreement_or_decree: document,
+            separate_homes_at_year_end: homes,
+            ..Details::default()
+        };
+        let row = FederalRow {
+            graph: &graph,
+            year: 2025,
+            routes: fixture_routes(2025),
+            ms: None,
+            formless_outputs: &[],
+            status: FilingStatus::MarriedSeparate,
+            raw: &raw,
+            details: &details,
+            require: &[],
+        };
+        let result = row.point(&[eic], u64::MAX);
+        if let Some(field) = missing {
+            let error = result.err().unwrap().into_structured().unwrap();
+            assert_eq!(error.code(), "required_fact");
+            assert_eq!(error.identifier.as_deref(), Some(field));
+        } else {
+            assert_eq!(result.ok().unwrap().wire().n != "0", positive);
+        }
+    }
+}

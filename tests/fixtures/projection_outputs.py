@@ -127,9 +127,11 @@ def check_outputs(result, cells, inputs):
         or inputs.get("num_eitc_children") is not None
     )
     absent = result.federal_earned_income_credit is None
-    assert sum(key.startswith("federal.form_1040.line_27a.") for key in missing) == int(
-        requested and absent
-    )
+    assert sum(
+        key.startswith("federal.form_1040.line_27a.")
+        or key == "federal.schedule_eic.separate_parent"
+        for key in missing
+    ) == int(requested and absent)
     assert all(key.startswith("federal.") for key in ids)
     assert ("federal.form_1040.line_15.effective_rate" in missing) == (
         result.federal_effective_tax_rate is None

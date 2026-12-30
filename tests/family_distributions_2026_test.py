@@ -111,8 +111,7 @@ def _request(loaded, row):
         date(2026 - int(row["in_spouse_age"]), 1, 2) if joint else None,
         shared_last_six_months=shared,
         apart_at_year_end=apart,
-        # The file gives a written agreement but leaves its legal effect unknown.
-        separation_agreement=None,
+        separation_agreement=True if written == "Y" else None,
         family_confirmations=dict.fromkeys(
             cov["family_credits"]["confirmations"], True
         ),
@@ -165,21 +164,14 @@ def _cells(row):
 def test_family_distributions(loaded, row):
     """Check each primary reading, subject to the two missing residence facts."""
     facts, args = _request(loaded, row)
-    if row["kind"] == "missing-fact" or row["case_id"] == WRITTEN:
+    if row["kind"] == "missing-fact":
         with pytest.raises(DevelopmentRefusalError) as caught:
             result_2026(loaded, facts, **args)
         assert (caught.value.stage, caught.value.field) == (
             "prepare",
-            "separation_agreement"
-            if row["case_id"] == WRITTEN
-            else "lived_with_spouse",
+            "lived_with_spouse",
         )
-        if row["kind"] == "missing-fact":
-            return
-        facts = replace(
-            facts,
-            investment_eic=replace(facts.investment_eic, separation_agreement=True),
-        )
+        return
     bound = SCALAR.bind(**args)
     bound.apply_defaults()
     prepared = _prepare(loaded, facts, bound.arguments)
@@ -247,7 +239,7 @@ def test_alternate_reading_uses_same_facts(loaded, row):
 
 
 def test_separate_residence_answers(loaded):
-    """Sharing until August makes the state-law effect of the agreement material."""
+    """Sharing until August makes the qualifying document material."""
     facts, args = _request(loaded, _case(WRITTEN))
     no = replace(
         facts, investment_eic=replace(facts.investment_eic, separation_agreement=False)
@@ -256,7 +248,15 @@ def test_separate_residence_answers(loaded):
     with pytest.raises(BatchRefusal) as error:
         evaluate_returns_2026(
             loaded,
-            [no, facts],
+            [
+                no,
+                replace(
+                    facts,
+                    investment_eic=replace(
+                        facts.investment_eic, separation_agreement=None
+                    ),
+                ),
+            ],
             mode="zip",
             **(args | dict(lived_with_spouse=[True, True])),
         )

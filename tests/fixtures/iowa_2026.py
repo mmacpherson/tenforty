@@ -5,13 +5,17 @@ from dataclasses import replace
 from pathlib import Path
 from typing import NoReturn
 
-from tenforty.federal.projection import _checked_projection, _year
+from tenforty.federal.projection import _year
 from tests.development_runner import (
     DevelopmentRefusalError,
     _evaluate_prepared,
     _parse_amount,
 )
 from tests.fixtures.ordinary_lines_2026 import STATUS
+from tests.fixtures.state_credit_projection import (
+    SEPARATION_FIELDS,
+    state_credit_projection,
+)
 
 with (Path(__file__).parent / "states/ia-2026/districts.csv").open() as source:
     DISTRICTS = {
@@ -27,7 +31,7 @@ federal_itemized state_and_local_taxes""".split()
 )
 FACTS = set(
     """resident county district treasury municipal eligible_pension
-addback worksheet_column partner_income partner_taxable partner_senior senior_dec31 textbooks rounding day_care filer_wages child_over_half_year apart_last_six_months legally_separated_by_agreement_or_decree separate_homes_at_year_end""".split()
+addback worksheet_column partner_income partner_taxable partner_senior senior_dec31 textbooks rounding day_care filer_wages apart_last_six_months separation_agreement_or_decree separate_homes_at_year_end""".split()
 )
 LINES = {
     k: f"ia_1040_{k}_amount" if k.startswith("L") else f"ia_1040_{k}"
@@ -52,30 +56,9 @@ def _whole(field, value, *, signed=False):
     return int(amount)
 
 
-def _rule_three(facts):
-    child = "child_over_half_year"
-    apart = "apart_last_six_months"
-    written = "legally_separated_by_agreement_or_decree"
-    homes = "separate_homes_at_year_end"
-    for field in (child, apart, written, homes):
-        if facts.get(field) is not None and type(facts[field]) is not bool:
-            _refuse(field)
-    if facts.get(child) is False:
-        return False
-    if facts.get(apart) is not True and not (facts.get(written) and facts.get(homes)):
-        if facts.get(apart) is None:
-            _refuse(apart)
-        if facts.get(written) is False or facts.get(homes) is False:
-            return False
-        _refuse(written if facts.get(written) is None else homes)
-    if facts.get(child) is None:
-        _refuse(child)
-    return True
-
-
 def evaluate_iowa(federal, facts):
     """Compute the ordinary resident balance, before withholding or estimates."""
-    for data, allowed in ((federal, FEDERAL), (facts, FACTS)):
+    for data, allowed in ((federal, FEDERAL | SEPARATION_FIELDS), (facts, FACTS)):
         unknown = set(data) - allowed
         if unknown:
             _refuse(sorted(unknown)[0])
@@ -94,9 +77,7 @@ def evaluate_iowa(federal, facts):
         _refuse("district")
     if type(federal.get("eitc_eligible")) is not bool:
         _refuse("eitc_eligible")
-    v, _, prepared, _, result = _checked_projection(**federal)
-    if result.federal_earned_income_credit is None:
-        _refuse("eitc_eligible")
+    v, route, prepared, _ = state_credit_projection(federal, facts)
 
     def part(name, key):
         total = _whole(key, v[key] or 0)
@@ -163,11 +144,10 @@ def evaluate_iowa(federal, facts):
             if taxable > partner:
                 _refuse("partner_taxable")
         if v["eitc_eligible"] and v["num_eitc_children"]:
-            allowed = _rule_three(facts)
-            supplements["refunds_Barred"] = float(not allowed)
-            readings.append(
-                "ia.separated_spouse_eic" if allowed else "ia.rule_3_eic_barred"
-            )
+            if route == "barred":
+                readings.append("ia.rule_3_eic_barred")
+            elif route in ("apart", "document"):
+                readings.extend(("ia.separated_spouse_eic", "ia.rule_3." + route))
     else:
         for key in (
             "worksheet_column",

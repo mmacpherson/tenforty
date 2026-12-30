@@ -614,6 +614,8 @@ def _engine_accepts(engine: str, year: int, state: OTSState) -> bool:
         year=year, state=state, w2_income=50_000, eitc_eligible=False
     )
     required = credit_neutral_facts(state.value, "Single")
+    if engine == "graph" and year == 2025 and state.value == "IA":
+        required = tenforty.state_facts.IA(county=77, district=1737)
     if required is not None:
         tax_input._state_facts = required.model_dump(exclude_none=True)
     try:

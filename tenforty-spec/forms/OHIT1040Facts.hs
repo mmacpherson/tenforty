@@ -139,13 +139,12 @@ usObligationText =
 
 eicUndeterminedText :: Text
 eicUndeterminedText =
-  "The federal earned income credit is not determined (eitc_eligible unset, \
-  \or True without num_eitc_children), so the Ohio earned income credit \
+  "The federal earned income credit is not determined, so the Ohio earned income credit \
   \(Schedule of Credits line 13: 30% of the federal credit, nonrefundable) \
   \is computed as 0. The return has dependents or files as head of \
   \household, federal AGI is under the federal credit's limit for three \
   \qualifying children, and Ohio tax remains, so the credit could lower \
-  \state_total_tax. Pass eitc_eligible and num_eitc_children to compute it."
+  \state_total_tax. Supply eitc_eligible, num_eitc_children and applicable separate-parent facts to compute it."
 
 retirementIncomeAbsentText :: Text
 retirementIncomeAbsentText =

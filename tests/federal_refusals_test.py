@@ -19,7 +19,17 @@ SPLIT_WAGES = dict(
 SPLIT = dict(**JOINT, filer_self_employment_income=500, spouse_self_employment_income=0)
 SEPARATE = dict(filing_status="Married/Sep")
 EIC = dict(output="federal_earned_income_credit", w2_income=10000)
+PARENT = EIC | SEPARATE | dict(eitc_eligible=True, num_eitc_children=1)
 QUESTIONS = {
+    "apart_last_six_months": (PARENT, True),
+    "separation_agreement_or_decree": (
+        PARENT | dict(apart_last_six_months=False),
+        False,
+    ),
+    "separate_homes_at_year_end": (
+        PARENT | dict(apart_last_six_months=False, separation_agreement_or_decree=True),
+        True,
+    ),
     "filer_self_employment_income": (
         SPLIT_WAGES | dict(spouse_self_employment_income=500),
         0,

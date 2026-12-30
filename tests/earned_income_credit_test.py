@@ -276,15 +276,14 @@ def test_the_age_65_boxes_never_change_the_credit(year):
 
 @skip_if_graph_unavailable
 @pytest.mark.parametrize("year", YEARS)
-def test_married_filing_separately_gets_no_credit(year):
-    """MFS is 0 on the graph: Pub 596 Rule 3's separated-spouse exception is not modeled.
-
-    So this is not a claim about every MFS return under the law.
-    """
+def test_married_filing_separately_without_separation_gets_no_credit(year):
+    """Pub 596 Rule 3 bars a separate filer meeting neither separation test."""
     result = evaluate_return(
         year=year,
         backend="graph",
         filing_status="Married/Sep",
+        apart_last_six_months=False,
+        separation_agreement_or_decree=False,
         w2_income=15_000.0,
         num_eitc_children=2,
         **FACTS,
@@ -394,7 +393,7 @@ def test_the_batch_reports_each_row_as_its_facts_determine():
 @skip_if_graph_unavailable
 @pytest.mark.parametrize("year", YEARS)
 def test_the_states_needing_the_facts_are_exactly_those_reading_the_credit(year):
-    """Every state form that depends on the EIC needs the facts or reports them.
+    """Every state tax calculation using the EIC needs the facts or reports them.
 
     STATES_READING_FEDERAL_EIC refuse a return without the facts; the states in
     STATES_REPORTING_UNDETERMINED_EIC read it for an optional credit and report
@@ -411,6 +410,11 @@ def test_the_states_needing_the_facts_are_exactly_those_reading_the_credit(year)
     from tenforty.mappings import STATE_FORM_NAMES
 
     dependents = nodes_depending_on(year, EIC_OUTPUT_NODE)
+    if year == 2025:
+        # Iowa only discloses line 25. Its line 20 total precedes refunds.
+        iowa = {node for node in dependents if node.startswith("ia_ia1040_")}
+        assert iowa == {"ia_ia1040_ReportEarned"}
+        dependents = dependents - iowa
     reading = {
         state
         for state, form in STATE_FORM_NAMES.items()

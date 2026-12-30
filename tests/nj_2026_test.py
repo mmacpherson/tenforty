@@ -10,13 +10,17 @@ from pathlib import Path
 
 import pytest
 
-from tenforty.federal.projection import _checked_projection, _year
+from tenforty.federal.projection import _year
 from tests.development_runner import (
     DevelopmentRefusalError,
     _evaluate_prepared,
     _filing_status_to_runtime,
 )
 from tests.fixtures.ordinary_lines_2026 import STATUS
+from tests.fixtures.state_credit_projection import (
+    SEPARATION_FIELDS,
+    state_credit_projection,
+)
 
 pytestmark = pytest.mark.requires_graph
 FILE = Path(__file__).parent / "fixtures/states/nj-2026/cases.csv"
@@ -232,7 +236,10 @@ def _scope(federal, state):
         or any(k in owners and owners[k] is None for k in ("business_p", "business_s"))
     ):
         _refuse("business_owner")
-    for facts, fields in ((federal, FEDERAL_FIELDS), (state, NJ_FIELDS)):
+    for facts, fields in (
+        (federal, FEDERAL_FIELDS | SEPARATION_FIELDS),
+        (state, NJ_FIELDS),
+    ):
         for field in sorted(facts.keys() - fields):
             _refuse(field)
     for field in (
@@ -280,7 +287,9 @@ def _scope(federal, state):
         _refuse("Students")
     if count and "num_eitc_children" not in federal:
         _refuse("num_eitc_children")
-    if federal.get("num_dependents", 0) and state.get("AgeOnly"):
+    if (
+        federal.get("num_dependents", 0) or federal["filing_status"] == STATUS["M"]
+    ) and state.get("AgeOnly"):
         _refuse("AgeOnly")
     for key in ("Age62", "Partner62"):
         if type(state.get(key)) is not bool:
@@ -543,7 +552,13 @@ def _evaluate(federal, state, *, lines=None):
         federal["filing_status"] == STATUS["J"] and state["Age62"] != state["Partner62"]
     )
     state = _state_inputs(federal, state)
-    _, _, prepared, _, _ = _checked_projection(**federal)
+    v, route, prepared, result = state_credit_projection(federal)
+    if (
+        route == "document"
+        and result.federal_earned_income_credit
+        and v["apart_last_six_months"] is None
+    ):
+        _refuse("apart_last_six_months")
     loaded = _year()
     overrides = {
         loaded.coverage["input_nodes"]["nj_1040_" + k]: float(v)

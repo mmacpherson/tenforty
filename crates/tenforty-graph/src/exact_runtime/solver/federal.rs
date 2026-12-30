@@ -39,6 +39,10 @@ pub(super) struct Details {
     pub ctc_dependents: Option<u32>,
     pub eic_children: Option<u32>,
     pub eic_eligible: Option<bool>,
+    pub apart_last_six_months: Option<bool>,
+    pub separation_agreement_or_decree: Option<bool>,
+    pub separate_homes_at_year_end: Option<bool>,
+
     /// Auto 0, standard -1, itemized 1.
     pub deduction_choice: i8,
     pub filer_65: bool,
@@ -85,7 +89,7 @@ pub(super) struct BoundFederal<'a> {
     amounts: BTreeMap<&'a str, (NodeId, bool)>,
     raw: Vec<Raw<'a>>,
     copies: Vec<(NodeId, NodeId)>,
-    fixed: [(NodeId, i64); 13],
+    fixed: [(NodeId, i64); 16],
     itemized: Option<(&'a Itemized, NodeId, NodeId)>,
     ms: Option<ms_natural::BoundMs>,
 }
@@ -323,6 +327,18 @@ impl<'a> FederalRow<'a> {
                 i64::from(eic.unwrap_or(0)),
             ),
             (id("schedule_eic_eligible")?, i64::from(eic.is_some())),
+            (
+                id("apart_last_six_months")?,
+                i64::from(details.apart_last_six_months == Some(true)),
+            ),
+            (
+                id("separation_agreement_or_decree")?,
+                i64::from(details.separation_agreement_or_decree == Some(true)),
+            ),
+            (
+                id("separate_homes_at_year_end")?,
+                i64::from(details.separate_homes_at_year_end == Some(true)),
+            ),
             (id("filer_65_or_older")?, i64::from(details.filer_65)),
             (id("spouse_65_or_older")?, i64::from(details.spouse_65)),
             (id("filer_blind")?, i64::from(details.filer_blind)),
@@ -356,13 +372,41 @@ impl<'a> FederalRow<'a> {
         })
     }
 
-    fn require_eic(&self, outputs: &[NodeId], meter: &WorkMeter) -> Result<(), Failure> {
-        let details = self.details;
-        if details.eic_eligible == Some(false)
-            || (details.eic_eligible == Some(true) && details.eic_children.is_some())
-        {
-            return Ok(());
+    fn missing_eic_fact(&self) -> Option<&'static str> {
+        let d = self.details;
+        let separate = matches!(self.status, FilingStatus::MarriedSeparate);
+        let barred = d.apart_last_six_months == Some(false)
+            && (d.separation_agreement_or_decree == Some(false)
+                || d.separate_homes_at_year_end == Some(false));
+        if d.eic_eligible == Some(false) || (separate && (d.eic_children == Some(0) || barred)) {
+            return None;
         }
+        if d.eic_eligible.is_none() {
+            return Some("eitc_eligible");
+        }
+        if d.eic_children.is_none() {
+            return Some("num_eitc_children");
+        }
+        if !separate
+            || d.apart_last_six_months == Some(true)
+            || (d.separation_agreement_or_decree == Some(true)
+                && d.separate_homes_at_year_end == Some(true))
+        {
+            return None;
+        }
+        if d.apart_last_six_months.is_none() {
+            return Some("apart_last_six_months");
+        }
+        if d.separation_agreement_or_decree.is_none() {
+            return Some("separation_agreement_or_decree");
+        }
+        Some("separate_homes_at_year_end")
+    }
+
+    fn require_eic(&self, outputs: &[NodeId], meter: &WorkMeter) -> Result<(), Failure> {
+        let Some(missing) = self.missing_eic_fact() else {
+            return Ok(());
+        };
         let graph = &self.graph.data;
         let eic = lookup(self.graph, "us_schedule_eic_EITC", Some(outputs[0]), meter)?;
         let mut seen = HashSet::new();
@@ -374,11 +418,6 @@ impl<'a> FederalRow<'a> {
         while let Some(node) = pending.pop() {
             charge(node, meter)?;
             if node == eic {
-                let missing = if details.eic_eligible == Some(true) {
-                    "num_eitc_children"
-                } else {
-                    "eitc_eligible"
-                };
                 return Err(EvalError::RequiredFact(missing.into()).into());
             }
             if !seen.insert(node) {

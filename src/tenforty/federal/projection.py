@@ -9,7 +9,7 @@ from pydantic import ValidationError
 from tenforty import core, state_facts
 from tenforty.errors import GraphDirectionalError
 from tenforty.federal import provisional
-from tenforty.federal.policy import RULES, Estimate
+from tenforty.federal.policy import RULES, SEPARATION_INPUTS, Estimate
 from tenforty.federal.preparation import (
     _AMOUNTS,
     _BUSINESS_LIMIT_INPUTS,
@@ -134,8 +134,9 @@ def _validate_projection(v):
             "claimable spouse",
             condition="spouse_claim",
         )
-    if v["eitc_eligible"] is not None and type(v["eitc_eligible"]) is not bool:
-        raise ValueError("eitc_eligible requires a boolean or None")
+    for key in ("eitc_eligible", *SEPARATION_INPUTS.values()):
+        if v[key] is not None and type(v[key]) is not bool:
+            raise ValueError(f"{key} requires a boolean or None")
     for k in ("num_dependents", "num_ctc_dependents", "num_eitc_children"):
         if v[k] is not None or k == "num_dependents":
             _credit_count(k, v[k])
@@ -176,6 +177,21 @@ def _point(*args, **kwargs):
     v, estimate, prepared = _prepare_projection(*args, **kwargs)
     loaded = _year()
     exact = _bound_runtime(loaded, prepared)
+    if estimate.route and estimate.eic is None and not v["schedule_1_income"]:
+        count = v["num_eitc_children"]
+
+        def possible(n):
+            if count:
+                return exact.eval("refunds_BeforeBar")
+            candidate = replace(
+                prepared,
+                node_inputs=prepared.node_inputs | {"refunds_EICChildren": float(n)},
+            )
+            return _bound_runtime(loaded, candidate).eval("refunds_BeforeBar")
+
+        if not any(possible(n) for n in ((count,) if count else (1, 2, 3))):
+            estimate.eic = False
+            prepared = replace(prepared, eic_ineligible=True)
     result = _result(loaded, prepared, runtime=exact)
     net_qbi = exact.eval("us_form_8995_L2_total") if estimate.business else 0
     if exact.eval("us_schedule_a_Selected"):
@@ -267,11 +283,10 @@ def _rate_point(args, kwargs, output, wrt=None):
     if not isinstance(output, str):
         raise ValueError("Expected a named output")
     if output == "federal_earned_income_credit" and estimate.eic is None:
-        for key in ("eitc_eligible", "num_eitc_children"):
-            if v[key] is None:
-                raise DevelopmentRefusalError(
-                    "Missing EIC fact", stage="rate", field=key, condition=key
-                )
+        if key := estimate.missing_eic_fact(v):
+            raise DevelopmentRefusalError(
+                "Missing EIC fact", stage="rate", field=key, condition=key
+            )
         raise DevelopmentRefusalError(
             "Unknown earnings",
             stage="rate",

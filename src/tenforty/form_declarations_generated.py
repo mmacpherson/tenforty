@@ -8,7 +8,7 @@ DECLARATIONS_BY_YEAR = {
         r"""
 {
   "2024": {
-    "manifest_sha256": "7f3ff309826921a69d5d3c2af443f760fd4eb1f011514c9e37be171185fbbb36",
+    "manifest_sha256": "42bfa2bcd05fa3b63e714ae039b4ec7c32399ebee39d64efe911381b92639ccf",
     "forms": {
       "AZ": {
         "form": "az_140",
@@ -3502,7 +3502,7 @@ DECLARATIONS_BY_YEAR = {
     }
   },
   "2025": {
-    "manifest_sha256": "34684071b7f50699834e19cd034bc252945dc10d3db6c61f34d4de885d73b585",
+    "manifest_sha256": "031a85dd7aa8e65bb810fe899eb618c6a5f21ff08d4d4e133f0e5b42165eca68",
     "forms": {
       "AZ": {
         "form": "az_140",
@@ -4016,6 +4016,1234 @@ DECLARATIONS_BY_YEAR = {
               "Raw"
             ],
             "unit": "Dollars",
+            "whole_dollars": false
+          }
+        ]
+      },
+      "GA": {
+        "form": "ga_500",
+        "state_facts": [
+          {
+            "description": "Direct federal obligation interest included in taxable interest",
+            "field": "treasury_interest",
+            "kind": "state",
+            "node": "ga_500_Treasury",
+            "nonnegative_public_amount": true,
+            "policies": [
+              {
+                "absence": "zero",
+                "status": "Single"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Joint"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Sep"
+              },
+              {
+                "absence": "zero",
+                "status": "Head_of_House"
+              },
+              {
+                "absence": "zero",
+                "status": "Widow(er)"
+              }
+            ],
+            "required_when": [
+              {
+                "concepts": [],
+                "description": "Give direct federal obligation interest included in taxable interest, including zero.",
+                "id": "ga.treasury",
+                "line": "ga_500_NeedTreasury",
+                "statuses": [
+                  "Single",
+                  "Married/Joint",
+                  "Married/Sep",
+                  "Head_of_House",
+                  "Widow(er)"
+                ],
+                "unless_standard": false
+              }
+            ],
+            "source": "https://dor.georgia.gov/document/document/2025-it-511-individual-income-tax-booklet/download",
+            "surfaces": [
+              "Python",
+              "Raw"
+            ],
+            "unit": "Dollars",
+            "whole_dollars": false
+          },
+          {
+            "description": "Federally exempt interest taxable by Georgia",
+            "field": "taxable_exempt_interest",
+            "kind": "state",
+            "node": "ga_500_Municipal",
+            "nonnegative_public_amount": true,
+            "policies": [
+              {
+                "absence": "zero",
+                "status": "Single"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Joint"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Sep"
+              },
+              {
+                "absence": "zero",
+                "status": "Head_of_House"
+              },
+              {
+                "absence": "zero",
+                "status": "Widow(er)"
+              }
+            ],
+            "required_when": [
+              {
+                "concepts": [
+                  "tax-exempt-interest"
+                ],
+                "description": "Identify the part of the exempt interest from obligations taxable by Georgia.",
+                "id": "state.tax_exempt_interest.federal_amount",
+                "unless_standard": false
+              }
+            ],
+            "source": "https://dor.georgia.gov/document/document/2025-it-511-individual-income-tax-booklet/download",
+            "surfaces": [
+              "Python",
+              "Raw"
+            ],
+            "unit": "Dollars",
+            "whole_dollars": false
+          },
+          {
+            "description": "Filer aged 62 or older on the Georgia retirement worksheet. With earnings alone and no eligibility answer the estimate assumes under 62 and no permanent disability, forgoing up to $5,000 of exclusion ($259.50 at 5.19% before rounding)",
+            "field": "filer_62_or_older",
+            "kind": "state",
+            "node": "ga_500_EarlyA",
+            "policies": [
+              {
+                "absence": "zero",
+                "status": "Single"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Joint"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Sep"
+              },
+              {
+                "absence": "zero",
+                "status": "Head_of_House"
+              },
+              {
+                "absence": "zero",
+                "status": "Widow(er)"
+              }
+            ],
+            "presence_node": "ga_500_EarlyAGiven",
+            "required_when": [
+              {
+                "concepts": [],
+                "description": "The retirement exclusion on investment or retirement income depends on the filer's age.",
+                "id": "ga.filer_age",
+                "line": "ga_500_NeedAgeA",
+                "statuses": [
+                  "Single",
+                  "Married/Joint",
+                  "Married/Sep",
+                  "Head_of_House",
+                  "Widow(er)"
+                ],
+                "unless_standard": false
+              }
+            ],
+            "source": "https://dor.georgia.gov/document/document/2025-it-511-individual-income-tax-booklet/download",
+            "surfaces": [
+              "Python",
+              "Raw"
+            ],
+            "unit": "Bool",
+            "whole_dollars": false
+          },
+          {
+            "description": "Spouse aged 62 or older on the Georgia retirement worksheet. With earnings alone and no eligibility answer the estimate assumes under 62 and no permanent disability, forgoing up to $5,000 of exclusion ($259.50 at 5.19% before rounding)",
+            "field": "spouse_62_or_older",
+            "kind": "state",
+            "node": "ga_500_EarlyB",
+            "policies": [
+              {
+                "absence": "zero",
+                "status": "Married/Joint"
+              }
+            ],
+            "presence_node": "ga_500_EarlyBGiven",
+            "required_when": [
+              {
+                "concepts": [],
+                "description": "The retirement exclusion depends on the spouse's age.",
+                "id": "ga.spouse_age",
+                "line": "ga_500_NeedAgeB",
+                "statuses": [
+                  "Married/Joint"
+                ],
+                "unless_standard": false
+              }
+            ],
+            "source": "https://dor.georgia.gov/document/document/2025-it-511-individual-income-tax-booklet/download",
+            "surfaces": [
+              "Python",
+              "Raw"
+            ],
+            "unit": "Bool",
+            "whole_dollars": false
+          },
+          {
+            "description": "Filer permanently and totally disabled throughout the year, unable to do any gainful work",
+            "field": "filer_disabled",
+            "kind": "state",
+            "node": "ga_500_DisabledA",
+            "policies": [
+              {
+                "absence": "zero",
+                "status": "Single"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Joint"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Sep"
+              },
+              {
+                "absence": "zero",
+                "status": "Head_of_House"
+              },
+              {
+                "absence": "zero",
+                "status": "Widow(er)"
+              }
+            ],
+            "presence_node": "ga_500_DisabledAGiven",
+            "required_when": [
+              {
+                "concepts": [],
+                "description": "A filer under 62 can qualify through permanent disability.",
+                "id": "ga.filer_disability",
+                "line": "ga_500_NeedDisabilityA",
+                "statuses": [
+                  "Single",
+                  "Married/Joint",
+                  "Married/Sep",
+                  "Head_of_House",
+                  "Widow(er)"
+                ],
+                "unless_standard": false
+              }
+            ],
+            "source": "https://dor.georgia.gov/document/document/2025-it-511-individual-income-tax-booklet/download",
+            "surfaces": [
+              "Python",
+              "Raw"
+            ],
+            "unit": "Bool",
+            "whole_dollars": false
+          },
+          {
+            "description": "Spouse permanently and totally disabled throughout the year, unable to do any gainful work",
+            "field": "spouse_disabled",
+            "kind": "state",
+            "node": "ga_500_DisabledB",
+            "policies": [
+              {
+                "absence": "zero",
+                "status": "Married/Joint"
+              }
+            ],
+            "presence_node": "ga_500_DisabledBGiven",
+            "required_when": [
+              {
+                "concepts": [],
+                "description": "A spouse under 62 can qualify through permanent disability.",
+                "id": "ga.spouse_disability",
+                "line": "ga_500_NeedDisabilityB",
+                "statuses": [
+                  "Married/Joint"
+                ],
+                "unless_standard": false
+              }
+            ],
+            "source": "https://dor.georgia.gov/document/document/2025-it-511-individual-income-tax-booklet/download",
+            "surfaces": [
+              "Python",
+              "Raw"
+            ],
+            "unit": "Bool",
+            "whole_dollars": false
+          },
+          {
+            "description": "Use Georgia anniversary age for a filer turning 65 on January 1, 2026",
+            "field": "filer_turns_65_january_1",
+            "kind": "state",
+            "node": "ga_500_AnniversaryA",
+            "policies": [
+              {
+                "absence": "zero",
+                "status": "Single"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Joint"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Sep"
+              },
+              {
+                "absence": "zero",
+                "status": "Head_of_House"
+              },
+              {
+                "absence": "zero",
+                "status": "Widow(er)"
+              }
+            ],
+            "source": "https://dor.georgia.gov/document/document/2025-it-511-individual-income-tax-booklet/download",
+            "surfaces": [
+              "Python",
+              "Raw"
+            ],
+            "unit": "Bool",
+            "whole_dollars": false
+          },
+          {
+            "description": "Use Georgia anniversary age for a spouse turning 65 on January 1, 2026",
+            "field": "spouse_turns_65_january_1",
+            "kind": "state",
+            "node": "ga_500_AnniversaryB",
+            "policies": [
+              {
+                "absence": "zero",
+                "status": "Married/Joint"
+              }
+            ],
+            "source": "https://dor.georgia.gov/document/document/2025-it-511-individual-income-tax-booklet/download",
+            "surfaces": [
+              "Python",
+              "Raw"
+            ],
+            "unit": "Bool",
+            "whole_dollars": false
+          },
+          {
+            "description": "Filer's share of Schedule 1 retirement worksheet unearned income, including half of jointly held amounts",
+            "field": "filer_investment_income",
+            "kind": "state",
+            "node": "ga_500_Share",
+            "nonnegative_public_amount": true,
+            "policies": [
+              {
+                "absence": "zero",
+                "status": "Married/Joint"
+              }
+            ],
+            "presence_node": "ga_500_ShareGiven",
+            "required_when": [
+              {
+                "concepts": [],
+                "description": "Allocate investment and retirement income to the spouse who received it.",
+                "id": "ga.investment_owner",
+                "line": "ga_500_NeedShare",
+                "statuses": [
+                  "Married/Joint"
+                ],
+                "unless_standard": false
+              }
+            ],
+            "source": "https://dor.georgia.gov/document/document/2025-it-511-individual-income-tax-booklet/download",
+            "surfaces": [
+              "Python",
+              "Raw"
+            ],
+            "unit": "Dollars",
+            "whole_dollars": false
+          },
+          {
+            "description": "Filer's share of earned income before the $5,000 retirement limit",
+            "field": "filer_earned_income",
+            "kind": "state",
+            "node": "ga_500_Pay",
+            "nonnegative_public_amount": true,
+            "policies": [
+              {
+                "absence": "zero",
+                "status": "Married/Joint"
+              }
+            ],
+            "presence_node": "ga_500_PayGiven",
+            "required_when": [
+              {
+                "concepts": [],
+                "description": "The earned-income exclusion is limited separately for each spouse.",
+                "id": "ga.earned_owner",
+                "line": "ga_500_NeedPay",
+                "statuses": [
+                  "Married/Joint"
+                ],
+                "unless_standard": false
+              }
+            ],
+            "source": "https://dor.georgia.gov/document/document/2025-it-511-individual-income-tax-booklet/download",
+            "surfaces": [
+              "Python",
+              "Raw"
+            ],
+            "unit": "Dollars",
+            "whole_dollars": false
+          },
+          {
+            "description": "Treat earnings before age 62 as evidence of gainful work despite a disability answer",
+            "field": "disabled_wages_gainful",
+            "kind": "state",
+            "node": "ga_500_Gainful",
+            "policies": [
+              {
+                "absence": "zero",
+                "status": "Single"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Joint"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Sep"
+              },
+              {
+                "absence": "zero",
+                "status": "Head_of_House"
+              },
+              {
+                "absence": "zero",
+                "status": "Widow(er)"
+              }
+            ],
+            "source": "https://dor.georgia.gov/document/document/2025-it-511-individual-income-tax-booklet/download",
+            "surfaces": [
+              "Python",
+              "Raw"
+            ],
+            "unit": "Bool",
+            "whole_dollars": false
+          },
+          {
+            "description": "Spouse itemizes on a separate Georgia return",
+            "field": "spouse_itemizes",
+            "kind": "state",
+            "node": "ga_500_SpouseItem",
+            "policies": [
+              {
+                "absence": "zero",
+                "status": "Married/Sep"
+              }
+            ],
+            "required_when": [
+              {
+                "concepts": [],
+                "description": "The standard deduction requires a separate spouse who does not itemize.",
+                "id": "ga.spouse_election",
+                "line": "ga_500_NeedElection",
+                "statuses": [
+                  "Married/Sep"
+                ],
+                "unless_standard": false
+              }
+            ],
+            "source": "https://dor.georgia.gov/document/document/2025-it-511-individual-income-tax-booklet/download",
+            "surfaces": [
+              "Python",
+              "Raw"
+            ],
+            "unit": "Bool",
+            "whole_dollars": false
+          },
+          {
+            "description": "Schedule A taxes are Georgia income tax or sales tax and property taxes only, with no other adjustments",
+            "field": "georgia_or_sales_only",
+            "kind": "state",
+            "node": "ga_500_TaxesClassified",
+            "policies": [
+              {
+                "absence": "zero",
+                "status": "Single"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Joint"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Sep"
+              },
+              {
+                "absence": "zero",
+                "status": "Head_of_House"
+              },
+              {
+                "absence": "zero",
+                "status": "Widow(er)"
+              }
+            ],
+            "required_when": [
+              {
+                "concepts": [],
+                "description": "Georgia line 12b needs the breakdown of taxes.",
+                "id": "ga.tax_breakdown",
+                "line": "ga_500_NeedTaxes",
+                "statuses": [
+                  "Single",
+                  "Married/Joint",
+                  "Married/Sep",
+                  "Head_of_House",
+                  "Widow(er)"
+                ],
+                "unless_standard": false
+              }
+            ],
+            "source": "https://dor.georgia.gov/document/document/2025-it-511-individual-income-tax-booklet/download",
+            "surfaces": [
+              "Python",
+              "Raw"
+            ],
+            "unit": "Bool",
+            "whole_dollars": false
+          },
+          {
+            "description": "Use the federal amount instead of the IT-511 Georgia SALT limit",
+            "field": "use_federal_salt",
+            "kind": "state",
+            "node": "ga_500_FederalSalt",
+            "policies": [
+              {
+                "absence": "zero",
+                "status": "Single"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Joint"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Sep"
+              },
+              {
+                "absence": "zero",
+                "status": "Head_of_House"
+              },
+              {
+                "absence": "zero",
+                "status": "Widow(er)"
+              }
+            ],
+            "source": "https://dor.georgia.gov/document/document/2025-it-511-individual-income-tax-booklet/download",
+            "surfaces": [
+              "Python",
+              "Raw"
+            ],
+            "unit": "Bool",
+            "whole_dollars": false
+          },
+          {
+            "description": "Apply one itemizer credit limit to a joint return",
+            "field": "one_itemizer_credit",
+            "kind": "state",
+            "node": "ga_500_PerReturn",
+            "policies": [
+              {
+                "absence": "zero",
+                "status": "Married/Joint"
+              }
+            ],
+            "source": "https://dor.georgia.gov/document/document/2025-it-511-individual-income-tax-booklet/download",
+            "surfaces": [
+              "Python",
+              "Raw"
+            ],
+            "unit": "Bool",
+            "whole_dollars": false
+          },
+          {
+            "description": "Drop exact half dollars on line 16",
+            "field": "drop_half_dollar",
+            "kind": "state",
+            "node": "ga_500_HalfDown",
+            "policies": [
+              {
+                "absence": "zero",
+                "status": "Single"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Joint"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Sep"
+              },
+              {
+                "absence": "zero",
+                "status": "Head_of_House"
+              },
+              {
+                "absence": "zero",
+                "status": "Widow(er)"
+              }
+            ],
+            "source": "https://dor.georgia.gov/document/document/2025-it-511-individual-income-tax-booklet/download",
+            "surfaces": [
+              "Python",
+              "Raw"
+            ],
+            "unit": "Bool",
+            "whole_dollars": false
+          },
+          {
+            "description": "Claim Georgia line 17 by December 31, 2026 as an eligible resident, neither claimable on another return nor incarcerated",
+            "field": "low_income_credit",
+            "kind": "state",
+            "node": "ga_500_LowClaim_low_income_credit",
+            "policies": [
+              {
+                "absence": "zero",
+                "status": "Single"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Joint"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Sep"
+              },
+              {
+                "absence": "zero",
+                "status": "Head_of_House"
+              },
+              {
+                "absence": "zero",
+                "status": "Widow(er)"
+              }
+            ],
+            "presence_node": "ga_500_ClaimGiven",
+            "source": "https://dor.georgia.gov/document/document/2025-it-511-individual-income-tax-booklet/download",
+            "surfaces": [
+              "Python",
+              "Raw"
+            ],
+            "unit": "Bool",
+            "whole_dollars": false
+          },
+          {
+            "description": "Natural and legally adopted dependent children for line 17, excluding unborn children",
+            "field": "low_credit_children",
+            "kind": "state",
+            "node": "ga_500_Children",
+            "policies": [
+              {
+                "absence": "zero",
+                "status": "Single"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Joint"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Sep"
+              },
+              {
+                "absence": "zero",
+                "status": "Head_of_House"
+              },
+              {
+                "absence": "zero",
+                "status": "Widow(er)"
+              }
+            ],
+            "required_when": [
+              {
+                "concepts": [],
+                "description": "State the number of Georgia dependents who are natural or legally adopted children.",
+                "id": "ga.low_children",
+                "line": "ga_500_NeedChildren",
+                "statuses": [
+                  "Single",
+                  "Married/Joint",
+                  "Married/Sep",
+                  "Head_of_House",
+                  "Widow(er)"
+                ],
+                "unless_standard": false
+              }
+            ],
+            "source": "https://dor.georgia.gov/document/document/2025-it-511-individual-income-tax-booklet/download",
+            "surfaces": [
+              "Python",
+              "Raw"
+            ],
+            "unit": "Count",
+            "whole_dollars": false
+          },
+          {
+            "description": "Available Georgia line 17 credit under the joint-return limit",
+            "field": "low_credit_joint_limit",
+            "kind": "state",
+            "node": "ga_500_JointLimit",
+            "nonnegative_public_amount": true,
+            "policies": [
+              {
+                "absence": "zero",
+                "status": "Married/Sep"
+              }
+            ],
+            "required_when": [
+              {
+                "concepts": [],
+                "description": "A separate return must apply the available joint Georgia credit limit.",
+                "id": "ga.low_limit",
+                "line": "ga_500_NeedLimit",
+                "statuses": [
+                  "Married/Sep"
+                ],
+                "unless_standard": false
+              }
+            ],
+            "source": "https://dor.georgia.gov/document/document/2025-it-511-individual-income-tax-booklet/download",
+            "surfaces": [
+              "Python",
+              "Raw"
+            ],
+            "unit": "Dollars",
+            "whole_dollars": false
+          }
+        ]
+      },
+      "IA": {
+        "form": "ia_ia1040",
+        "state_facts": [
+          {
+            "description": "Iowa residence county code on December 31",
+            "field": "county",
+            "kind": "state",
+            "node": "ia_ia1040_County",
+            "policies": [
+              {
+                "absence": "required",
+                "status": "Single"
+              },
+              {
+                "absence": "required",
+                "status": "Married/Joint"
+              },
+              {
+                "absence": "required",
+                "status": "Married/Sep"
+              },
+              {
+                "absence": "required",
+                "status": "Head_of_House"
+              },
+              {
+                "absence": "required",
+                "status": "Widow(er)"
+              }
+            ],
+            "source": "https://revenue.iowa.gov/media/4382/download?inline",
+            "surfaces": [
+              "Python",
+              "Raw"
+            ],
+            "unit": "Count",
+            "whole_dollars": false
+          },
+          {
+            "description": "School district number on December 31",
+            "field": "district",
+            "kind": "state",
+            "node": "ia_ia1040_District",
+            "policies": [
+              {
+                "absence": "required",
+                "status": "Single"
+              },
+              {
+                "absence": "required",
+                "status": "Married/Joint"
+              },
+              {
+                "absence": "required",
+                "status": "Married/Sep"
+              },
+              {
+                "absence": "required",
+                "status": "Head_of_House"
+              },
+              {
+                "absence": "required",
+                "status": "Widow(er)"
+              }
+            ],
+            "source": "https://revenue.iowa.gov/media/4382/download?inline",
+            "surfaces": [
+              "Python",
+              "Raw"
+            ],
+            "unit": "Count",
+            "whole_dollars": false
+          },
+          {
+            "description": "At least one filer turned 65 by December 31, excluding January 1 birthdays in the next year",
+            "field": "senior_dec31",
+            "kind": "state",
+            "node": "ia_ia1040_December",
+            "policies": [
+              {
+                "absence": "zero",
+                "status": "Single"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Joint"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Sep"
+              },
+              {
+                "absence": "zero",
+                "status": "Head_of_House"
+              },
+              {
+                "absence": "zero",
+                "status": "Widow(er)"
+              }
+            ],
+            "required_when": [
+              {
+                "concepts": [],
+                "description": "Iowa uses December 31 age for the income thresholds.",
+                "id": "ia.senior",
+                "line": "ia_ia1040_NeedDecember",
+                "statuses": [
+                  "Single",
+                  "Married/Joint",
+                  "Married/Sep",
+                  "Head_of_House",
+                  "Widow(er)"
+                ],
+                "unless_standard": false
+              }
+            ],
+            "source": "https://revenue.iowa.gov/media/4435/download?inline",
+            "surfaces": [
+              "Python",
+              "Raw"
+            ],
+            "unit": "Bool",
+            "whole_dollars": false
+          },
+          {
+            "description": "Separate spouse aged 65 or older on December 31",
+            "field": "partner_senior",
+            "kind": "state",
+            "node": "ia_ia1040_PartnerAge",
+            "policies": [
+              {
+                "absence": "zero",
+                "status": "Married/Sep"
+              }
+            ],
+            "required_when": [
+              {
+                "concepts": [],
+                "description": "Iowa alternate tax depends on both ages.",
+                "id": "ia.spouse_age",
+                "line": "ia_ia1040_NeedPartnerAge",
+                "statuses": [
+                  "Married/Sep"
+                ],
+                "unless_standard": false
+              }
+            ],
+            "source": "https://revenue.iowa.gov/media/4435/download?inline",
+            "surfaces": [
+              "Python",
+              "Raw"
+            ],
+            "unit": "Bool",
+            "whole_dollars": false
+          },
+          {
+            "description": "Direct federal obligations in taxable interest",
+            "field": "treasury",
+            "kind": "state",
+            "node": "ia_ia1040_Treasury",
+            "nonnegative_public_amount": true,
+            "policies": [
+              {
+                "absence": "zero",
+                "status": "Single"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Joint"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Sep"
+              },
+              {
+                "absence": "zero",
+                "status": "Head_of_House"
+              },
+              {
+                "absence": "zero",
+                "status": "Widow(er)"
+              }
+            ],
+            "required_when": [
+              {
+                "concepts": [],
+                "description": "Identify Treasury interest including zero.",
+                "id": "ia.treasury",
+                "line": "ia_ia1040_NeedTreasury",
+                "statuses": [
+                  "Single",
+                  "Married/Joint",
+                  "Married/Sep",
+                  "Head_of_House",
+                  "Widow(er)"
+                ],
+                "unless_standard": false
+              }
+            ],
+            "source": "https://revenue.iowa.gov/media/4435/download?inline",
+            "surfaces": [
+              "Python",
+              "Raw"
+            ],
+            "unit": "Dollars",
+            "whole_dollars": false
+          },
+          {
+            "description": "Federally exempt interest taxable by Iowa",
+            "field": "municipal",
+            "kind": "state",
+            "node": "ia_ia1040_Municipal",
+            "nonnegative_public_amount": true,
+            "policies": [
+              {
+                "absence": "zero",
+                "status": "Single"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Joint"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Sep"
+              },
+              {
+                "absence": "zero",
+                "status": "Head_of_House"
+              },
+              {
+                "absence": "zero",
+                "status": "Widow(er)"
+              }
+            ],
+            "required_when": [
+              {
+                "concepts": [],
+                "description": "Identify Iowa-taxable municipal interest including zero.",
+                "id": "ia.municipal",
+                "line": "ia_ia1040_NeedMunicipal",
+                "statuses": [
+                  "Single",
+                  "Married/Joint",
+                  "Married/Sep",
+                  "Head_of_House",
+                  "Widow(er)"
+                ],
+                "unless_standard": false
+              }
+            ],
+            "source": "https://revenue.iowa.gov/media/4435/download?inline",
+            "surfaces": [
+              "Python",
+              "Raw"
+            ],
+            "unit": "Dollars",
+            "whole_dollars": false
+          },
+          {
+            "description": "Taxable IRA and pension income eligible for Iowa subtraction",
+            "field": "eligible_pension",
+            "kind": "state",
+            "node": "ia_ia1040_Retirement",
+            "nonnegative_public_amount": true,
+            "policies": [
+              {
+                "absence": "zero",
+                "status": "Single"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Joint"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Sep"
+              },
+              {
+                "absence": "zero",
+                "status": "Head_of_House"
+              },
+              {
+                "absence": "zero",
+                "status": "Widow(er)"
+              }
+            ],
+            "required_when": [
+              {
+                "concepts": [],
+                "description": "Give eligible retirement income including zero.",
+                "id": "ia.retirement",
+                "line": "ia_ia1040_NeedPension",
+                "statuses": [
+                  "Single",
+                  "Married/Joint",
+                  "Married/Sep",
+                  "Head_of_House",
+                  "Widow(er)"
+                ],
+                "unless_standard": false
+              }
+            ],
+            "source": "https://revenue.iowa.gov/media/4435/download?inline",
+            "surfaces": [
+              "Python",
+              "Raw"
+            ],
+            "unit": "Dollars",
+            "whole_dollars": false
+          },
+          {
+            "description": "Eligible K-12 tuition and textbooks for one dependent",
+            "field": "textbooks",
+            "kind": "state",
+            "node": "ia_ia1040_Books",
+            "nonnegative_public_amount": true,
+            "policies": [
+              {
+                "absence": "zero",
+                "status": "Single"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Joint"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Sep"
+              },
+              {
+                "absence": "zero",
+                "status": "Head_of_House"
+              },
+              {
+                "absence": "zero",
+                "status": "Widow(er)"
+              }
+            ],
+            "source": "https://revenue.iowa.gov/media/4435/download?inline",
+            "surfaces": [
+              "Python",
+              "Raw"
+            ],
+            "unit": "Dollars",
+            "whole_dollars": false
+          },
+          {
+            "description": "Other spouse's worksheet line 1g",
+            "field": "partner_income",
+            "kind": "state",
+            "node": "ia_ia1040_PartnerIncome",
+            "policies": [
+              {
+                "absence": "zero",
+                "status": "Married/Sep"
+              }
+            ],
+            "required_when": [
+              {
+                "concepts": [],
+                "description": "Give the other spouse's adjusted Iowa income for 41-145.",
+                "id": "ia.spouse_income",
+                "line": "ia_ia1040_NeedPartner",
+                "statuses": [
+                  "Married/Sep"
+                ],
+                "unless_standard": false
+              }
+            ],
+            "source": "https://revenue.iowa.gov/media/4435/download?inline",
+            "surfaces": [
+              "Python",
+              "Raw"
+            ],
+            "unit": "Dollars",
+            "whole_dollars": false
+          },
+          {
+            "description": "Other spouse's Iowa line 4",
+            "field": "partner_taxable",
+            "kind": "state",
+            "node": "ia_ia1040_PartnerTaxable",
+            "policies": [
+              {
+                "absence": "zero",
+                "status": "Married/Sep"
+              }
+            ],
+            "required_when": [
+              {
+                "concepts": [],
+                "description": "Give the other spouse's Iowa line 4 for 41-145.",
+                "id": "ia.spouse_taxable",
+                "line": "ia_ia1040_NeedTaxable",
+                "statuses": [
+                  "Married/Sep"
+                ],
+                "unless_standard": false
+              }
+            ],
+            "source": "https://revenue.iowa.gov/media/4435/download?inline",
+            "surfaces": [
+              "Python",
+              "Raw"
+            ],
+            "unit": "Dollars",
+            "whole_dollars": false
+          },
+          {
+            "description": "Cap the deduction restored on 41-145 at federal AGI",
+            "field": "cap_deduction",
+            "kind": "state",
+            "node": "ia_ia1040_CapDeduction",
+            "policies": [
+              {
+                "absence": "zero",
+                "status": "Single"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Joint"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Sep"
+              },
+              {
+                "absence": "zero",
+                "status": "Head_of_House"
+              },
+              {
+                "absence": "zero",
+                "status": "Widow(er)"
+              }
+            ],
+            "source": "https://revenue.iowa.gov/media/4435/download?inline",
+            "surfaces": [
+              "Python",
+              "Raw"
+            ],
+            "unit": "Bool",
+            "whole_dollars": false
+          },
+          {
+            "description": "Receive the remainder on worksheet 41-145 line 11",
+            "field": "column_b",
+            "kind": "state",
+            "node": "ia_ia1040_ColumnB",
+            "policies": [
+              {
+                "absence": "zero",
+                "status": "Married/Sep"
+              }
+            ],
+            "required_when": [
+              {
+                "concepts": [],
+                "description": "State whether this is the second spouse on the joint alternate worksheet.",
+                "id": "ia.worksheet_column",
+                "line": "ia_ia1040_NeedColumn",
+                "statuses": [
+                  "Married/Sep"
+                ],
+                "unless_standard": false
+              }
+            ],
+            "source": "https://revenue.iowa.gov/media/4435/download?inline",
+            "surfaces": [
+              "Python",
+              "Raw"
+            ],
+            "unit": "Bool",
+            "whole_dollars": false
+          },
+          {
+            "description": "Round combined tax once instead of entering whole dollars on each line",
+            "field": "round_once",
+            "kind": "state",
+            "node": "ia_ia1040_Once",
+            "policies": [
+              {
+                "absence": "zero",
+                "status": "Single"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Joint"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Sep"
+              },
+              {
+                "absence": "zero",
+                "status": "Head_of_House"
+              },
+              {
+                "absence": "zero",
+                "status": "Widow(er)"
+              }
+            ],
+            "source": "https://revenue.iowa.gov/media/4435/download?inline",
+            "surfaces": [
+              "Python",
+              "Raw"
+            ],
+            "unit": "Bool",
             "whole_dollars": false
           }
         ]

@@ -52,7 +52,7 @@ checked against graph by parity
 | Credit for the elderly, age route (Schedule R boxes 1, 3, 7, 8) | Independent derivation of 342 returns, 2024–2025 (340 computed), and the Schedule R and Pub. 524 examples as Schedule R arithmetic ([evidence](../tests/fixtures/schedule-r/evidence.md), `tests/schedule_r_fixture_test.py`) | The under-65 disability route and line 13b are not computed; OTS does not compute Schedule R |
 | 2025 OBBBA: SALT phase-down, Schedule 1-A tips, overtime, vehicle interest, senior deduction | Blind source-only inventory with an IRS-only spot check ([OBBBA](validation/derivations/obbba-2025.md), [review](validation/derivations/obbba-2025-review.md), `tests/obbba_2025_test.py`) | The randomized Tax-Calculator strategy does not yet sample Schedule 1-A, age or SALT dimensions |
 | Child tax credit and credit for other dependents | Blind derivations ([CTC](validation/derivations/ctc-2024-2025.md), [ODC](validation/derivations/odc-2024-2025.md)) | Refundable ACTC and dependent care are not computed |
-| Earned income credit (`federal_earned_income_credit`, a payment outside `federal_total_tax`) | Every row of the published 2024 and 2025 EIC Tables (`tests/eic_table_test.py`); blind whole-return scenarios ([EITC](validation/derivations/eitc-2024-2025.md)) | `eitc_eligible=False` gives a determined 0; `eitc_eligible=True` with `num_eitc_children` computes it; otherwise `None` (not determined), and always `None` on OTS. Married filing separately gets 0 (the separated-spouse exception is not modeled) |
+| Earned income credit (`federal_earned_income_credit`, a payment outside `federal_total_tax`) | Every row of the published 2024 and 2025 EIC Tables (`tests/eic_table_test.py`); blind whole-return scenarios ([EITC](validation/derivations/eitc-2024-2025.md)) | `eitc_eligible=False` gives a determined 0; `eitc_eligible=True` with `num_eitc_children` computes it; otherwise `None` (not determined), and always `None` on OTS. [Separate filers](#separated-parents) need a qualifying child and a separation test |
 | Self-employment tax, NIIT, Additional Medicare Tax, QBI | Tax-Calculator differential, with each disagreement adjudicated against the IRS form ([audit](taxcalc-differential-audit.md)) | Wiring tests in `tests/subordinate_forms_test.py` and `tests/qbi_form_8995a_test.py` |
 | AMT, including ISO gains | Tax-Calculator differential; Form 6251 derivations for specific lines ([line 8z](validation/derivations/form-6251-line-8z-2024-2025.md)); blind derivations of the `federal_itemized` AMT amount ([2024–2025](validation/derivations/federal-itemized-amt-2024-2025.md), both backends) | The deprecated `itemized_deductions` scalar keeps each backend's shipped AMT convention as a bounded, reported transition exception (F12, `tenforty-nuc6`); no value evidence covers that convention, and for it graph can be less accurate than OTS. Use `federal_itemized` |
 
@@ -102,3 +102,40 @@ exemption). Its evidence is older and mostly federal:
   and the validated states only; its contract cases still run the graph for
   other states, with an explicit acknowledgment. That shows the graph executes
   and matches the Python runtime there, not that those states are validated.
+
+## Separated parents
+
+For 2024 and 2025 on the graph backend, give `eitc_eligible` for the
+other eligibility conditions and `num_eitc_children` for the EIC count.
+Each qualifying child must have lived with the filer for more than half
+the year. A separate maintenance decree may make the filer unmarried for filing
+purposes. Supply the correct status first. Who claims the dependent and who pays household costs do not
+decide this test. No qualifying child means no credit on a separate return.
+
+1. Set `apart_last_six_months=True` if the spouses never shared a main
+   home from July 1 through December 31. Sharing a home earlier in the
+   year is compatible with this answer. The Social Security question
+   `lived_with_spouse` covers the entire year.
+2. Otherwise pass `apart_last_six_months=False` and answer
+   `separation_agreement_or_decree`. Count a written separation agreement,
+   a separate maintenance decree or instrument incident to it, or a decree
+   requiring support or maintenance payments. Exclude divorce decrees.
+3. If the document answer is yes, set `separate_homes_at_year_end` to
+   whether the spouses belonged to different households on December 31.
+
+The graph follows [section 32(d)(2)](https://www.law.cornell.edu/uscode/text/26/32)
+and [section 121(d)(3)(C)](https://www.law.cornell.edu/uscode/text/26/121).
+Publication 596 Rule 3 ([2024, p. 5](https://www.irs.gov/pub/irs-prior/p596--2024.pdf)
+and [2025, p. 6](https://www.irs.gov/pub/irs-prior/p596--2025.pdf))
+describes the second route more narrowly as legal separation under state
+law by written agreement or separate maintenance decree.
+`federal.schedule_eic.separate_parent` records the route, a decisive
+negative or the next missing fact. The nonjoint income limits apply.
+An unanswered question leaves the credit at `None` only if it could be
+positive. Federal total tax excludes this refundable credit.
+
+Ohio applies a nonrefundable percentage. Virginia uses Schedule ADJ
+line 14 and compares the available credit options. Missouri's opt-in
+graph subtracts the credit in calculating its federal tax deduction and
+requires an answer where the credit is unresolved. Iowa's reported tax
+ends before the refundable credit. State notices can change as well.

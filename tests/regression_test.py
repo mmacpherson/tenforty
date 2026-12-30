@@ -9,7 +9,7 @@ Also includes range-based sanity checks and monotonicity tests.
 
 import pytest
 
-from tenforty.state_facts import IN, MS, OH, VA
+from tenforty.state_facts import IA, IN, MS, OH, VA
 from tests.fixtures.ots_reference import evaluate_return
 
 from .fixtures.required_facts import credit_neutral_facts
@@ -1629,6 +1629,7 @@ IA_SCENARIOS = [
     {
         "year": 2025,
         "state": "IA",
+        "state_facts": IA(county=77, district=1737),
         "filing_status": "Single",
         "w2_income": 50000,
         "expected_federal_min": 3650,

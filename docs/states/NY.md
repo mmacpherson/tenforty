@@ -42,6 +42,23 @@ range; and tax computation worksheets 1-16 above $107,650 of New York AGI.
 Line 36 is $1,000 for each of `num_dependents`. Every line is in whole
 dollars, rounded half up, as the form requires.
 
+## Earned income credit
+
+`state_total_tax` stops before the refundable earned income credit on New York IT-201
+line 65 ([2024](https://www.tax.ny.gov/pdf/2024/inc/it201_2024_fill_in.pdf) and [2025](https://www.tax.ny.gov/pdf/2025/inc/it201_2025_fill_in.pdf)).
+Form IT-215 reduces the tentative credit by the smaller of the household credit and tax after the Worksheet B offsets. The notice is silent if that leaves zero. The separate noncustodial parent credit on line 66 is outside this screen.
+
+The graph reports `ny.earned_income_credit.not_included`
+for a positive federal credit unless the state screen rules it out. With
+dependents and an unanswered federal credit question, it also reports a
+possible credit if the federal income tests allow one. This check uses the
+stated EIC child count, or the dependent count for the check alone. Supply
+`eitc_eligible` and, if eligible, `num_eitc_children` to determine the federal
+amount. A state-only claim can go unreported. Check the state return separately.
+With `eitc_eligible=True` and no child count, the graph checks all possible
+EIC table columns even when you claim no dependents. It reports a possible
+credit if any column passes the income and state screens.
+
 ## Retirement income
 
 IT-201 line 27 subtracts the taxable Social Security benefits on Form 1040

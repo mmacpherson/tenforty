@@ -9,9 +9,13 @@ from pathlib import Path
 import pytest
 
 from tenforty import FederalItemized
-from tenforty.federal.projection import _checked_projection, _year
+from tenforty.federal.projection import _year
 from tests.development_runner import DevelopmentRefusalError, _evaluate_prepared
 from tests.fixtures.ordinary_lines_2026 import STATUS
+from tests.fixtures.state_credit_projection import (
+    SEPARATION_FIELDS,
+    state_credit_projection,
+)
 
 pytestmark = pytest.mark.requires_graph
 ROOT = Path(__file__).parent / "fixtures/states/va-2026"
@@ -254,7 +258,9 @@ class Family:
     parent_pension: int | None
     parent_files: bool | None
     age_or_blind_benefits_elsewhere: bool | None
-    residence: str | None
+    apart_last_six_months: bool | None
+    separation_agreement_or_decree: bool | None
+    separate_homes_at_year_end: bool | None
     credit: str | None
 
 
@@ -318,29 +324,36 @@ def _family_scope(federal, state):
         for key in ("num_dependents", "num_ctc_dependents", "num_eitc_children"):
             if federal[key] != 1:
                 _refuse(key)
-        if family.residence not in (
-            "apart all year",
-            "together all year",
-            "shared home January only",
+        for key in (
+            "apart_last_six_months",
+            "separation_agreement_or_decree",
+            "separate_homes_at_year_end",
         ):
-            _refuse("residence")
-        if federal["lived_with_spouse"] is not (family.residence != "apart all year"):
+            value = getattr(family, key)
+            if value is not None and type(value) is not bool:
+                _refuse(key)
+        if (
+            federal["lived_with_spouse"] is False
+            and family.apart_last_six_months is False
+        ):
             _refuse("lived_with_spouse")
-        if federal["eitc_eligible"] and (
-            family.residence == "together all year" or not federal["num_eitc_children"]
+        if (
+            federal["eitc_eligible"]
+            and family.apart_last_six_months is False
+            and family.separate_homes_at_year_end is False
         ):
+            # This family input is a claim of eligibility, including Rule 3.
             _refuse("eitc_eligible")
         if type(state["SeparateVagi"]) is not int or state["SeparateVagi"] < 0:
             _refuse("SeparateVagi")
-    elif family.residence is not None:
-        _refuse("residence")
+
     if family.credit not in ("none", "N", "R"):
         _refuse("credit")
 
 
 def _scope(federal, state):
     for facts, fields in (
-        (federal.keys() - TRANSFERS - ACTIVITY, FEDERAL_FIELDS),
+        (federal.keys() - TRANSFERS - ACTIVITY - SEPARATION_FIELDS, FEDERAL_FIELDS),
         (state.keys() - ALLOCATIONS, RESIDENT_FIELDS),
     ):
         for field in sorted(facts ^ fields):
@@ -357,8 +370,6 @@ def _scope(federal, state):
             _refuse("num_dependents")
         if federal["num_eitc_children"] != children:
             _refuse("num_eitc_children")
-        if federal["filing_status"] == STATUS["M"] and federal["eitc_eligible"]:
-            _refuse("eitc_eligible")
     if type(federal["eitc_eligible"]) is not bool:
         _refuse("eitc_eligible")
     if federal["pensions"] is None:
@@ -486,7 +497,8 @@ def _evaluate(federal, state):
             _refuse("PartnerTreasury")
     if state.get("SeparateVagi") is None:
         _refuse("SeparateVagi")
-    _, _, prepared, _, projected = _checked_projection(**federal)
+    residence = {k: getattr(family, k) for k in SEPARATION_FIELDS} if family else None
+    _, route, prepared, projected = state_credit_projection(federal, residence)
     if (
         allowance
         and Decimal(str(projected.federal_adjusted_gross_income))
@@ -495,19 +507,6 @@ def _evaluate(federal, state):
     ):
         _refuse("rental_loss_basis")
     loaded = _year()
-    separated = (
-        family is not None
-        and federal["filing_status"] == STATUS["M"]
-        and federal["eitc_eligible"]
-    )
-    if separated:
-        # The scalar convention lacks residence history. This route has checked
-        # the qualifying child and separate homes throughout the last six months.
-        prepared = replace(
-            prepared,
-            node_inputs=prepared.node_inputs | {"refunds_Barred": 0.0},
-            eic_ineligible=False,
-        )
 
     def evaluate(claim_credit):
         facts = state | {"ForgoAge": claim_credit}
@@ -547,17 +546,12 @@ def _evaluate(federal, state):
         federal.get(k) for k in ACTIVITY
     ):
         values["activity_reading"] = "va.sta.owner_income_and_half_se"
+    if route in ("apart", "document") and values["adj_l14"]:
+        values["separation_route"] = route
+        values["eic_reading"] = "va.schedule_adj.separate_federal_earnings"
     if family:
         if family.credit != "none" and values["exB_count"]:
             _refuse("credit")
-        if (
-            federal["filing_status"] == STATUS["M"]
-            and values["adj_l16b"]
-            and state["SeparateVagi"]
-        ):
-            _refuse("separate_eic_share")
-        if separated:
-            values["eic_reading"] = "va.schedule_adj.separate_only_earner"
         values["credit_choice"] = family.credit
     elif values["tie"]:
         values["election_record"] = "va.schedule_adj.line17.refundable_on_tie"

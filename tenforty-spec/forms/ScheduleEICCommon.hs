@@ -48,9 +48,8 @@ data EicYear = EicYear
     eicColumns :: (EicColumn, EicColumn, EicColumn, EicColumn),
     -- | Investment income above this disqualifies (Pub 596 Rule 6).
     eicInvestmentIncomeLimit :: Amount Dollars,
-    -- | 1 for each filing status that may claim the credit (MFS: 0; the
-    -- separated-spouse exception is not modeled).
-    eicEligibleStatus :: ByStatus (Amount Rate)
+    -- | 1 for each filing status that may claim without the section 32(d)(2) exception.
+    eicEligibleStatus :: ByStatus (Amount Dollars)
   }
 
 -- | The EIC Table entry for an amount in one column.
@@ -103,6 +102,12 @@ scheduleEIC params = form "us_schedule_eic" (eicYear params) $ do
   eligible <-
     keyInput "ELIGIBLE" "eligible" "1 when the filer meets the EIC conditions not computed here (Pub 596 Rules 2, 4, 5, 10; childless 11-14)"
   bindsConcept pythonInput "ELIGIBLE" "eitc-eligible-determined"
+  apart <- keyInput "Apart" "apart_last_six_months" "Different main homes throughout July through December"
+  bindsConcept pythonInput "Apart" "apart-last-six-months"
+  agreement <- keyInput "Agreement" "separation_agreement_or_decree" "Section 121(d)(3)(C) instrument other than divorce"
+  bindsConcept pythonInput "Agreement" "separation-agreement-or-decree"
+  homes <- keyInput "Homes" "separate_homes_at_year_end" "Separate households at year end"
+  bindsConcept pythonInput "Homes" "separate-homes-at-year-end"
   taxExemptInterest <- interior "TAX_EXEMPT_INTEREST" "tax_exempt_interest" $ importForm us1040L2a
 
   -- Step 5 earned income: Form 1040 line 1z plus any nontaxable combat pay
@@ -150,10 +155,13 @@ scheduleEIC params = form "us_schedule_eic" (eicYear params) $ do
           ifGte numQC (dollars 1) c1 c0
 
   let eligibleStatus = byStatusE (fmap lit (eicEligibleStatus params))
+      -- Section 32(d)(2)(B). NUM_QC includes the more-than-half-year residence test.
+      separated = ifPos apart creditByQC (ifPos agreement (ifPos homes creditByQC (dollars 0)) (dollars 0))
+      allowed = ifPos eligibleStatus creditByQC (ifPos numQC separated (dollars 0))
       overInvestmentLimit = investmentIncome .-. lit (eicInvestmentIncomeLimit params)
 
   _eitc <-
     keyOutput "EITC" "earned_income_credit" "Earned income credit (to Form 1040, line 27)" $
-      ifPos eligible (ifPos overInvestmentLimit (dollars 0) (creditByQC .*. eligibleStatus)) (dollars 0)
+      ifPos eligible (ifPos overInvestmentLimit (dollars 0) allowed) (dollars 0)
 
   outputs ["EITC", "EARNED_INCOME", "INVESTMENT_INCOME", "C0", "C1", "C2", "C3", "CREDIT_BY_QC"]

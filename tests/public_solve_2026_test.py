@@ -118,7 +118,8 @@ def test_credit_search():
     with pytest.raises(tf.GraphSolverError, match="sampled") as exc:
         tf.solve_for_income(1e6, output=output, **facts)
     assert exc.value.code == "no_bracket"
-    assert exc.value.details["sampled"][-1] == 2**21
+    assert 2**21 in exc.value.details["sampled"]
+    assert len(exc.value.details["sampled"]) <= 128
 
 
 def test_missing_trial_fact():
@@ -264,3 +265,123 @@ def test_many_gaps_respect_budget(monkeypatch):
     with pytest.raises(tf.UnsupportedReturnError, match="128-evaluation budget") as exc:
         tf.solve_for_income(1e7, 2026, output=AGI)
     assert len(exc.value.details["sampled"]) == 126
+
+
+@pytest.mark.parametrize(
+    ("output", "income", "facts"),
+    [
+        (
+            "federal_earned_income_credit",
+            9500,
+            dict(eitc_eligible=True, num_eitc_children=0),
+        ),
+        (
+            "federal_earned_income_credit",
+            15000,
+            dict(eitc_eligible=True, num_eitc_children=1),
+        ),
+        (
+            "federal_earned_income_credit",
+            20000,
+            dict(eitc_eligible=True, num_eitc_children=2),
+        ),
+        (
+            "federal_earned_income_credit",
+            20000,
+            dict(eitc_eligible=True, num_eitc_children=3),
+        ),
+        (
+            "federal_child_tax_credit",
+            80000,
+            dict(num_dependents=1, num_ctc_dependents=1),
+        ),
+        (
+            "federal_qbi_deduction",
+            90000,
+            dict(self_employment_income=50000, qbi_is_sstb=True),
+        ),
+        # Form 6251 line 5 runs out at 500000 + 90100 / 0.5 AMTI.
+        ("federal_amt", 480200, dict(incentive_stock_option_gains=200000)),
+    ],
+)
+def test_peak_and_below(output, income, facts):
+    """Structural round trips at a peak or plateau and immediately below."""
+    facts["year"] = 2026
+    peak = getattr(tf.evaluate_return(w2_income=income, **facts), output)
+    assert peak > 0
+    for target in (peak, peak - 1):
+        reply = tf.solve_for_income(
+            target, output=output, with_assumptions=True, on_step="closer", **facts
+        )
+        assert len(reply.sampled) <= 128
+        assert (
+            getattr(tf.evaluate_return(w2_income=reply.value, **facts), output)
+            == reply.output_value
+        )
+        if reply.step:
+            assert target != peak
+            assert (
+                min(x[1] for x in reply.step) < target < max(x[1] for x in reply.step)
+            )
+        else:
+            assert reply.output_value == pytest.approx(target, abs=1e-6)
+
+
+def test_childless_credit_skipped_target():
+    """Refine the sampled peak before looking for adjacent cents."""
+    facts = dict(
+        year=2026,
+        output="federal_earned_income_credit",
+        eitc_eligible=True,
+        num_eitc_children=0,
+    )
+    with pytest.raises(tf.GraphSolverError) as caught:
+        tf.solve_for_income(650, **facts)
+    assert caught.value.code == "bracket_exhausted"
+    left, right = caught.value.details["neighbours"]
+    assert right["input"] - left["input"] == pytest.approx(0.01)
+    assert left["output"] < 650 < right["output"]
+
+
+@pytest.mark.parametrize(
+    "axis", ["collectibles_gain", "unrecaptured_section_1250_gain"]
+)
+def test_loss_has_a_singleton_special_gain_domain(axis):
+    """A net long-term loss still permits a zero special component."""
+    facts = dict(year=2026, w2_income=50000, long_term_capital_gains=-1000)
+    target = tf.evaluate_return(**facts).total_tax
+    reply = tf.solve_for_income(target, for_input=axis, with_assumptions=True, **facts)
+    assert reply.hit and reply.value == 0
+    with pytest.raises(tf.GraphSolverError) as caught:
+        tf.solve_for_income(target + 1, for_input=axis, **facts)
+    assert caught.value.code == "no_bracket"
+    assert caught.value.details["sampled"] == (0.0,)
+
+
+@pytest.mark.parametrize(("owner", "other"), [("filer", "spouse"), ("spouse", "filer")])
+def test_other_owner_cannot_be_inferred(owner, other):
+    """Changing one owner leaves the other missing at every trial."""
+    with pytest.raises(tf.UnsupportedReturnError) as caught:
+        tf.solve_for_income(
+            10000,
+            year=2026,
+            w2_income=50000,
+            filing_status="Married/Joint",
+            for_input=owner + "_self_employment_income",
+        )
+    assert caught.value.identifier == other + "_self_employment_income"
+    assert caught.value.details["sampled"] == [0]
+
+
+def test_missing_separation_answer_in_credit_search():
+    """Name the first unanswered question on a separated-parent return."""
+    with pytest.raises(tf.UnsupportedReturnError) as caught:
+        tf.solve_for_income(
+            500,
+            year=2026,
+            filing_status="Married/Sep",
+            eitc_eligible=True,
+            num_eitc_children=1,
+            output="federal_earned_income_credit",
+        )
+    assert caught.value.identifier == "apart_last_six_months"

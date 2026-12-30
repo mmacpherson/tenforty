@@ -24,7 +24,32 @@
   that additional facts cannot resolve. A refused batch returns no rows.
   Its error lists all refusing positions in `details["refusals"]`.
 
-### State deduction disclosures
+### Other changes
+
+- **Earned income credit for separated parents, 2024 and 2025.** On the
+  graph backend a married separate filer with an EIC child can qualify
+  through separate homes or an agreement or decree. With
+  `eitc_eligible=True` and a positive child count but no separation answers,
+  the former zero becomes `None` when a credit is possible. Missouri opt-in
+  then refuses and names the missing fact. Income above the credit limit
+  still gives zero without further questions. See
+  [the questions and state effects](docs/evidence-summary.md#separated-parents).
+
+- **State earned income credits, 2024 and 2025.** Graph results for CA,
+  IL, MA, MI, NJ, NY and OR flag refundable credits outside the reported
+  tax. Returns with dependents can also flag a possible credit while the
+  federal amount is undetermined, including in Iowa and Maine. Tax figures
+  stay the same.
+
+- **Iowa 2025, opt-in graph.** Supply December 31 county and school district
+  in `state_facts.IA`. Iowa now preserves negative taxable income, applies
+  exemption credits and low-income worksheets, and includes the local surtax.
+  See the [Iowa guide](docs/states/IA.md) for additional facts and rounding.
+- **Georgia, 2025, opt-in graph.** The full-year estimate now applies the
+  retirement exclusion, removes taxable Social Security and uses whole-dollar
+  tax and the itemizer credit. Earnings alone can carry a recorded age and
+  disability assumption. Other income can require eligibility and ownership
+  facts. See [Georgia](docs/states/GA.md).
 
 - **Separate returns in AZ, CA, MS, NC, NY and OR, 2024 and 2025.** When
   you say your spouse itemizes and omit your own state itemized amount, the

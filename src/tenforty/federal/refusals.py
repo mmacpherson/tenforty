@@ -152,6 +152,21 @@ REFUSALS = {
         "taxable_ira_distributions",
         "Enter the taxable IRA amount, including zero.",
     ),
+    "apart_last_six_months": Refusal(
+        MISSING,
+        "apart_last_six_months",
+        "Specify whether the spouses had different main homes throughout July through December.",
+    ),
+    "separation_agreement_or_decree": Refusal(
+        MISSING,
+        "separation_agreement_or_decree",
+        "Specify whether there was a qualifying separation agreement, instrument or decree.",
+    ),
+    "separate_homes_at_year_end": Refusal(
+        MISSING,
+        "separate_homes_at_year_end",
+        "Specify whether the spouses were in separate households at year end.",
+    ),
     "eitc_eligible": Refusal(
         MISSING,
         "eitc_eligible",
