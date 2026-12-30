@@ -624,6 +624,31 @@ def joint_schedule_se_assumption(
     )
 
 
+SPOUSE_ELIGIBILITY_ID = "federal.form_1040.line_12e.spouse_eligibility"
+
+
+def spouse_eligibility_assumption(
+    row: FactRow, inputs: Mapping[str, object], itemizes: bool | None
+) -> Assumption | None:
+    """Report the spouse conditions only when the standard deduction uses a box."""
+    if (
+        row.year not in (2024, 2025)
+        or row.status != "Married/Sep"
+        or itemizes is not False
+    ):
+        return None
+    for field in ("spouse_65_or_older", "spouse_blind"):
+        if inputs.get(field):
+            return Assumption(
+                id=SPOUSE_ELIGIBILITY_ID,
+                state=None,
+                input_path=field,
+                value="estimate",
+                text="The extra standard deduction for the spouse assumes the spouse had no gross income, is not filing a return and cannot be claimed as a dependent.",
+            )
+    return None
+
+
 QBI_LOSS_CARRYFORWARD_ID = "federal.form_8995.qbi_loss_carryforward_not_tracked"
 QBI_JOINT_THRESHOLD = {2024: 383_900, 2025: 394_600}
 """Form 8995's taxable income limit for a joint return: "Use this form if your
@@ -638,14 +663,22 @@ def qbi_loss_carryforward_assumption(
 ) -> Assumption | None:
     """Report a qualified business net loss whose carryforward is not tracked.
 
-    Only on a return whose self-employment income is split by spouse, where the
-    businesses are listed separately on Form 8995: their QBI, net of each
-    spouse's deductible half of self-employment tax, sums to a loss (line 2).
-    The year's deduction is then 0, and the loss carries forward to next year
-    (line 16; i8995, line 4: "The loss will be carried forward to next year").
+    For one Schedule C the sign is known from profit alone. A loss incurs
+    no SE tax and deducting half the SE tax on a profit cannot turn it
+    into a loss. Split returns need the net after both deductions.
     """
-    if inputs.get("filer_self_employment_income") is None:
+    if row.year not in (2024, 2025):
         return None
+    if inputs.get("filer_self_employment_income") is None:
+        if _decimal_amount(inputs, "self_employment_income") >= 0:
+            return None
+        return Assumption(
+            id=QBI_LOSS_CARRYFORWARD_ID,
+            state=None,
+            input_path=None,
+            value="not_tracked",
+            text="The return has a net QBI loss. This estimate does not track the Form 8995 loss carryforward.",
+        )
     if net_qbi is None or net_qbi >= 0:
         return None
     return Assumption(
@@ -4097,14 +4130,18 @@ DEFAULT_INVENTORY: tuple[DefaultDecision, ...] = (
         "different split can change the tax, until per-spouse inputs exist.",
     ),
     DefaultDecision(
+        SPOUSE_ELIGIBILITY_ID,
+        "transition",
+        None,
+        "Report the spouse income, filing and dependency conditions when a separate "
+        "return uses the spouse's age or blindness in the standard deduction.",
+    ),
+    DefaultDecision(
         QBI_LOSS_CARRYFORWARD_ID,
         "transition",
         None,
-        "2026-12-24 per-spouse Schedule SE design: when the businesses of a "
-        "return split by spouse sum to a qualified business net loss, the year's "
-        "deduction is 0 and the Form 8995 line 16 carryforward to next year is "
-        "not tracked; reported on every such return until a carryforward input "
-        "exists.",
+        "Report every qualified business net loss because the Form 8995 line 16 "
+        "carryforward to next year is not tracked.",
     ),
     DefaultDecision(
         CTC_QUALIFYING_CHILDREN_ID,

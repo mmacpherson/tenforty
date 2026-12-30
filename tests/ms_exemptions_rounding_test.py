@@ -429,9 +429,10 @@ def test_independent_ms_returns(case, year, backend):
         result.state_taxable_income,
         result.state_total_tax,
     ) == (rounded_agi, taxable, tax24 if year == 2024 else tax25)
-    assert [a.id for a in result.assumptions] == [
-        "federal.form_8959.line_1.w2_box_1_used_as_box_5"
-    ]
+    expected = ["federal.form_8959.line_1.w2_box_1_used_as_box_5"]
+    if status == "MFS" and spouse65:
+        expected.insert(0, "federal.form_1040.line_12e.spouse_eligibility")
+    assert [a.id for a in result.assumptions] == expected
 
 
 @pytest.mark.parametrize("year,tax", [(2024, 1274), (2025, 1192)])

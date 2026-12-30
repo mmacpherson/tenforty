@@ -67,7 +67,7 @@ iaIA1040_2025 = form "ia_ia1040" 2025 $ do
   _ <- cell "InvalidDecember" (roundE (december .-. ages))
   bound "ia_december_box" "InvalidDecember" (IntegerLiteral 0) "A filer aged 65 on December 31 must check a federal age box."
   partnerAge <- flag "PartnerAge" "partner_senior" "Separate spouse aged 65 or older on December 31" mfs
-  needed "partner_senior" "ia.spouse_age" [MarriedSeparate] "NeedPartnerAge" separate "Iowa alternate tax depends on both ages."
+  needed "partner_senior" "ia.spouse_age" [MarriedSeparate] "NeedPartnerAge" (ifPos december zero separate) "Iowa alternate tax depends on both ages."
   let senior = greaterOf december partnerAge
   treasury <- money "Treasury" "treasury" "Direct federal obligations in taxable interest"
   muni <- money "Municipal" "municipal" "Federally exempt interest taxable by Iowa"
@@ -93,10 +93,6 @@ iaIA1040_2025 = form "ia_ia1040" 2025 $ do
   columnB <- flag "ColumnB" "column_b" "Receive the remainder on worksheet 41-145 line 11" mfs
   once <- flag "Once" "round_once" "Round combined tax once instead of entering whole dollars on each line" allRows
   let agi = importForm us1040L11
-      adjustments = sumOf [importForm us1040L6b, pension, treasury, muni, importForm usSchedule1AL38, importForm usForm8995L16]
-      needPartner = ifPos separate (sumOf [senior, capped, importForm us1040UsesItemized, adjustments]) zero
-  needed "partner_income" "ia.spouse_income" [MarriedSeparate] "NeedPartner" needPartner "Give the other spouse's adjusted Iowa income for 41-145."
-  needed "partner_taxable" "ia.spouse_taxable" [MarriedSeparate] "NeedTaxable" needPartner "Give the other spouse's Iowa line 4 for 41-145."
   _ <- cell "PartnerBase" partnerTaxable
   _ <- cell "PartnerAdjusted" partner
   bound "ia_partner_amounts" "PartnerBase" (IntegerLine "PartnerAdjusted") "The other spouse's taxable amount cannot exceed worksheet line 1g."
@@ -112,6 +108,18 @@ iaIA1040_2025 = form "ia_ia1040" 2025 $ do
       individual = ifPos single (ifPos senior (dollars 24000) (dollars 9000)) (dollars 9000)
       family = ifPos senior (dollars 32000) (dollars 13500)
       exempt = ifPos single (ifGte individual income one zero) (ifPos separate (ifGte (dollars 9000) income (ifGte (dollars 13500) combined one zero) zero) (ifGte family income one zero))
+  hasIncome <- rawFactWithPolicies BoolUnit "IncomeGiven" "partner_income_supplied" mfs "Separate spouse's line 1g supplied"
+  hasTaxable <- rawFactWithPolicies BoolUnit "TaxableGiven" "partner_taxable_supplied" mfs "Separate spouse's line 4 supplied"
+  declare (FactPresence "partner_income" "IncomeGiven")
+  declare (FactPresence "partner_taxable" "TaxableGiven")
+  -- For nonnegative spouse income Y, line 4 of that spouse is at most
+  -- Y. The excess of alternate over combined regular tax therefore
+  -- grows by at least .005 Y from this lower bound at Y = 0.
+  let margin = (income .-. family) .*. rate 43 .-. max0 taxable .*. rate 38
+      invariant = ifPos income (ifGte margin zero one zero) (ifPos taxable zero one)
+      needPartner = ifPos separate (one .-. invariant) zero
+  needed "partner_income" "ia.spouse_income" [MarriedSeparate] "NeedPartner" (needPartner .+. box hasTaxable) "Give the other spouse's adjusted Iowa income for 41-145."
+  needed "partner_taxable" "ia.spouse_taxable" [MarriedSeparate] "NeedTaxable" (needPartner .+. box hasIncome) "Give the other spouse's Iowa line 4 for 41-145."
   _ <- cell "Exempt" exempt
   ordinary <- cell "Regular" (regular taxable)
   alternate <- cell "Alternate" (roundE ((combined `subtractNotBelowZero` family) .*. rate 0.043))
@@ -143,6 +151,16 @@ iaIA1040_2025 = form "ia_ia1040" 2025 $ do
       exactLocal = exactNet .*. (district ./. dollars 100)
       exactState = exactNet .+. exactLocal
   _ <- keyOutput "L20" "total_state_and_local_tax" "Iowa state tax and local surtax" (ifPos once (roundE exactState) byLine)
+  -- With a loss the partner contributes no regular tax. A winning
+  -- alternate amount is below the filer's regular tax and the combined
+  -- income is above the family floor whenever the split is positive.
+  -- Allow half a mill of rounding on the ratio in either worksheet column.
+  let maxRatio = max0 income ./. family .+. rate 0.0005
+      maxSplit = roundE ((ordinary `subtractNotBelowZero` one) .*. maxRatio)
+      maxExact = exactOrdinary .*. maxRatio
+      exposure = ifPos once (greaterOf exactOrdinary maxExact .-. credits .-. smallerOf books (dollars 2000) .*. rate 0.25) (greaterOf ordinary maxSplit .-. total)
+  _ <- cell "AssumeNoLoss" (ifPos separate (ifTrue hasIncome zero (yes exposure)) zero)
+  reportedWhenLine "ia.41_145.no_partner_loss" "state_facts.IA.partner_income" "AssumeNoLoss" False "Iowa's alternate tax and low-income exemption are figured as if the other spouse did not have a loss. Supply partner_income and partner_taxable if they did."
   _ <- cell "Each" (one .-. once)
   _ <- cell "Full" (one .-. capped)
   reportedWhenLine "ia.round.by_line" "" "Each" False "Iowa enters whole dollars on each line (W1). Set round_once=True to round the tax total instead."

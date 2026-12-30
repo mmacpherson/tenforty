@@ -2101,6 +2101,9 @@ def recorded_assumptions(
     joint_schedule_se = _facts.joint_schedule_se_assumption(row, inputs)
     if joint_schedule_se is not None:
         records.append(joint_schedule_se)
+    spouse_eligibility = _facts.spouse_eligibility_assumption(row, inputs, itemizes)
+    if spouse_eligibility is not None:
+        records.append(spouse_eligibility)
     qbi_loss = _facts.qbi_loss_carryforward_assumption(row, inputs, net_qbi)
     if qbi_loss is not None:
         records.append(qbi_loss)

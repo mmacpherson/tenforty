@@ -3502,7 +3502,7 @@ DECLARATIONS_BY_YEAR = {
     }
   },
   "2025": {
-    "manifest_sha256": "031a85dd7aa8e65bb810fe899eb618c6a5f21ff08d4d4e133f0e5b42165eca68",
+    "manifest_sha256": "0c70b2e3674c89bb3c0212c06aee8c272443a11fa7aa6de00d59e41a96418a33",
     "forms": {
       "AZ": {
         "form": "az_140",
@@ -5094,6 +5094,7 @@ DECLARATIONS_BY_YEAR = {
                 "status": "Married/Sep"
               }
             ],
+            "presence_node": "ia_ia1040_IncomeGiven",
             "required_when": [
               {
                 "concepts": [],
@@ -5125,6 +5126,7 @@ DECLARATIONS_BY_YEAR = {
                 "status": "Married/Sep"
               }
             ],
+            "presence_node": "ia_ia1040_TaxableGiven",
             "required_when": [
               {
                 "concepts": [],

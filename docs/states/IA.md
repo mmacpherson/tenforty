@@ -24,7 +24,11 @@ When federal EIC is positive, `ia.ia_1040.line_25.earned_income_credit_refundabl
 - With taxable interest, state the direct federal obligation portion in `treasury`. With exempt interest, give the Iowa-taxable portion in `municipal`. With taxable pension or IRA income, give the amount eligible for Iowa's subtraction in `eligible_pension`. Supply zero where none qualifies. Taxable Social Security is removed separately.
 - If either filer checks a federal age box, say whether a filer had turned 65 by December 31 in `senior_dec31`. This matters for January 1 birthdays. Federal age and blindness boxes feed the personal credits.
 - For one qualifying student, `textbooks` is the eligible K–12 expense before the credit limit.
-- Separate filers give `partner_senior` for their spouse's December 31 age. Supply `partner_income` and `partner_taxable` from the other spouse's [41-145 worksheet](https://revenue.iowa.gov/media/4386/download?inline), lines 1g and 1a. Two under-65 wage earners taking full standard deductions can omit both amounts. Use the same worksheet for both returns. State `column_b=False` on the first and `column_b=True` on the second to receive the remainder after the first spouse's share.
+- Separate filers give `partner_senior` unless `senior_dec31=True` already settles the age test. Supply `partner_income` and `partner_taxable` from the other spouse's [41-145 worksheet](https://revenue.iowa.gov/media/4386/download?inline), lines 1g and 1a. Give both amounts together. Iowa asks for them when even a spouse
+  without a loss could affect the result. That can happen even with a negative
+  line 4 because the couple divides the alternate tax by income shares.
+  When only a spouse's loss could matter, the record `ia.41_145.no_partner_loss`
+  explains the calculation without that loss. Enter both amounts to model it. Use the same worksheet for both returns. State `column_b=False` on the first and `column_b=True` on the second to receive the remainder after the first spouse's share.
 
 ## Worksheet choices
 
