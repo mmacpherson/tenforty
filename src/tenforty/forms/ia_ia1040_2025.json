@@ -119,6 +119,11 @@
             "form": "us_1040",
             "line": "L11",
             "year": 2025
+        },
+        {
+            "form": "us_1040",
+            "line": "L27",
+            "year": 2025
         }
     ],
     "inputs": [
@@ -38277,12 +38282,118 @@
                 }
             }
         },
+        "4560": {
+            "id": 4560,
+            "op": {
+                "type": "literal",
+                "value": {
+                    "d": "1",
+                    "n": "90000"
+                }
+            }
+        },
+        "4561": {
+            "id": 4561,
+            "op": {
+                "left": 4560,
+                "right": 3139,
+                "type": "sub"
+            }
+        },
+        "4562": {
+            "id": 4562,
+            "op": {
+                "type": "literal",
+                "value": {
+                    "d": "1",
+                    "n": "0"
+                }
+            }
+        },
+        "4563": {
+            "id": 4563,
+            "op": {
+                "type": "literal",
+                "value": {
+                    "d": "1",
+                    "n": "1"
+                }
+            }
+        },
+        "4564": {
+            "id": 4564,
+            "op": {
+                "type": "literal",
+                "value": {
+                    "d": "1",
+                    "n": "0"
+                }
+            }
+        },
+        "4565": {
+            "id": 4565,
+            "op": {
+                "cond": 6,
+                "otherwise": 4564,
+                "then": 4563,
+                "type": "if_positive"
+            }
+        },
+        "4566": {
+            "id": 4566,
+            "name": "ReportCare",
+            "op": {
+                "cond": 4561,
+                "otherwise": 4562,
+                "then": 4565,
+                "type": "if_positive"
+            }
+        },
+        "4567": {
+            "id": 4567,
+            "op": {
+                "form": "us_1040",
+                "line": "L27",
+                "type": "import",
+                "year": 2025
+            }
+        },
+        "4568": {
+            "id": 4568,
+            "op": {
+                "type": "literal",
+                "value": {
+                    "d": "1",
+                    "n": "1"
+                }
+            }
+        },
+        "4569": {
+            "id": 4569,
+            "op": {
+                "type": "literal",
+                "value": {
+                    "d": "1",
+                    "n": "0"
+                }
+            }
+        },
         "457": {
             "id": 457,
             "op": {
                 "cond": 454,
                 "otherwise": 455,
                 "then": 456,
+                "type": "if_positive"
+            }
+        },
+        "4570": {
+            "id": 4570,
+            "name": "ReportEarned",
+            "op": {
+                "cond": 4567,
+                "otherwise": 4569,
+                "then": 4568,
                 "type": "if_positive"
             }
         },

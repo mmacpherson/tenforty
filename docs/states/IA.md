@@ -17,6 +17,8 @@ result = tf.evaluate_return(
 
 The [IA 1040](https://revenue.iowa.gov/media/4402/download?inline) outputs are federal AGI on line 1c, signed Iowa taxable income on line 4 and state and local tax on line 20. Line 4 can be negative even if federal taxable income is zero. Line 20 includes personal, age, blindness and dependent credits and the local surtax. Refundable earned income and child care credits enter later, outside this total. The estimate covers ordinary residents without special additions, carryovers, other credits or taxes.
 
+When federal EIC is positive, `ia.ia_1040.line_25.earned_income_credit_refundable` explains that the 15% Iowa credit comes after line 20. With dependents and Iowa taxable income below $90,000, `ia.ia_1040.line_24.care_credit_refundable` points to the child and dependent care or early childhood development credit. Neither record establishes a refund.
+
 ## Facts to supply
 
 - With taxable interest, state the direct federal obligation portion in `treasury`. With exempt interest, give the Iowa-taxable portion in `municipal`. With taxable pension or IRA income, give the amount eligible for Iowa's subtraction in `eligible_pension`. Supply zero where none qualifies. Taxable Social Security is removed separately.

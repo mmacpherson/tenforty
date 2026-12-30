@@ -3502,7 +3502,7 @@ DECLARATIONS_BY_YEAR = {
     }
   },
   "2025": {
-    "manifest_sha256": "f70c41a056454071aaf07fba12cc946672443916f5ea7d808c90029b35734fa5",
+    "manifest_sha256": "c68f0ec69f915bbef370e712eff4919fc966e6bdb9f64e0559cc04a06bd5858c",
     "forms": {
       "AZ": {
         "form": "az_140",

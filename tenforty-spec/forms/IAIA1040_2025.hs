@@ -149,6 +149,11 @@ iaIA1040_2025 = form "ia_ia1040" 2025 $ do
   reportedWhenLine "ia.round.once" "" "Once" False "Iowa rounds the tax and surtax total once (W2)."
   reportedWhenLine "ia.addback.full" "" "Full" False "IA_ADDBACK_FULL restores the full federal deduction on the income worksheets."
   reportedWhenLine "ia.addback.capped" "" "CapDeduction" False "IA_ADDBACK_CAPPED limits the restored federal deduction to federal AGI."
+  -- IA 1040 step 6 follows the public line 20 total.
+  _ <- cell "ReportCare" (ifGte taxable (dollars 90000) zero (yes dependents))
+  _ <- cell "ReportEarned" (yes (importForm us1040L27))
+  reportedWhenLine "ia.ia_1040.line_24.care_credit_refundable" "num_dependents" "ReportCare" False "Iowa line 20 excludes the refundable child and dependent care or early childhood development credit on line 24. A dependent alone does not establish eligibility."
+  reportedWhenLine "ia.ia_1040.line_25.earned_income_credit_refundable" "eitc_eligible" "ReportEarned" False "Iowa line 20 excludes the refundable earned income credit on line 25, worth 15% of the federal earned income credit."
   publicOutput "state_adjusted_gross_income" "L1c"
   publicOutput "state_taxable_income" "L4"
   publicOutput "state_total_tax" "L20"

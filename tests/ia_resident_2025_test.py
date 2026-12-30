@@ -1,6 +1,7 @@
 """Iowa independent derivations documented in validation/state-fixtures/IA-2024-2025.md."""
 
 import csv
+import json
 from datetime import date
 from decimal import ROUND_HALF_UP, Decimal
 from pathlib import Path
@@ -266,3 +267,39 @@ def test_readings():
     assert {"ia.round.once", "ia.addback.capped"} <= {
         a.id for a in _run(f, s | dict(round_once=True, cap_deduction=True)).assumptions
     }
+
+
+def test_refundable_credits_follow_line_20():
+    """Separate state disclosures from the reported tax in scalar and batch calls."""
+    earned = "ia.ia_1040.line_25.earned_income_credit_refundable"
+    care = "ia.ia_1040.line_24.care_credit_refundable"
+    inputs = dict(
+        year=2025,
+        state="IA",
+        backend="graph",
+        allow_unvalidated=True,
+        state_facts=tf.state_facts.IA(county=77, district=1737),
+        num_dependents=1,
+        num_eitc_children=1,
+        eitc_eligible=True,
+    )
+    wages = [18000, 105749, 105750]
+    batch = tf.evaluate_returns(w2_income=wages, **inputs)
+    for i, w in enumerate(wages):
+        result = tf.evaluate_return(w2_income=w, **inputs)
+        ids = {a.id for a in result.assumptions}
+        assert (earned in ids) == (result.federal_earned_income_credit > 0) == (i == 0)
+        assert (care in ids) == (result.state_taxable_income < 90000) == (i < 2)
+        assert {
+            json.loads(record)["id"] for record in batch["assumptions"].to_list()[i]
+        } == ids
+        assert result.state_total_tax == batch["state_total_tax"][i]
+    denied = tf.evaluate_return(
+        w2_income=wages[0], **(inputs | dict(eitc_eligible=False))
+    )
+    assert earned not in {a.id for a in denied.assumptions}
+    assert denied.state_total_tax == batch["state_total_tax"][0]
+    childless = tf.evaluate_return(
+        w2_income=15000, **(inputs | dict(num_dependents=0, num_eitc_children=0))
+    )
+    assert {a.id for a in childless.assumptions} & {earned, care} == {earned}
