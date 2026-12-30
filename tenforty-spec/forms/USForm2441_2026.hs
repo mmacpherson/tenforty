@@ -30,7 +30,7 @@ wageCare = form "us_form_2441" 2026 $ do
   a <- keyInput "Box10A" "primary_benefits" "Primary W-2 box 10"
   b <- keyInput "Box10B" "spouse_benefits" "Spouse W-2 box 10"
   _ <- keyOutput "Benefits" "benefits" "Dependent care benefits" (a .+. b)
-  outputs ["L11", "Benefits"]
+  outputs ["L11", "Benefits", "L9c"]
 
 partII :: FormBuilder ()
 partII = do
