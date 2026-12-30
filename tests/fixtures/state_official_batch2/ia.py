@@ -3,9 +3,7 @@
 The graph reports IA 1040 line 4 as ``state_taxable_income`` and line 20 as
 ``state_total_tax``. Line 20 is tax after credits, so the pinned tax is the
 record's "Line 12" column (line 7 less the line 8 exemption credits; the
-record's lines 6, 9, 10 and surtax are zero). The graph never feeds the
-exemption credits, so it returns line 5; that gap is signed as
-``tenforty-b72.66``.
+record's lines 6, 9, 10 and surtax are zero). The 2025 returns use Polk county and Des Moines district at zero surtax.
 """
 
 from __future__ import annotations
@@ -79,7 +77,25 @@ def _outcomes(taxable_income: int, cents: float, whole: int) -> tuple[Outcome, .
 
 
 CASES: list[OfficialCase] = [
-    case("IA", year, label, status, _outcomes(line[0], *line[2:]), **inputs)
+    case(
+        "IA",
+        year,
+        label,
+        status,
+        _outcomes(line[0], *line[2:]),
+        **inputs,
+        **(
+            {
+                "state_facts": {
+                    "county": 77,
+                    "district": 1737,
+                    **({"senior_dec31": True} if label == "s8" else {}),
+                }
+            }
+            if year == 2025
+            else {}
+        ),
+    )
     for year, lines in LINES_4_8_AND_12.items()
     for (label, status, inputs), line in zip(SCENARIOS, lines, strict=True)
 ]
@@ -88,23 +104,14 @@ UNPINNED: list[UnpinnedCase] = []
 
 # The record's s1 has federal taxable income of zero, so Iowa line 2 is federal
 # AGI less the standard deduction, which "can be negative" (IA 1040 expanded
-# instructions p.9, both years). The graph imports federal line 15, which is
-# floored at zero, so it omits the unabsorbed deduction: 14,600 - 12,000 in 2024
-# and 15,750 - 12,000 in 2025. The tax is zero either way.
+# instructions p.9, both years). The 2024 graph imports floored federal
+# line 15, omitting the unabsorbed deduction of 14,600 - 12,000.
 FLOORED_LINE_2 = {
     2024: GraphDefect(
         "tenforty-b72.65",
         "state_taxable_income",
         2_600.0,
         2_600.0,
-        "IA 1040 line 2 is AGI less deductions when federal taxable income is "
-        "zero; the graph imports the floored federal line 15",
-    ),
-    2025: GraphDefect(
-        "tenforty-b72.65",
-        "state_taxable_income",
-        3_750.0,
-        3_750.0,
         "IA 1040 line 2 is AGI less deductions when federal taxable income is "
         "zero; the graph imports the floored federal line 15",
     ),
@@ -124,15 +131,16 @@ CENT_ROUNDING = 0.005
 # amount; the record's cent figures are rounded to the cent, so the bound allows half
 # a cent.
 # Scenario 1 has line 5 of zero and line 12 floored at zero: no gap.
-for _year, _lines in LINES_4_8_AND_12.items():
-    for (_label, _, _), (_, _credit, *_) in zip(SCENARIOS, _lines, strict=True):
-        if _label == "s1":
-            continue
-        DEFECTS.setdefault(f"IA-{_year}-{_label}", {})["state_total_tax"] = GraphDefect(
-            "tenforty-b72.66",
-            "state_total_tax",
-            _credit - CENT_ROUNDING,
-            _credit + CENT_ROUNDING,
-            "IA 1040 line 20 is tax after the Step 3 exemption credits (line 8); "
-            "the graph does not feed them and returns line 5",
-        )
+for (_label, _, _), (_, _credit, *_) in zip(
+    SCENARIOS, LINES_4_8_AND_12[2024], strict=True
+):
+    if _label == "s1":
+        continue
+    DEFECTS.setdefault(f"IA-2024-{_label}", {})["state_total_tax"] = GraphDefect(
+        "tenforty-b72.66",
+        "state_total_tax",
+        _credit - CENT_ROUNDING,
+        _credit + CENT_ROUNDING,
+        "IA 1040 line 20 is tax after the Step 3 exemption credits (line 8); "
+        "the graph does not feed them and returns line 5",
+    )

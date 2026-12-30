@@ -1919,6 +1919,69 @@ def _present_inputs(tax_input: TaxReturnInput) -> frozenset[str]:
     )
 
 
+def _separate_parent_records(
+    tax_input: TaxReturnInput, row: _facts.FactRow, credit: float | None
+) -> list[Assumption]:
+    route = tax_input.separate_eic_route
+    if (
+        row.engine != "graph"
+        or row.year not in (2024, 2025)
+        or route is None
+        or tax_input.eitc_eligible is False
+        or (
+            tax_input.eitc_eligible is None
+            and tax_input.num_eitc_children is None
+            and tax_input.apart_last_six_months is None
+            and tax_input.separation_agreement_or_decree is None
+            and tax_input.separate_homes_at_year_end is None
+        )
+    ):
+        return []
+    path = None
+    if credit is None:
+        path = tax_input.missing_eic_fact
+        route = "undetermined"
+        text = f"The separate filer's earned income credit is undetermined. Supply {path} to continue the eligibility test."
+    elif route == "no_child":
+        text = "A separate filer without an EIC qualifying child receives no earned income credit."
+    elif route == "barred":
+        text = "Neither separation test is met, so the earned income credit is zero."
+    elif route == "apart":
+        text = "The parents had different main homes throughout July through December, satisfying the separate-filer residence test."
+    elif route == "document":
+        text = (
+            "Separate households at year end and a qualifying agreement or decree satisfy sections 32(d)(2) and 121(d)(3)(C). "
+            "This includes related instruments and support or maintenance decrees. Publication 596 Rule 3 describes legal separation under state law by written agreement or separate maintenance decree more narrowly."
+        )
+    else:
+        return []
+    records = [
+        Assumption(
+            id="federal.schedule_eic.separate_parent",
+            state=None,
+            input_path=path,
+            value=route,
+            text=text,
+        )
+    ]
+    if (
+        row.state == "VA"
+        and credit
+        and not tax_input.filer_65_or_older
+        and not tax_input.filer_blind
+    ):
+        records.append(
+            Assumption(
+                id="va.schedule_adj.separate_federal_earnings",
+                state="VA",
+                input_path=None,
+                value=1,
+                text="Virginia Schedule ADJ line 14 uses the filer's full federal earned income credit because only this filer's earnings qualified on the separate federal return.",
+            )
+        )
+    return records
+
+
 def recorded_assumptions(
     legacy_itemized: float,
     engine: Engine,
@@ -1930,6 +1993,9 @@ def recorded_assumptions(
     present: frozenset[str] = frozenset(),
     net_qbi: float | None = None,
     federal_total_tax: float | None = None,
+    *,
+    tax_input: TaxReturnInput | None = None,
+    federal_eic: float | None = None,
 ) -> tuple[Assumption, ...]:
     """Every convention this engine applied to this return, ordered by id.
 
@@ -1942,11 +2008,17 @@ def recorded_assumptions(
     inputs the caller supplied non-null. ``net_qbi`` is Form 8995's net
     qualified business income on a return split by spouse, else None.
     inputs the caller supplied non-null. ``federal_total_tax`` is the
-    computed Form 1040 line 24, for records that depend on it.
+    computed Form 1040 line 24, for records that depend on it. The validated
+    input and federal EIC distinguish an unanswered question from a zero credit.
     """
     records = list(
         _facts.recorded_assumptions(
-            row, state_facts, inputs, tuple(reported_lines), present
+            row,
+            state_facts,
+            inputs,
+            tuple(reported_lines),
+            present,
+            eic_known=federal_eic is not None if tax_input is not None else None,
         )
     )
     az_gain = _facts.az_long_term_gain_assumption(row, state_facts, inputs)
@@ -1980,6 +2052,15 @@ def recorded_assumptions(
     records.extend(_facts.il_line_assumptions(row, inputs, state_facts))
     records.extend(_facts.mi_line_assumptions(row, inputs, state_facts))
     records.extend(_facts.me_line_assumptions(row, inputs))
+    if tax_input is not None:
+        records.extend(_separate_parent_records(tax_input, row, federal_eic))
+    if tax_input is not None and _facts.screen_state_eic(row, federal_eic):
+        from .backends.graph import omitted_state_eic_possible
+
+        if omitted_state_eic_possible(tax_input, federal_eic):
+            records.append(
+                _facts.state_eic_notice(row, undetermined=federal_eic is None)
+            )
     records.extend(_facts.nc_line_assumptions(row, inputs))
     rental_qbi = _facts.rental_qbi_assumption(row, inputs)
     if rental_qbi is not None:
@@ -2111,6 +2192,8 @@ def _evaluate_with_engine(
                     _present_inputs(tax_input),
                     net_qbi,
                     result.federal_total_tax,
+                    tax_input=tax_input,
+                    federal_eic=result.federal_earned_income_credit,
                 )
             }
         )
@@ -2251,6 +2334,9 @@ def evaluate_return(
     pensions: float = 0.0,
     taxable_pensions: float | None = None,
     unemployment_compensation: float = 0.0,
+    apart_last_six_months: bool | None = None,
+    separation_agreement_or_decree: bool | None = None,
+    separate_homes_at_year_end: bool | None = None,
     lived_with_spouse: bool | None = None,
     num_ctc_dependents: int | None = None,
     tax_exempt_interest: float = 0.0,
@@ -2344,6 +2430,9 @@ def _evaluate_return(
     pensions: float,
     taxable_pensions: float | None,
     unemployment_compensation: float,
+    apart_last_six_months: bool | None,
+    separation_agreement_or_decree: bool | None,
+    separate_homes_at_year_end: bool | None,
     lived_with_spouse: bool | None,
     num_ctc_dependents: int | None,
     tax_exempt_interest: float,
@@ -2405,6 +2494,9 @@ def _evaluate_return(
         pensions=pensions,
         taxable_pensions=taxable_pensions,
         unemployment_compensation=unemployment_compensation,
+        apart_last_six_months=apart_last_six_months,
+        separation_agreement_or_decree=separation_agreement_or_decree,
+        separate_homes_at_year_end=separate_homes_at_year_end,
         lived_with_spouse=lived_with_spouse,
         federal_itemized=federal_itemized,
     )
@@ -2479,6 +2571,9 @@ def evaluate_returns(
     pensions: list[float] | float = 0.0,
     taxable_pensions: list[float | None] | float | None = None,
     unemployment_compensation: list[float] | float = 0.0,
+    apart_last_six_months: list[bool | None] | bool | None = None,
+    separation_agreement_or_decree: list[bool | None] | bool | None = None,
+    separate_homes_at_year_end: list[bool | None] | bool | None = None,
     lived_with_spouse: list[bool | None] | bool | None = None,
     num_ctc_dependents: list[int | None] | int | None = None,
     tax_exempt_interest: list[float] | float = 0.0,
@@ -2571,6 +2666,9 @@ def _evaluate_returns(
     pensions: list[float] | float,
     taxable_pensions: list[float | None] | float | None,
     unemployment_compensation: list[float] | float,
+    apart_last_six_months: list[bool | None] | bool | None,
+    separation_agreement_or_decree: list[bool | None] | bool | None,
+    separate_homes_at_year_end: list[bool | None] | bool | None,
     lived_with_spouse: list[bool | None] | bool | None,
     num_ctc_dependents: list[int | None] | int | None,
     tax_exempt_interest: list[float] | float,
@@ -2652,6 +2750,9 @@ def _evaluate_returns(
     pensions_values = ensure_list(pensions)
     taxable_pensions_values = ensure_list(taxable_pensions)
     unemployment_compensation_values = ensure_list(unemployment_compensation)
+    apart_last_six_months_values = ensure_list(apart_last_six_months)
+    separation_agreement_or_decree_values = ensure_list(separation_agreement_or_decree)
+    separate_homes_at_year_end_values = ensure_list(separate_homes_at_year_end)
     lived_with_spouse_values = ensure_list(lived_with_spouse)
 
     if mode == "zip":
@@ -2700,6 +2801,9 @@ def _evaluate_returns(
             ("pensions", pensions_values),
             ("taxable_pensions", taxable_pensions_values),
             ("unemployment_compensation", unemployment_compensation_values),
+            ("apart_last_six_months", apart_last_six_months_values),
+            ("separation_agreement_or_decree", separation_agreement_or_decree_values),
+            ("separate_homes_at_year_end", separate_homes_at_year_end_values),
             ("lived_with_spouse", lived_with_spouse_values),
             ("tax_exempt_interest", tax_exempt_interests),
             ("num_eitc_children", nums_eitc_children),
@@ -2779,6 +2883,11 @@ def _evaluate_returns(
         pensions_values = broadcast(pensions_values)
         taxable_pensions_values = broadcast(taxable_pensions_values)
         unemployment_compensation_values = broadcast(unemployment_compensation_values)
+        apart_last_six_months_values = broadcast(apart_last_six_months_values)
+        separation_agreement_or_decree_values = broadcast(
+            separation_agreement_or_decree_values
+        )
+        separate_homes_at_year_end_values = broadcast(separate_homes_at_year_end_values)
         lived_with_spouse_values = broadcast(lived_with_spouse_values)
         tax_exempt_interests = broadcast(tax_exempt_interests)
         nums_eitc_children = broadcast(nums_eitc_children)
@@ -2829,6 +2938,9 @@ def _evaluate_returns(
         "pensions",
         "taxable_pensions",
         "unemployment_compensation",
+        "apart_last_six_months",
+        "separation_agreement_or_decree",
+        "separate_homes_at_year_end",
         "lived_with_spouse",
         "num_ctc_dependents",
         "tax_exempt_interest",
@@ -2880,6 +2992,9 @@ def _evaluate_returns(
         pensions_values,
         taxable_pensions_values,
         unemployment_compensation_values,
+        apart_last_six_months_values,
+        separation_agreement_or_decree_values,
+        separate_homes_at_year_end_values,
         lived_with_spouse_values,
         nums_ctc_dependents,
         tax_exempt_interests,
@@ -2985,6 +3100,8 @@ def _evaluate_returns(
                                 _present_inputs(validated_input),
                                 output.get(NET_QBI),
                                 output["federal_total_tax"],
+                                tax_input=validated_input,
+                                federal_eic=output["federal_earned_income_credit"],
                             )
                         ]
                     }
@@ -3435,6 +3552,9 @@ def marginal_rate(
     pensions: float = 0.0,
     taxable_pensions: float | None = None,
     unemployment_compensation: float = 0.0,
+    apart_last_six_months: bool | None = None,
+    separation_agreement_or_decree: bool | None = None,
+    separate_homes_at_year_end: bool | None = None,
     lived_with_spouse: bool | None = None,
     num_ctc_dependents: int | None = None,
     tax_exempt_interest: float = 0.0,
@@ -3513,6 +3633,9 @@ def marginal_rate(
         pensions=pensions,
         taxable_pensions=taxable_pensions,
         unemployment_compensation=unemployment_compensation,
+        apart_last_six_months=apart_last_six_months,
+        separation_agreement_or_decree=separation_agreement_or_decree,
+        separate_homes_at_year_end=separate_homes_at_year_end,
         lived_with_spouse=lived_with_spouse,
         federal_itemized=federal_itemized,
         dependent_exemptions=dependent_exemptions,
@@ -3577,6 +3700,9 @@ def marginal_rates(
     pensions: float = 0.0,
     taxable_pensions: float | None = None,
     unemployment_compensation: float = 0.0,
+    apart_last_six_months: bool | None = None,
+    separation_agreement_or_decree: bool | None = None,
+    separate_homes_at_year_end: bool | None = None,
     lived_with_spouse: bool | None = None,
     num_ctc_dependents: int | None = None,
     tax_exempt_interest: float = 0.0,
@@ -3650,6 +3776,9 @@ def marginal_rates(
         pensions=pensions,
         taxable_pensions=taxable_pensions,
         unemployment_compensation=unemployment_compensation,
+        apart_last_six_months=apart_last_six_months,
+        separation_agreement_or_decree=separation_agreement_or_decree,
+        separate_homes_at_year_end=separate_homes_at_year_end,
         lived_with_spouse=lived_with_spouse,
         federal_itemized=federal_itemized,
         dependent_exemptions=dependent_exemptions,
@@ -3713,6 +3842,9 @@ def solve_for_income(
     pensions: float = 0.0,
     taxable_pensions: float | None = None,
     unemployment_compensation: float = 0.0,
+    apart_last_six_months: bool | None = None,
+    separation_agreement_or_decree: bool | None = None,
+    separate_homes_at_year_end: bool | None = None,
     lived_with_spouse: bool | None = None,
     num_ctc_dependents: int | None = None,
     tax_exempt_interest: float = 0.0,
@@ -3855,6 +3987,9 @@ def solve_for_income(
         pensions=pensions,
         taxable_pensions=taxable_pensions,
         unemployment_compensation=unemployment_compensation,
+        apart_last_six_months=apart_last_six_months,
+        separation_agreement_or_decree=separation_agreement_or_decree,
+        separate_homes_at_year_end=separate_homes_at_year_end,
         lived_with_spouse=lived_with_spouse,
         federal_itemized=federal_itemized,
     )

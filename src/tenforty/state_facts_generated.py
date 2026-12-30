@@ -26,6 +26,48 @@ class CA(StateFacts):
     alternative_minimum_tax: float | None = None
 
 
+class GA(StateFacts):
+    """Facts for GA returns."""
+
+    treasury_interest: float | None = None
+    taxable_exempt_interest: float | None = None
+    filer_62_or_older: bool | None = None
+    spouse_62_or_older: bool | None = None
+    filer_disabled: bool | None = None
+    spouse_disabled: bool | None = None
+    filer_turns_65_january_1: bool | None = None
+    spouse_turns_65_january_1: bool | None = None
+    filer_investment_income: float | None = None
+    filer_earned_income: float | None = None
+    disabled_wages_gainful: bool | None = None
+    spouse_itemizes: bool | None = None
+    georgia_or_sales_only: bool | None = None
+    use_federal_salt: bool | None = None
+    one_itemizer_credit: bool | None = None
+    drop_half_dollar: bool | None = None
+    low_income_credit: bool | None = None
+    low_credit_children: int | None = None
+    low_credit_joint_limit: float | None = None
+
+
+class IA(StateFacts):
+    """Facts for IA returns."""
+
+    county: int | None = None
+    district: int | None = None
+    senior_dec31: bool | None = None
+    partner_senior: bool | None = None
+    treasury: float | None = None
+    municipal: float | None = None
+    eligible_pension: float | None = None
+    textbooks: float | None = None
+    partner_income: float | None = None
+    partner_taxable: float | None = None
+    cap_deduction: bool | None = None
+    column_b: bool | None = None
+    round_once: bool | None = None
+
+
 class IL(StateFacts):
     """Facts for IL returns."""
 

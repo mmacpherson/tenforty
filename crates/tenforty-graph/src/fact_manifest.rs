@@ -1816,11 +1816,11 @@ mod tests {
             assert_eq!(validated.year, year);
             assert_eq!(validated.schema_version, 3);
             assert_eq!(validated.graph_sha256, sha256_hex(graph_str.as_bytes()));
-            assert_eq!(validated.concepts.len(), 52);
+            assert_eq!(validated.concepts.len(), 55);
             assert_eq!(validated.derivations.ordered.len(), 12);
             assert_eq!(
                 validated.federal_facts.len(),
-                if year == 2025 { 50 } else { 47 }
+                if year == 2025 { 53 } else { 50 }
             );
             assert!(validated.federal_facts.iter().all(|f| {
                 f.form.starts_with("us_")
@@ -1857,7 +1857,7 @@ mod tests {
             }));
             verify_public_bindings(&validated, &validated).expect("canonical matches itself");
 
-            // Admitted scope: 15 declared forms + 8 no-tax states; MD preserved as excluded.
+            // Admitted scope: 15 declared forms + 8 no-tax states.
             let admitted_forms: Vec<_> = validated.admitted_forms().collect();
             let excluded_forms: Vec<_> = validated.excluded_forms().collect();
             let admitted_no_tax: Vec<_> = validated.admitted_no_tax().collect();
@@ -1868,12 +1868,26 @@ mod tests {
                     && !nt.form.is_empty()
                     && !nt.lines.is_empty()
             }));
-            assert_eq!(excluded_forms.len(), 1, "year {year}");
-            assert_eq!(excluded_forms[0].jurisdiction, "MD");
-            assert_eq!(excluded_forms[0].form, "md_502");
-            assert!(!validated.is_admitted("MD"));
-            assert_eq!(excluded_forms[0].state_facts.len(), 1);
-            let md_itemized = &excluded_forms[0].state_facts[0];
+            let mut excluded: Vec<_> = excluded_forms
+                .iter()
+                .map(|f| f.jurisdiction.as_str())
+                .collect();
+            excluded.sort_unstable();
+            if year == 2025 {
+                assert_eq!(excluded, ["GA", "IA", "MD"]);
+            } else {
+                assert_eq!(excluded, ["MD"]);
+            }
+            for jurisdiction in excluded {
+                assert!(!validated.is_admitted(jurisdiction));
+            }
+            let md = excluded_forms
+                .iter()
+                .find(|f| f.jurisdiction == "MD")
+                .unwrap();
+            assert_eq!(md.form, "md_502");
+            assert_eq!(md.state_facts.len(), 1);
+            let md_itemized = &md.state_facts[0];
             assert_eq!(md_itemized.field, "itemized_deductions");
             assert_eq!(md_itemized.node_name, "md_502_L17_itemized");
             assert_eq!(md_itemized.unit, FactUnit::Dollars);

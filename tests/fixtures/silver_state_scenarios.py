@@ -3495,16 +3495,22 @@ SILVER_STANDARD_STATE_SCENARIOS = [
     # Fed AGI: $50,000, Fed std ded 2025: $15,750, Fed taxable: $34,250
     # Fed tax: $11,925 * 0.10 + $22,325 * 0.12 = $1,192.50 + $2,679 = $3,871.50
     # IA taxable: $34,250 (assuming no Iowa modifications)
-    # IA tax: $34,250 * 0.038 = $1,301.50
+    # IA line 5 rounds $1,301.50 to $1,302 before the $40 personal credit.
     TaxScenario(
-        source="IA 2025 Tax Brackets (computed)",
+        source="Independent derivation, IA 1040 lines 5, 8, 20, docs/validation/state-fixtures/IA-2024-2025.md",
         description="IA Single, $50,000 W2, no dependents (2025 flat tax)",
         year=2025,
         state="IA",
         filing_status="Single",
         w2_income=50000.0,
         expected_federal_tax=3875.0,  # Tax Table row 34,250-34,300
-        expected_state_tax=1301.50,
+        expected_state_tax=1262,
+        state_evidence=TaxEvidence(
+            EvidenceKind.INDEPENDENT,
+            "docs/validation/state-fixtures/IA-2024-2025.md",
+            "Single, Claude, 2026-12-29, IA 1040 lines 4, 5, 8, 20",
+        ),
+        state_facts={"county": 77, "district": 1737},
         expected_federal_agi=50000.0,
         backend="graph",
     ),
@@ -3514,14 +3520,20 @@ SILVER_STANDARD_STATE_SCENARIOS = [
     # IA taxable: $68,500 (assuming no Iowa modifications)
     # IA tax: $68,500 * 0.038 = $2,603.00
     TaxScenario(
-        source="IA 2025 Tax Brackets (computed)",
+        source="Independent derivation IA2025-G1-J-W100000, IA 1040 line 20",
         description="IA MFJ, $100,000 W2, no dependents (2025 flat tax)",
         year=2025,
         state="IA",
         filing_status="Married/Joint",
         w2_income=100000.0,
         expected_federal_tax=7746.0,  # Tax Table row 68,500-68,550
-        expected_state_tax=2603.00,
+        expected_state_tax=2523,
+        state_evidence=TaxEvidence(
+            EvidenceKind.INDEPENDENT,
+            "docs/validation/state-fixtures/IA-2024-2025.md",
+            "Joint, independent Iowa set A derivation, IA2025-G1-J-W100000",
+        ),
+        state_facts={"county": 77, "district": 1737},
         expected_federal_agi=100000.0,
         backend="graph",
     ),
@@ -5401,14 +5413,19 @@ SILVER_STANDARD_STATE_SCENARIOS = [
     # Federal taxable: $35,000 (AGI - $15,000 std ded)
     # Federal tax (2025): $11,925 x 0.10 + $23,075 x 0.12 = $1,192.50 + $2,769 = $3,961.50
     TaxScenario(
-        source="GA 2025 Tax Brackets (computed)",
+        source="Georgia IT-511 p. 17 line 16 (independent state derivation)",
         description="GA Single, $50,000 income (2025, 5.19% rate)",
         year=2025,
         state="GA",
         filing_status="Single",
         w2_income=50000.0,
         expected_federal_tax=3875.0,  # Tax Table row 34,250-34,300
-        expected_state_tax=1972.20,
+        expected_state_tax=1972,
+        state_evidence=TaxEvidence(
+            EvidenceKind.INDEPENDENT,
+            "docs/validation/state-fixtures/ga-2025.md",
+            "Claude, 2026-12-29, IT-511 pp. 17 and 42 only",
+        ),
         expected_federal_agi=50000.0,
         backend="graph",
     ),
@@ -5420,7 +5437,7 @@ SILVER_STANDARD_STATE_SCENARIOS = [
     # Federal taxable: $70,000 (AGI - $30,000 std ded)
     # Federal tax (2025 MFJ): $23,850 x 0.10 + $46,150 x 0.12 = $2,385 + $5,538 = $7,923
     TaxScenario(
-        source="GA 2025 Tax Brackets (computed)",
+        source="Georgia IT-511 p. 17 line 16 (independent state derivation)",
         description="GA MFJ, $100,000 income, $8,000 exemptions (2025, 5.19% rate)",
         year=2025,
         state="GA",
@@ -5428,7 +5445,12 @@ SILVER_STANDARD_STATE_SCENARIOS = [
         w2_income=100000.0,
         dependent_exemptions=8000.0,
         expected_federal_tax=7746.0,  # Tax Table row 68,500-68,550
-        expected_state_tax=3529.20,
+        expected_state_tax=3529,
+        state_evidence=TaxEvidence(
+            EvidenceKind.INDEPENDENT,
+            "docs/validation/derivations/ga-2024-2025.md",
+            "Claude Opus 5.5, 2026-11-03, IT-511 case 9",
+        ),
         expected_federal_agi=100000.0,
         backend="graph",
     ),

@@ -78,7 +78,12 @@ def _request(row, *, age, credit):
         parent_pension=parent_pension,
         parent_files=False if row["parent_age_deduction_note"] else None,
         age_or_blind_benefits_elsewhere=False,
-        residence=residence,
+        apart_last_six_months=residence
+        in ("apart all year", "shared home January only")
+        if residence
+        else None,
+        separation_agreement_or_decree=None,
+        separate_homes_at_year_end=False if residence == "together all year" else None,
         credit=credit,
     )
     state = dict(
@@ -124,7 +129,7 @@ MISSING = dict(
     MF3="parent_pension",
     MF4="num_dependents",
     MF5="SeparateVagi",
-    MF6="residence",
+    MF6="eitc_eligible",
     MF7="age_credit_election",
 )
 
@@ -145,8 +150,6 @@ def _refusal(row):
         return "eitc_eligible" if row["status_input"] == "M" else "maintained_home"
     if row["completion"].startswith("UNRESOLVED"):
         return MISSING[row["pair_id"]]
-    if row["mfs_alt_reading_L16b_couple_share"]:
-        return "separate_eic_share"
 
 
 @pytest.mark.parametrize("row", ROWS, ids=lambda r: r["id"])
@@ -164,6 +167,10 @@ def test_families(row):
             if not row[prefix + "L23_sch_" + option]:
                 continue
             result = _evaluate(*_request(row, age=age, credit=option))
+            if row["mfs_alt_reading_L16b_couple_share"]:
+                assert (
+                    result["eic_reading"] == "va.schedule_adj.separate_federal_earnings"
+                )
             assert result["credit_choice"] == option
             assert result["fed_eic"] == int(row["fed_eic"])
             for col, key in COLUMNS.items():
@@ -204,7 +211,7 @@ def test_claiming_age_exemption_precludes_both_credits(credit):
     assert exc.value.field == "credit"
 
 
-def test_separate_residence_must_agree_with_benefit_fact():
+def test_separate_residence_cannot_share_a_home_after_six_months_without_living_together():
     """Separate households need a consistent all-year residence answer."""
     row = next(
         r
@@ -213,7 +220,10 @@ def test_separate_residence_must_agree_with_benefit_fact():
     )
     federal, state = _request(row, age=None, credit="R")
     with pytest.raises(DevelopmentRefusalError) as exc:
+        from dataclasses import replace
+
         _evaluate(
-            federal | {"lived_with_spouse": not federal["lived_with_spouse"]}, state
+            federal | {"lived_with_spouse": False},
+            state | {"family": replace(state["family"], apart_last_six_months=False)},
         )
     assert exc.value.field == "lived_with_spouse"

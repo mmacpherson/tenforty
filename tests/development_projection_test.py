@@ -274,7 +274,7 @@ def test_separate_residence_is_not_eic_eligibility():
             num_eitc_children=1,
             eitc_eligible=True,
         )
-        assert r.federal_earned_income_credit == 0
+        assert r.federal_earned_income_credit is None
         assert "preview.eic" in {a.id for a in r.assumptions}
 
 
@@ -355,12 +355,11 @@ REACH = {
     "qbi_is_sstb": (6, 2, 0, 0, 0, 0),
     "qualified_overtime": (0, 0, 2, 0, 0, 0),
     "qualified_tips": (0, 0, 2, 0, 0, 0),
-    "reached": (1247, 1385, 421, 419, 440, 0),
+    "reached": (1247, 1385, 442, 419, 440, 0),
     "rental_income": (4, 4, 0, 0, 0, 0),
     "repayment": (7, 15, 7, 5, 5, 0),
     "saver": (13, 13, 0, 0, 0, 0),
     "unclassified earnings": (5, 5, 0, 0, 0, 0),
-    "separated exception": (0, 0, 21, 0, 0, 0),
     "spouse_claimable_as_dependent": (0, 13, 0, 0, 0, 0),
     "unknown EIC eligibility": (2, 0, 0, 0, 0, 0),
     "us_form_6251_SeparateAdjustment": (0, 0, 20, 0, 0, 0),
@@ -376,20 +375,20 @@ def test_public_input_reach():
     compared = Counter()
     actual = Counter((status, reason) for _, _, status, reason, _ in replay(compared))
     assert compared == {
-        "total_tax": 3912,
-        "federal_total_tax": 3912,
-        "federal_taxable_income": 3912,
-        "federal_effective_tax_rate": 3912,
-        "federal_adjusted_gross_income": 3912,
-        "federal_tax_bracket": 3912,
-        "federal_income_tax": 3871,
-        "federal_amt": 3871,
-        "federal_additional_medicare_tax": 3485,
-        "federal_child_tax_credit": 3034,
-        "federal_qbi_deduction": 2712,
-        "federal_se_tax": 2481,
-        "federal_niit": 2357,
-        "federal_earned_income_credit": 1280,
+        "total_tax": 3933,
+        "federal_total_tax": 3933,
+        "federal_taxable_income": 3933,
+        "federal_effective_tax_rate": 3933,
+        "federal_adjusted_gross_income": 3933,
+        "federal_tax_bracket": 3933,
+        "federal_income_tax": 3892,
+        "federal_amt": 3892,
+        "federal_additional_medicare_tax": 3491,
+        "federal_child_tax_credit": 3055,
+        "federal_qbi_deduction": 2733,
+        "federal_se_tax": 2502,
+        "federal_niit": 2363,
+        "federal_earned_income_credit": 1301,
     }
     assert set(InterpretedTaxReturn.model_fields) == set(compared) | set(
         STATE_DEFAULTS

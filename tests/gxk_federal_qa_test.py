@@ -263,3 +263,44 @@ def test_ms_joint_candidate_cannot_choose_owner_after_valid_preflight(qa):
         qa(20.0, **moved, qa_outputs=("us_1040_L1a_wages",))
     assert broken.value.code == "invariant_failed"
     assert broken.value.identifier == "ms_agi_fact_consistency"
+
+
+@pytest.mark.parametrize("year", [2024, 2025])
+def test_separation_truth_table_matches_native_preparation(qa, year):
+    """Compare tri-state answers in Python, the public graph and the native point."""
+    from itertools import product
+
+    from tenforty import evaluate_return
+    from tenforty.models import separate_parent_route
+
+    answers = (None, False, True)
+    base = dict(year=year, filing_status="Married/Sep", w2_income=20000)
+    for eligible, children, apart, agreement, homes in product(
+        answers, (None, 0, 1), answers, answers, answers
+    ):
+        facts = base | dict(
+            eitc_eligible=eligible,
+            num_eitc_children=children,
+            apart_last_six_months=apart,
+            separation_agreement_or_decree=agreement,
+            separate_homes_at_year_end=homes,
+        )
+        model = TaxReturnInput(**facts)
+        route = separate_parent_route(children, apart, agreement, homes)
+        credit = evaluate_return(**facts).federal_earned_income_credit
+        query = facts | dict(output="federal_earned_income_credit")
+        if model.missing_eic_fact:
+            assert credit is None, facts
+            with pytest.raises(GraphInputError) as exc:
+                qa(0.0, **query)
+            assert exc.value.code == "required_fact"
+            assert exc.value.identifier == model.missing_eic_fact, facts
+        else:
+            assert credit is not None
+            assert (credit > 0) == (
+                eligible is True and route in ("apart", "document")
+            ), facts
+            # Structural round trip. No independent dollar assertion here.
+            assert qa(credit, **query)["point"] == {"n": str(int(credit)), "d": "1"}, (
+                facts
+            )

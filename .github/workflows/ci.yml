@@ -37,7 +37,8 @@ env:
   UV_LOCKED: 1
 
 jobs:
-  # What a pull request runs follows from the files it changes, in four tiers.
+  # Every tier runs the Rust tests against the packaged graphs.
+  # Python coverage for a pull request follows from the files it changes, in four tiers.
   # Dispatches (including make release-check) and the weekly schedule run
   # every macOS job. A release tag requires a passing dispatch on the same
   # commit and runs the Mac wheel builds and installation tests again.
@@ -184,6 +185,18 @@ jobs:
           echo "build-wheels=$build_wheels"
           echo "macos=$macos"
         } >> "$GITHUB_OUTPUT"
+
+  graph-test:
+    name: Rust graph tests
+    runs-on: ubuntu-latest
+    steps:
+    - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+      with:
+        persist-credentials: false
+    - name: Install Rust toolchain
+      uses: dtolnay/rust-toolchain@b725eda525362e7cf34af9a7243cac1e3f01a7ec  # stable
+    - name: Run graph tests
+      run: make graph-test
 
   validate:
     name: validate (${{ matrix.os }}, ${{ matrix.python-version }})
@@ -662,7 +675,7 @@ jobs:
   ci-passed:
     name: ${{ github.event_name == 'workflow_dispatch' && 'Manual full CI passed' || 'CI passed' }}
     if: always()
-    needs: [scope, validate, validate-graph-only, latest-deps, wheel-install, sdist-install, taxcalc-adapter, notebooks, build-wheels, build-sdist]
+    needs: [scope, graph-test, validate, validate-graph-only, latest-deps, wheel-install, sdist-install, taxcalc-adapter, notebooks, build-wheels, build-sdist]
     runs-on: ubuntu-latest
     steps:
     - name: Every job the tier enables succeeded, and every other job was skipped
@@ -677,7 +690,7 @@ jobs:
           | ($tier == "full" or $tier == "escalated") as $build
           | ($tier == "full" or $tier == "escalated" or $tier == "code") as $wheel
           | ($tier != "docs") as $code
-          | {scope: true, validate: true, "validate-graph-only": $code,
+          | {scope: true, "graph-test": true, validate: true, "validate-graph-only": $code,
              "latest-deps": $build, "wheel-install": $wheel, "sdist-install": $build,
              "taxcalc-adapter": $code, notebooks: $code,
              "build-wheels": $full, "build-sdist": $full} as $enabled

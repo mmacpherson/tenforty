@@ -261,6 +261,14 @@ def _request(group, row):
         return v, "mandatory itemizing"
     policy = getattr(facts, "investment_eic", None)
     if policy:
+        if v["filing_status"] == "Married/Sep":
+            v.update(
+                apart_last_six_months=None
+                if policy.shared_last_six_months is None
+                else not policy.shared_last_six_months,
+                separation_agreement_or_decree=policy.separation_agreement,
+                separate_homes_at_year_end=policy.apart_at_year_end,
+            )
         # Encode only the nonfinancial eligibility facts in the public flag.
         # Childless investment controls specify January 2 birthdays.
         if v["num_eitc_children"]:
@@ -312,16 +320,8 @@ def _check(v, row, compared=None):
         assert any(a.id == "preview.other_earnings" for a in result.assumptions)
         return "unclassified earnings"
     credit = _cell(row, "27a")
-    if credit is not None and (
-        result.federal_earned_income_credit is None
-        or abs(credit - result.federal_earned_income_credit) > 1e-8
-    ):
-        assert (
-            v["filing_status"] == "Married/Sep"
-            and credit > 0
-            and result.federal_earned_income_credit == 0
-        )
-        return "separated exception"
+    if credit is not None:
+        assert result.federal_earned_income_credit == credit
     if compared is not None:
         compared.update(checked)
         if credit is not None:
@@ -350,7 +350,6 @@ def replay(compared=None):
                 if not missing and reason not in {
                     "reached",
                     "no total",
-                    "separated exception",
                     "unknown EIC eligibility",
                 }:
                     try:

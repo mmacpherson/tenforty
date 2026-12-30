@@ -103,7 +103,7 @@ Each appears in `result.assumptions` only where it can change the result.
   ordinary dividends and Ohio tax left after credits (see Known gaps).
 - `oh.schedule_of_credits.earned_income_credit.federal_eic_not_determined`:
   the federal earned income credit is not determined (`eitc_eligible` unset,
-  or True without `num_eitc_children`), so the Ohio earned income credit is 0.
+  True without `num_eitc_children`, or a missing [separation fact](../evidence-summary.md#separated-parents)), so the Ohio earned income credit is 0.
   Reported when the return has dependents or files as head of household,
   federal AGI is under the federal credit's three-child limit ($59,899 Single,
   $66,819 joint for 2024; $61,555 and $68,675 for 2025) and Ohio tax remains

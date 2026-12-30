@@ -180,7 +180,8 @@ virginiaForm760 year = form "va_760" (vyYear year) $ do
 
   -- Schedule ADJ lines 10-17, Form 760 line 23. Family VAGI is line 9: the
   -- return's VAGI, with dependents taken to have no Virginia income (reported).
-  -- Filing Status 3 adds the spouse's VAGI, which is not an input: no credit.
+  -- Status 3 lacks spouse VAGI for line 13. Line 14 allocates the EIC by
+  -- qualifying earnings, all the filer's on a federal separate return.
   -- Any age deduction or 65-or-over exemption on the return disqualifies it.
   let disqualified = ifPos (sectionB .+. l4) (dollars 1) (dollars 0)
       separate = byStatusE (byStatus (dollars 0) (dollars 0) (dollars 1) (dollars 0) (dollars 0))
@@ -191,7 +192,7 @@ virginiaForm760 year = form "va_760" (vyYear year) $ do
   guideline <- interior "AdjPovertyGuideline" "poverty_guideline" (povertyFor creditCount)
   adjL13 <- interior "AdjL13" "low_income_credit" (ifPos eligible (ifGte guideline l9 (creditCount .*. rate 300) (dollars 0)) (dollars 0))
   federalEitc <- interior "FederalEitc" "federal_eitc" (roundE (importForm usScheduleEicEitc))
-  adjL14 <- interior "AdjL14" "federal_eitc_claimed" (ifPos eligible federalEitc (dollars 0))
+  adjL14 <- interior "AdjL14" "federal_eitc_claimed" (ifPos disqualified (dollars 0) federalEitc)
   adjL15 <- interior "AdjL15" "nonrefundable_eitc" (roundE (adjL14 .*. rate (vyNonrefundableEitcRate year)))
   adjL16a <- interior "AdjL16a" "nonrefundable_option" (greaterOf adjL13 adjL15)
   adjL16b <- interior "AdjL16b" "refundable_eitc" (roundE (adjL14 .*. rate (vyRefundableEitcRate year)))
@@ -206,8 +207,8 @@ virginiaForm760 year = form "va_760" (vyYear year) $ do
   taxDue <- interior "TaxDue" "tax_due_indicator" (ifPos l18 (dollars 1) (dollars 0))
   _ <- interior "ReportDependentIncome" "report_dependent_income" (ifPos (creditCount .-. ownBoxes) (ifPos adjL13 taxDue (dollars 0)) (dollars 0))
   _ <- interior "ReportSeparateSpouseIncome" "report_separate_spouse_income" (ifPos separate (ifPos disqualified (dollars 0) (ifGte (povertyFor (creditCount .+. dollars 1)) l9 taxDue (dollars 0))) (dollars 0))
-  let eitcLimit = byStatusE (byStatus (dollars (vyEitcLimitSingle year)) (dollars (vyEitcLimitJoint year)) (dollars 0) (dollars (vyEitcLimitSingle year)) (dollars (vyEitcLimitSingle year)))
-  _ <- interior "ReportEicUndetermined" "report_eic_undetermined" (ifPos eligible (ifGte l1 eitcLimit (dollars 0) taxDue) (dollars 0))
+  let eitcLimit = byStatusE (byStatus (dollars (vyEitcLimitSingle year)) (dollars (vyEitcLimitJoint year)) (dollars (vyEitcLimitSingle year)) (dollars (vyEitcLimitSingle year)) (dollars (vyEitcLimitSingle year)))
+  _ <- interior "ReportEicUndetermined" "report_eic_undetermined" (ifPos disqualified (dollars 0) (ifGte l1 eitcLimit (dollars 0) (ifPos separate (dollars 1) taxDue)))
   _ <- interior "ReportAgeBenefitsTaken" "report_age_benefits_taken" (ifPos (dollars 1 .-. separate) (ifPos sectionB (ifPos federalEitc (dollars 1) (ifGte guideline (l9 .+. l4) (dollars 1) (dollars 0))) (dollars 0)) (dollars 0))
   _ <- interior "ReportFilerBornLater" "report_filer_born_later" (ifPos ageExcess (ifTrue (present "FilerBornBefore1939") (dollars 0) (count filer65)) (dollars 0))
   _ <- interior "ReportSpouseBornLater" "report_spouse_born_later" (ifPos ageExcess (ifTrue (present "SpouseBornBefore1939") (dollars 0) spouseAge) (dollars 0))
@@ -237,7 +238,7 @@ virginiaForm760 year = form "va_760" (vyYear year) $ do
   reportedWhenLine "va.credit.dependents_without_virginia_income" "" "ReportDependentIncome" False "The Credit for Low-Income Individuals takes family VAGI as this return's Virginia AGI (Form 760 line 9): the dependents are taken to have no Virginia income of their own. Schedule ADJ line 10 adds each dependent's VAGI; if a dependent had income, family VAGI is larger and the credit may not apply."
   reportedWhenLine "va.credit.married_separate_spouse_income" "" "ReportSeparateSpouseIncome" False "No Credit for Low-Income Individuals is computed on a married-filing-separately return: Schedule ADJ line 10 adds the spouse's VAGI to family VAGI, and it is not an input. The filer's own VAGI is at or under the poverty guideline, so the credit ($300 per exemption, against the tax) may be available; only one spouse may claim it."
   reportedWhenLine "va.credit.refundable_eic_chosen" "" "RefundableChosen" False "Virginia's refundable earned income credit (Schedule ADJ line 16b) is worth more than the nonrefundable option, so Schedule ADJ line 17 and Form 760 line 23 take it. It is paid like a payment, so state_total_tax is line 18 with no line 23 credit; the refundable credit is the stated percentage of federal_earned_income_credit (2024: 15%, 2025: 20%)."
-  reportedWhenLine "va.credit.federal_eic_not_determined" "eitc_eligible" "ReportEicUndetermined" True "The federal earned income credit is not determined (eitc_eligible unset, or True without num_eitc_children), so Virginia's earned income credit options (Schedule ADJ lines 14-16b) are computed as 0: state_total_tax includes only the Credit for Low-Income Individuals. With a federal credit, the filer may take a larger nonrefundable credit (2024) or the refundable credit instead. Pass eitc_eligible and num_eitc_children to compute them."
+  reportedWhenLine "va.credit.federal_eic_not_determined" "eitc_eligible" "ReportEicUndetermined" True "The federal earned income credit is not determined, so Virginia's earned income credit options (Schedule ADJ lines 14-16b) are computed as 0: only an available low-income credit enters state_total_tax. With a federal credit, the filer may take a larger nonrefundable credit (2024) or the refundable credit instead. Supply eitc_eligible, num_eitc_children and applicable separate-parent facts to compute them."
   reportedWhenLine "va.credit.age_benefits_claimed" "" "ReportAgeBenefitsTaken" False "The return claims the age deduction and the 65-or-over exemption, which bar the Credit for Low-Income Individuals and both Virginia earned income credits. Virginia lets the filer give up the age benefits to claim a credit instead; that alternative is not computed. Here it might be worth comparing: the return has a federal earned income credit, or its VAGI before the age deduction is at or under the poverty guideline."
   reportedWhenLine "va.age_deduction.filer_born_after_january_1_1939" "state_facts.VA.filer_born_on_or_before_january_1_1939" "ReportFilerBornLater" False "The filer's age deduction is income-tested and reduced by income: the filer is taken to have been born after January 1, 1939. Someone born on or before that date gets $12,000 with no income test; pass state_facts.VA(filer_born_on_or_before_january_1_1939=True) if so."
   reportedWhenLine "va.age_deduction.spouse_born_after_january_1_1939" "state_facts.VA.spouse_born_on_or_before_january_1_1939" "ReportSpouseBornLater" False "The spouse's age deduction is income-tested and reduced by income: the spouse is taken to have been born after January 1, 1939. Someone born on or before that date gets $12,000 with no income test; pass state_facts.VA(spouse_born_on_or_before_january_1_1939=True) if so."

@@ -81,7 +81,6 @@ def _request(r):
     if st == "M":
         s["partner_senior"] = sdob <= date(y - 65, 12, 31)
         if ages:
-            s["child_over_half_year"] = bool(i("child_lives_only_with_filer"))
             s["apart_last_six_months"] = bool(i("spouses_lived_apart_all_year"))
     if st == "M" and (a or i("spouse_wages_known")):
         partner = i("wages_mfs_spouse" if a else "spouse_wages")

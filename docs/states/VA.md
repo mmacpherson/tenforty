@@ -229,8 +229,13 @@ $17,500 respectively for joint filers.
    is taken; a refundable credit is reported, not subtracted.
 3. **Family AGI is the return's Virginia AGI** (review decision, 2026-12-16;
    instructions p. 24), with dependents' income reported as assumed 0.
-4. **No credit on separate returns** (review decision, 2026-12-16;
-   instructions p. 24: the spouse's AGI is required).
+4. **Separate returns.** The low-income credit requires the spouse's AGI.
+   For [separated parents](../evidence-summary.md#separated-parents),
+   Schedule ADJ line 14 in both years allocates the earned income credit
+   according to the earnings that qualified for the federal credit. Only
+   the filer's earnings entered the separate federal return. The reading
+   `va.schedule_adj.separate_federal_earnings` assigns the full share to
+   that filer even if the spouse has earnings.
 5. **An undetermined federal earned income credit counts as 0 and is
    reported** (review decision, 2026-12-16).
 6. **Schedule 1 income and tax-exempt interest need the Virginia-taxable

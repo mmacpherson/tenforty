@@ -1,0 +1,141 @@
+"""Structural tests for refundable credits outside the reported state tax."""
+
+import pytest
+
+import tenforty as tf
+
+pytestmark = pytest.mark.requires_graph
+
+
+def _options(year, state):
+    kw = dict(year=year, state=state, backend="graph", allow_unvalidated=True)
+    if state == "IA" and year == 2025:
+        kw["state_facts"] = tf.state_facts.IA(county=77, district=1737, treasury=0)
+    return kw
+
+
+def _notices(records, state):
+    return [r for r in records if r.state == state and "earned_income_credit" in r.id]
+
+
+@pytest.mark.parametrize("state", "CA IL MA MI NJ NY OR ME IA".split())
+@pytest.mark.parametrize("year", [2024, 2025])
+@pytest.mark.parametrize(
+    "eligible,count,expected",
+    [
+        (True, 1, "not_subtracted"),
+        (None, None, "undetermined"),
+        (True, None, "undetermined"),
+        (None, 0, None),
+        (False, None, None),
+    ],
+)
+def test_refundable_eic_notice_in_single_and_batch(
+    state, year, eligible, count, expected
+):
+    """Disclose only the applicable credit and preserve the federal answer."""
+    args = dict(
+        **_options(year, state),
+        filing_status="Head_of_House",
+        num_dependents=1,
+        eitc_eligible=eligible,
+        num_eitc_children=count,
+    )
+    wages = [20_000, 120_000]
+    batch = tf.evaluate_returns(**args, w2_income=wages)
+    for amount, encoded in zip(wages, batch["assumptions"].to_list(), strict=True):
+        scalar = tf.evaluate_return(**args, w2_income=amount)
+        records = _notices(scalar.assumptions, state)
+        assert _notices([tf.Assumption.from_json(s) for s in encoded], state) == records
+        # Maine already discloses on stated eligibility, even above phaseout.
+        wanted = expected if amount == 20_000 or (state == "ME" and eligible) else None
+        if state == "ME" and eligible:
+            wanted = "not_subtracted"
+        assert len(records) == int(wanted is not None)
+        if wanted == "not_subtracted" and state == "IA" and year == 2025:
+            assert records[0].id == "ia.ia_1040.line_25.earned_income_credit_refundable"
+        elif wanted:
+            assert records[0].value == wanted
+        if wanted == "undetermined":
+            assert scalar.federal_earned_income_credit is None
+            assert (
+                "eitc_eligible" in records[0].text
+                and "num_eitc_children" in records[0].text
+            )
+        elif eligible is False:
+            assert scalar.federal_earned_income_credit == 0
+
+
+@pytest.mark.parametrize("state", "CA IL MA MI NJ NY OR ME IA".split())
+@pytest.mark.parametrize("year", [2024, 2025])
+def test_no_open_credit_notice_without_dependents_or_possible_credit(state, year):
+    """A missing answer alone does not make a credit possible."""
+    for facts in (
+        dict(w2_income=10000),
+        dict(w2_income=0, num_dependents=1),
+        dict(w2_income=20000, num_dependents=1, taxable_interest=15000),
+    ):
+        result = tf.evaluate_return(**_options(year, state), **facts)
+        assert not _notices(result.assumptions, state)
+
+
+@pytest.mark.parametrize(
+    "year,limit,investment", [(2024, 31951, 4674), (2025, 32901, 4814)]
+)
+def test_california_limits(year, limit, investment):
+    """FTB 3514 Steps 1 and 2 can rule out a credit despite positive federal EIC."""
+    for wages, interest in [(limit, 0), (15000, investment + 1)]:
+        result = tf.evaluate_return(
+            year=year,
+            state="CA",
+            w2_income=wages,
+            taxable_interest=interest,
+            eitc_eligible=True,
+            num_eitc_children=2,
+        )
+        assert result.federal_earned_income_credit > 0
+        assert not _notices(result.assumptions, "CA")
+
+
+@pytest.mark.parametrize("year", [2024, 2025])
+def test_ny_household_offset_limited_to_tax(year):
+    """IT-215 Worksheet B caps the household offset at available tax."""
+    for wages, expected in [(1000, True), (18200, False)]:
+        result = tf.evaluate_return(
+            year=year,
+            state="NY",
+            w2_income=wages,
+            eitc_eligible=True,
+            num_eitc_children=0,
+        )
+        assert result.federal_earned_income_credit > 0
+        assert bool(_notices(result.assumptions, "NY")) == expected
+
+
+@pytest.mark.parametrize("year", [2024, 2025])
+@pytest.mark.parametrize("count", [None, 0, 1, 2, 3, 4])
+@pytest.mark.parametrize("wages", [0, 38514, 120000])
+def test_maine_preserves_every_stated_eligibility_notice(year, count, wages):
+    """The released Maine trigger is eligibility alone, including unanswered counts."""
+    answer = tf.evaluate_return(
+        **_options(year, "ME"),
+        filing_status="Married/Joint",
+        w2_income=wages,
+        eitc_eligible=True,
+        num_eitc_children=count,
+    )
+    (notice,) = _notices(answer.assumptions, "ME")
+    assert notice.id == tf.state_facts.ME_EARNED_INCOME_CREDIT_ID
+    assert notice.value == "not_subtracted"
+
+
+@pytest.mark.parametrize("state", "CA IL MA MI NJ NY OR IA".split())
+@pytest.mark.parametrize("year", [2024, 2025])
+def test_unknown_count_can_allow_a_credit_without_dependents(year, state):
+    """The childless column has phased out, but other columns remain possible."""
+    for wages, expected in [(30000, True), (120000, False)]:
+        result = tf.evaluate_return(
+            **_options(year, state), w2_income=wages, eitc_eligible=True
+        )
+        assert result.federal_earned_income_credit is None
+        assert bool(_notices(result.assumptions, state)) == expected
