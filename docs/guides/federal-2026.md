@@ -166,6 +166,9 @@ for AMT. The other three Schedule 1-A deductions remain in the calculation.
 | `num_dependents` | Subset | Count claimed dependents including older children and parents. The EIC count can be larger or smaller. The retirement-only child calculation allows at most two, all eligible for the child credit. |
 | `num_ctc_dependents` | Subset | Enter the qualifying children under 17 for Schedule 8812. The remaining dependents count on line 6. A noncustodial parent with a valid Form 8332 release can claim the child credit without counting that child for EIC. |
 | `num_eitc_children` | Subset | Count EIC qualifying children independently under Schedule EIC. A custodial parent can still count a child after releasing the dependent claim. Only the table column stops at three. |
+| `apart_last_six_months` | Refused | The 2026 projection does not yet test separate homes from July through December. |
+| `separation_agreement_or_decree` | Refused | The 2026 projection does not yet test the separation document. |
+| `separate_homes_at_year_end` | Refused | The 2026 projection does not yet test year-end households. |
 | `eitc_eligible` | Subset | On the scalar estimate, false gives zero. Missing eligibility or true without a count leaves line 27a undetermined while lines 19 and 24a remain available. Explicit households use verified facts instead. |
 
 With zero EIC children and verified eligibility, head of household and

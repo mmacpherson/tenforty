@@ -55,7 +55,7 @@ def test_federal_facts_reach_the_nodes_python_maps(year):
     manifest = manifest_for(year)
     facts = manifest["federal"]["facts"]
     nodes = [fact["node"] for fact in facts]
-    assert len(nodes) == len(set(nodes)) == (50 if year == 2025 else 47)
+    assert len(nodes) == len(set(nodes)) == (53 if year == 2025 else 50)
     assert nodes == sorted(nodes)
     assert manifest["federal"]["write"] == "nonzero"
 
@@ -240,6 +240,14 @@ def federal_returns(draw):
         naturals["num_eitc_children"] = draw(st.integers(min_value=0, max_value=4))
     if draw(st.booleans()):
         naturals["eitc_eligible"] = draw(st.booleans())
+    if status == "Married/Sep":
+        for fact in (
+            "apart_last_six_months",
+            "separation_agreement_or_decree",
+            "separate_homes_at_year_end",
+        ):
+            if draw(st.booleans()):
+                naturals[fact] = draw(st.booleans())
     no_dependents = not naturals.get("num_dependents") and not (
         naturals.get("eitc_eligible") is True and naturals.get("num_eitc_children") == 0
     )

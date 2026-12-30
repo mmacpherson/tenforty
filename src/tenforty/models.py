@@ -1504,15 +1504,15 @@ class TaxReturnInput(BaseModel):
     @property
     def schedule_eic_qualifying_children(self) -> int:
         """EIC qualifying children (Schedule EIC line 1), 0 when not determined."""
-        if not self.eitc_determined or self.num_eitc_children is None:
+        if self.eitc_eligible is None or self.num_eitc_children is None:
             return 0
         return self.num_eitc_children
 
     @computed_field  # type: ignore[prop-decorator]
     @property
     def schedule_eic_eligible(self) -> float:
-        """1 when the EIC is determined and the filer is eligible; else 0."""
-        return 1.0 if self.eitc_determined and self.eitc_eligible else 0.0
+        """Bind the stated eligibility and child count. Schedule EIC tests separation separately."""
+        return float(self.eitc_eligible is True and self.num_eitc_children is not None)
 
     @computed_field  # type: ignore[prop-decorator]
     @property

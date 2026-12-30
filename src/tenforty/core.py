@@ -1924,6 +1924,13 @@ def _separate_parent_records(
         or row.year not in (2024, 2025)
         or route is None
         or tax_input.eitc_eligible is False
+        or (
+            tax_input.eitc_eligible is None
+            and tax_input.num_eitc_children is None
+            and tax_input.apart_last_six_months is None
+            and tax_input.separation_agreement_or_decree is None
+            and tax_input.separate_homes_at_year_end is None
+        )
     ):
         return []
     path = None

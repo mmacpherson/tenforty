@@ -108,7 +108,8 @@ exemption). Its evidence is older and mostly federal:
 For 2024 and 2025 on the graph backend, give `eitc_eligible` for the
 other eligibility conditions and `num_eitc_children` for the EIC count.
 Each qualifying child must have lived with the filer for more than half
-the year. Who claims the dependent and who pays household costs do not
+the year. A separate maintenance decree may make the filer unmarried for filing
+purposes. Supply the correct status first. Who claims the dependent and who pays household costs do not
 decide this test. No qualifying child means no credit on a separate return.
 
 1. Set `apart_last_six_months=True` if the spouses never shared a main

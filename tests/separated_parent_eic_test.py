@@ -1,5 +1,10 @@
 """Structural comparisons for the two section 32(d)(2)(B) routes."""
 
+import calendar
+import csv
+import hashlib
+from pathlib import Path
+
 import pytest
 
 import tenforty as tf
@@ -21,6 +26,16 @@ DOCUMENT = dict(
 )
 BAR = dict(apart_last_six_months=False, separation_agreement_or_decree=False)
 NOTICE = "federal.schedule_eic.separate_parent"
+
+
+@pytest.mark.parametrize("year", [2024, 2025])
+def test_no_route_record_without_any_eic_answers(year):
+    """No separation route has been asserted when all EIC fields are omitted."""
+    result = tf.evaluate_return(
+        year=year, filing_status="Married/Sep", w2_income=20000, num_dependents=1
+    )
+    assert result.federal_earned_income_credit is None
+    assert all(record.id != NOTICE for record in result.assumptions)
 
 
 @pytest.mark.parametrize("year", [2024, 2025])
@@ -133,3 +148,89 @@ def test_rates_and_solve_keep_the_same_separation_facts(year):
             tf.evaluate_return(**(options | dict(w2_income=income))).state_total_tax
             == target
         )
+
+
+CASES = Path(__file__).parent / "fixtures" / "separated-parent-eic" / "cases.csv"
+
+STATUS = {
+    "married_separate": "Married/Sep",
+    "single": "Single",
+    "head_of_household": "Head_of_House",
+    "married_joint": "Married/Joint",
+}
+
+
+def _request(r, reading=""):
+    """Translate household facts. A document contrast supplies the opposite answer."""
+    y = int(r["year"])
+    status = r[reading + "filing_status"] if reading else r["filing_status_used"]
+    days = r["days_child_lived_with_filer"]
+    n = (
+        None
+        if not days
+        else int(r["children"])
+        if float(days) * 2 > 365 + calendar.isleap(y)
+        else 0
+    )
+    facts = dict(
+        year=y,
+        filing_status=STATUS[status],
+        num_eitc_children=n,
+        eitc_eligible=True,
+        w2_income=float(r["wages"]) + float(r["spouse_wages_on_return"]),
+        taxable_interest=float(r["taxable_interest"]),
+    )
+    if status == "married_separate":
+        apart = r["days_shared_home_last_6"]
+        docs = [
+            r[k]
+            for k in (
+                "decree_separate_maintenance",
+                "written_separation_agreement",
+                "decree_other_than_divorce",
+            )
+        ]
+        facts.update(
+            apart_last_six_months=None if not apart else int(apart) == 0,
+            separation_agreement_or_decree=None if "" in docs else "1" in docs,
+            separate_homes_at_year_end=r["shared_home_at_year_end"] == "0",
+        )
+        if reading:
+            variant = r[reading + "id"]
+            if variant.startswith("JUL1"):
+                facts["apart_last_six_months"] = variant == "JUL1-A"
+            if variant in ("ORD-A", "AGR-B"):
+                facts["separation_agreement_or_decree"] = False
+    return facts
+
+
+def test_evidence_inventory():
+    """Keep both years and the separately reserved 2026 cases byte-identical."""
+    assert (
+        hashlib.sha256(CASES.read_bytes()).hexdigest()
+        == "29e0266a45ecbe5b68da1529177f68e8a614fee205f813075abd33cc5801fe8c"
+    )
+
+
+@pytest.mark.parametrize(
+    "row",
+    [
+        r
+        for r in csv.DictReader(CASES.read_text().splitlines())
+        if r["year"] in ("2024", "2025")
+    ],
+    ids=lambda r: r["id"],
+)
+def test_independent_separated_parent_credit(row):
+    """Compare the primary entry, unresolved facts and both explicit completions."""
+    for prefix in ("", "reading_a_", "reading_b_"):
+        if prefix and not row[prefix + "id"]:
+            continue
+        if not prefix and not row["credit_amount"] and row["reading_a_id"]:
+            continue
+        expected = row[prefix + "credit_amount"]
+        result = tf.evaluate_return(**_request(row, prefix))
+        assert result.federal_earned_income_credit == (
+            int(expected) if expected else None
+        ), prefix
+        assert result.federal_adjusted_gross_income == float(row["agi"])

@@ -305,7 +305,12 @@ def _federal(year: int) -> TaxGuide:
                 "separation_agreement_or_decree",
                 "separate_homes_at_year_end",
             ),
-            "Married/Sep with an EIC child living with you over half the year? Did you have different main homes throughout July to December? If no, did you have a qualifying separation agreement or decree and, if so, separate households at year end?",
+            "Married/Sep with an EIC child living with you over half the year? Did you have different main homes "
+            "throughout July to December? If no, did you have a qualifying separation agreement or decree and, "
+            "if so, separate households at year end? Check filing status first. A separate maintenance decree may "
+            "make you unmarried for filing purposes. With eitc_eligible=True and a positive child count but no "
+            "separation answers, the former zero becomes None if a credit is possible. Missouri opt-in then refuses "
+            "and names the missing fact. Income too high for any credit gives zero without further questions.",
         ),
         Question(("w2_income",), "What wages appear in W-2 box 1?"),
         Question(

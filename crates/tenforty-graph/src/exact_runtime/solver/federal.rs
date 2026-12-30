@@ -314,7 +314,7 @@ impl<'a> FederalRow<'a> {
         }
         let eic = details
             .eic_children
-            .filter(|_| details.eic_eligible == Some(true) && self.missing_eic_fact().is_none());
+            .filter(|_| details.eic_eligible == Some(true));
         let fixed = [
             (
                 id("standard_or_itemized")?,
