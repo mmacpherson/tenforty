@@ -27,7 +27,7 @@ federal_itemized state_and_local_taxes""".split()
 )
 FACTS = set(
     """resident county district treasury municipal eligible_pension
-partner_income partner_taxable partner_senior senior_dec31 textbooks rounding day_care filer_wages child_over_half_year apart_last_six_months legally_separated_by_agreement_or_decree separate_homes_at_year_end""".split()
+addback worksheet_column partner_income partner_taxable partner_senior senior_dec31 textbooks rounding day_care filer_wages child_over_half_year apart_last_six_months legally_separated_by_agreement_or_decree separate_homes_at_year_end""".split()
 )
 LINES = {
     k: f"ia_1040_{k}_amount" if k.startswith("L") else f"ia_1040_{k}"
@@ -119,7 +119,14 @@ def evaluate_iowa(federal, facts):
     partner = taxable = 0
     unknown = False
     supplements = {}
-    readings = []
+    addback = facts.get("addback", "IA_ADDBACK_FULL")
+    if addback not in ("IA_ADDBACK_FULL", "IA_ADDBACK_CAPPED"):
+        _refuse("addback")
+    capped = addback == "IA_ADDBACK_CAPPED"
+    column = facts.get("worksheet_column", "A")
+    if column not in ("A", "B"):
+        _refuse("worksheet_column")
+    readings = [addback]
 
     if status == STATUS["M"]:
         if type(facts.get("partner_senior")) is not bool:
@@ -131,6 +138,7 @@ def evaluate_iowa(federal, facts):
             # from 41-145. See the proof in the evidence page.
             if (
                 senior
+                or capped
                 or v["standard_or_itemized"] == "Itemized"
                 or v["federal_itemized"] is not None
                 or v["state_and_local_taxes"]
@@ -146,7 +154,9 @@ def evaluate_iowa(federal, facts):
             ):
                 _refuse("partner_income")
         else:
-            partner = _whole("partner_income", facts.get("partner_income"))
+            partner = _whole(
+                "partner_income", facts.get("partner_income"), signed=capped
+            )
             taxable = _whole(
                 "partner_taxable", facts.get("partner_taxable"), signed=True
             )
@@ -159,7 +169,12 @@ def evaluate_iowa(federal, facts):
                 "ia.separated_spouse_eic" if allowed else "ia.rule_3_eic_barred"
             )
     else:
-        for key in ("partner_income", "partner_taxable", "partner_senior"):
+        for key in (
+            "worksheet_column",
+            "partner_income",
+            "partner_taxable",
+            "partner_senior",
+        ):
             if key in facts:
                 _refuse(key)
     books = _whole("textbooks", facts.get("textbooks", 0))
@@ -200,6 +215,8 @@ def evaluate_iowa(federal, facts):
         Treasury=part("treasury", "taxable_interest"),
         Municipal=part("municipal", "tax_exempt_interest"),
         Retirement=part("eligible_pension", "taxable_pensions"),
+        CapDeduction=int(capped),
+        ColumnB=int(column == "B"),
         PartnerIncome=partner,
         PartnerTaxable=taxable,
         School=DISTRICTS[county, district],

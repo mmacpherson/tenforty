@@ -6,7 +6,7 @@ import Data.Text (Text)
 import TenForty
 
 iowaInputs :: [Text]
-iowaInputs = map ("ia_1040_" <>) ["Senior", "Boxes", "Dependents", "Treasury", "Municipal", "Retirement", "PartnerIncome", "PartnerTaxable", "School", "Books"]
+iowaInputs = map ("ia_1040_" <>) ["Senior", "Boxes", "Dependents", "Treasury", "Municipal", "Retirement", "PartnerIncome", "PartnerTaxable", "School", "Books", "CapDeduction", "ColumnB"]
 
 ia1040 :: Either FormError Form
 ia1040 = form "ia_1040" 2026 $ do
@@ -27,6 +27,8 @@ ia1040 = form "ia_1040" 2026 $ do
   pension <- amount "Retirement" "Eligible Iowa retirement subtraction"
   partner <- amount "PartnerIncome" "Separate spouse line 1g"
   partnerTaxable <- amount "PartnerTaxable" "Separate spouse line 4"
+  capped <- amount "CapDeduction" "Limit the line 1d add-back to line 1c"
+  columnB <- amount "ColumnB" "This separate return receives the worksheet remainder"
   district <- amount "School" "Combined district and EMS percentage"
   books <- amount "Books" "Eligible K-12 purchases for one child"
   deduction <- cell "L1d" (roundE (fed "us_1040" "L12e"))
@@ -35,7 +37,8 @@ ia1040 = form "ia_1040" 2026 $ do
   base <- cell "L2" (roundE (fed "us_1040" "L11a" .-. fed "us_1040" "L14"))
   changes <- cell "L3" (muni .-. sumOf [treasury, pension, roundE (fed "wages" "L6b")])
   taxable <- cell "L4" (base .+. changes)
-  income <- cell "Adjusted" (sumOf [taxable, deduction, enhanced])
+  let addBack = ifPos capped (smallerOf deduction (roundE (fed "us_1040" "L11a"))) deduction
+  income <- cell "Adjusted" (sumOf [taxable, addBack, enhanced])
   let combined = income .+. partner
       individual = ifPos single (ifPos senior (dollars 24000) (dollars 9000)) (dollars 9000)
       family = ifPos senior (dollars 32000) (dollars 13500)
@@ -44,9 +47,14 @@ ia1040 = form "ia_1040" 2026 $ do
   ordinary <- cell "Regular" (regular taxable)
   alternate <- cell "Alternate" (roundE ((combined `subtractNotBelowZero` family) .*. rate 0.043))
   -- Worksheet 41-145 lines 9–10 use the filer's share to 0.1%.
-  let mills = ifPos combined (roundE (dollars 1000 .*. (income ./. combined))) zero
-      share = roundE (alternate .*. (mills ./. dollars 1000))
-      paired = ifPos ((ordinary .+. regular partnerTaxable) .-. alternate) share ordinary
+  -- Column B always receives line 6 less line 10, even on a half-dollar tie.
+  let columnA = ifPos columnB partner income
+      mills = ifPos combined (roundE (dollars 1000 .*. (columnA ./. combined))) zero
+      split amountToDivide enter =
+        let line10 = enter (amountToDivide .*. (mills ./. dollars 1000))
+         in ifPos columnB (amountToDivide .-. line10) line10
+      combinedRegular = roundE ((max0 taxable .+. max0 partnerTaxable) .*. rate 0.038)
+      paired = ifPos (combinedRegular .-. alternate) (split alternate roundE) ordinary
   tax <- cell "L5" (ifPos exempt zero (ifPos single ordinary (ifPos separate paired (smallerOf ordinary alternate))))
   credits <- cell "L8" (((status 1 2 1 2 1 .+. dependents) .*. rate 40) .+. boxes .*. rate 20)
   tuition <- cell "L9" (roundE (smallerOf books (dollars 2000) .*. rate 0.25))
@@ -66,7 +74,7 @@ ia1040 = form "ia_1040" 2026 $ do
   -- The alternative rounds each reported total from the unrounded chain.
   let exactOrdinary = max0 taxable .*. rate 0.038
       exactAlternate = (combined `subtractNotBelowZero` family) .*. rate 0.043
-      exactPair = ifPos ((exactOrdinary .+. max0 partnerTaxable .*. rate 0.038) .-. exactAlternate) (exactAlternate .*. (mills ./. dollars 1000)) exactOrdinary
+      exactPair = ifPos ((exactOrdinary .+. max0 partnerTaxable .*. rate 0.038) .-. exactAlternate) (split exactAlternate id) exactOrdinary
       exactTax = ifPos exempt zero (ifPos single exactOrdinary (ifPos separate exactPair (smallerOf exactOrdinary exactAlternate)))
       exactBalance = max0 (exactTax .-. credits .-. (smallerOf books (dollars 2000) .*. rate 0.25))
       exactNet = ifPos single (smallerOf exactBalance (income `subtractNotBelowZero` individual)) exactBalance
