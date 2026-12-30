@@ -54,10 +54,10 @@ Common checks include 1040 lines 1a/z, 2a/b, 3a/b, 8–10, 11a/b, 12e/f, 13a/b, 
   in the Schedule R file has independent support in Pub. 1040 page 2.
 - For 6251 page 1, add ISO on line 2i. Use the 50% exemption phase-out
   under [26 USC 55(d)](https://www.law.cornell.edu/uscode/text/26/55)
-  and Rev. Proc. 2025-32. Preserve the separate-return add-back as
-  provisional pending final line 4 instructions. Four AMT and two signed
-  rows above $640,200 exercise the draft adjustment as graph controls
-  after checking refusal. In the two signed cases the final tax is
+  and Rev. Proc. 2025-32. The four AMT and two signed rows
+  over $640,200 compare the separate-return adjustment through preparation
+  using the [final line 4 rule](../mfs-amt-2026/evidence.md).
+  In the two signed cases the final tax is
   independent of the adjustment. The AMT deriver redid four initial hand
   checks after verification found errors. The conductor separately
   recomputed the AMT and total tax for all 75 cases.

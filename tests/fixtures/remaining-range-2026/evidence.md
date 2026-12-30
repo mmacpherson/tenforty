@@ -26,8 +26,8 @@ business status from the amounts.
   cover wages and SE. Payment lines 19–24 are outside the comparison.
 * C1 and C2 use [draft Form 6251 instructions](https://www.irs.gov/pub/irs-dft/i6251--dft.pdf)
   p. 9, line 4. Add half the excess over $640,200 up to $70,100 for
-  separate returns. The four positive additions are controls. Assert
-  the refusal before allowing that one node for worksheet comparison.
+  separate returns. The [final instructions](../mfs-amt-2026/evidence.md)
+  confirm the four positive additions, checked through preparation.
   Wages alone and $600,000 plus ISO hit the tie. At $340,000 with
   $30,000 of deductible mortgage interest the tie needs $330,200 ISO.
   With Schedule C instead, subtract [Schedule SE](https://www.irs.gov/pub/irs-pdf/f1040sse.pdf)

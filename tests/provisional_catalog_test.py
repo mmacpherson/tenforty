@@ -33,7 +33,6 @@ def _check_catalog(coverage):
     for key, item in {
         "regular": "OrdinaryRoute",
         "special": "ScheduleDWorksheet",
-        "amt": "PreferentialAMT",
         "niit": "GainNIIT",
     }.items():
         for group in ("preferential_income", "preferential_itemized"):
@@ -44,17 +43,6 @@ def _check_catalog(coverage):
         ("DependentDeduction", "worksheet", ("claimable",)),
         ("SocialSecurityWorksheet", "benefits", ("retirement",)),
         ("InvestmentNIIT", "niit", ("retirement",)),
-        (
-            "BaseAMT",
-            "base_amt",
-            (
-                "ordinary_income",
-                "ordinary_itemized",
-                "active_business",
-                "business_extension",
-                "itemized",
-            ),
-        ),
         (
             "InvestmentNIIT",
             "investment_niit",
@@ -98,11 +86,9 @@ def _check_catalog(coverage):
         "BusinessPhaseIn": "i8995a.pdf",
         "ItemizedWorksheet": "i1040sca.pdf",
         "ScheduleDWorksheet": "i1040sd.pdf",
-        "PreferentialAMT": "i6251.pdf",
         "DistributionLines": "i1040gi.pdf",
         "DependentDeduction": "i1040gi.pdf",
         "SocialSecurityWorksheet": "i1040gi.pdf",
-        "BaseAMT": "i6251.pdf",
         "InvestmentNIIT": "i8960.pdf",
         "EICLookup": "i1040gi.pdf",
         "GainNIIT": "i8960.pdf",
@@ -126,9 +112,6 @@ def _check_catalog(coverage):
                 assert reference in item["replace_when"]
         if item["id"] == "BusinessPhaseIn":
             for reference in ("UBIA", "199A(i)", "199A(d)(3)", "reduced QBI"):
-                assert reference in item["replace_when"]
-        if item["id"] == "PreferentialAMT":
-            for reference in ("line 13", "15%", "55(b)(3)(C)(ii)", "1(h)(1)(C)(ii)"):
                 assert reference in item["replace_when"]
         for path in item["paths"]:
             assert path not in declared

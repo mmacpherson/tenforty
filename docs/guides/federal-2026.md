@@ -36,10 +36,9 @@ a business owner or the taxable portion of a distribution.
 Use whole cents for monetary inputs. The combined ordinary calculation
 limits signed Schedule 1 income, Schedule 1-A amounts, qualified dividends,
 short-term gains and special-rate components to $1.25 million each in
-magnitude. Smaller household limits can apply. Married separate returns
-stop if alternative minimum tax (AMT) income on Form 6251 line 4 before
-the separate adjustment exceeds $640,200. The adjustment at higher
-incomes awaits final instructions.
+magnitude. Smaller household limits can apply. For married separate returns,
+[Form 6251 line 4](https://www.irs.gov/pub/irs-pdf/i6251.pdf#page=9)
+adds half the excess of AMT income over $640,200, up to $70,100.
 A refusal does not establish tax ineligibility.
 
 The combined calculation has **no upper limit** on wages, Medicare wages,
@@ -377,8 +376,6 @@ each document before relying on it.
 | [BusinessPhaseIn](https://www.irs.gov/pub/irs-pdf/i8995a.pdf) | Verify Schedule A scaling of QBI, wages and UBIA before the Part II limits and Part III phase-in. Confirm the surviving-spouse threshold of $201,750 versus the joint $403,500. Resolve whether 199A(i) tests SSTB income after the 199A(d)(3) reduction or full QBI for the $400 minimum on lines 40 and 41. Currently use reduced QBI. |
 | [ItemizedWorksheet](https://www.irs.gov/pub/irs-pdf/i1040sca.pdf) | Recheck final Schedule A lines 5e and 18, the SALT worksheet and overall deduction limitation. |
 | [ScheduleDWorksheet](https://www.irs.gov/pub/irs-pdf/i1040sd.pdf) | Verify the Schedule D Tax Worksheet including lines 21, 28 and 47. |
-| [PreferentialAMT](https://www.irs.gov/pub/irs-pdf/i6251.pdf) | Check the Part III transfers and exemption worksheet against final instructions. When worksheet line 4 exceeds regular taxable income, reconcile Form 6251 line 13 and the 15% band with 26 USC 55(b)(3)(C)(ii) and 1(h)(1)(C)(ii). |
-| [BaseAMT](https://www.irs.gov/pub/irs-pdf/i6251.pdf) | Check the exemption worksheet against the final thresholds and reconcile the separate-filer line 4 add-back percentage. Confirm line 1a excludes Schedule 1-A line 43 and verify line 3 itemized adjustments. |
 | [InvestmentNIIT](https://www.irs.gov/pub/irs-pdf/i8960.pdf) | Check plan and unemployment exclusions. Verify MAGI and passive rental losses against final instructions. Check that active Schedule C income enters line 4a and is excluded on line 4b. |
 | [EICLookup](https://www.irs.gov/pub/irs-pdf/i1040gi.pdf) | Check Step 5 and the second lookup on AGI, plus Worksheet B treatment of each business above and below the Schedule SE stop. Use the EIC Table in Publication 1040 (2026), pp. 16–27. |
 | [DistributionLines](https://www.irs.gov/pub/irs-pdf/i1040gi.pdf) | Verify fully taxable and partial distributions on lines 4a/b and 5a/b, disability pension routing and Schedule 1 line 7 against final instructions. |

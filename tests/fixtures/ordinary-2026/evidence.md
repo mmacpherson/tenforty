@@ -43,10 +43,9 @@ lines. Signed phase-out differences and draft chart columns are diagnostic.
 
 Form 6251 lines 4–7 use [26 USC § 55(d)(2) and (4)(A)(ii)(IV)](https://www.law.cornell.edu/uscode/text/26/55)
 for the 50% substitution and Rev. Proc. 2025-32 for thresholds.
-**Provisional controls only.** Above $640,200 on a separate return the
-draft Form 6251 instructions p. 8 add half the excess up to $70,100.
-The five affected rows use PROV_ columns for the affected lines only.
-Private preparation refuses these returns. All 326 rows have zero AMT,
+The five separate returns above $640,200 use the original PROV_ cells.
+[Final instructions](../mfs-amt-2026/evidence.md) confirm the adjustment.
+All 326 rows have zero AMT,
 so this evidence cannot establish the positive-AMT path.
 
 ## Assertions by input

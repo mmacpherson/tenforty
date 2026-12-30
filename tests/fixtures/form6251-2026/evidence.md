@@ -4,7 +4,8 @@ Independent derivation by Claude on 2026-12-24 UTC. The sources are
 [Form 6251](https://www.irs.gov/pub/irs-pdf/f6251.pdf) page 1,
 [Form 1040](https://www.irs.gov/pub/irs-pdf/f1040.pdf) pages 1–2
 and [Publication 1040](https://www.irs.gov/pub/irs-pdf/p1040.pdf)
-pages 2–14. The 2026 instructions for Forms 1040 and 6251 remain in draft.
+pages 2–14. The Form 1040 method still depends on draft instructions.
+See the [final Form 6251 comparison](../mfs-amt-2026/evidence.md).
 The cases assume ordinary treatment and the [wage household](../wages-2026/admission.md).
 The isolated form also covers wages outside the admission interval.
 
