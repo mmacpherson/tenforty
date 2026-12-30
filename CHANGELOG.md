@@ -7,7 +7,8 @@
   tax is excluded. Other states raise `state_year_unavailable`, even with
   `allow_unvalidated=True`. The browser calculator excludes 2026.
 - `solve_for_income(year=2026, ...)` searches whole cents and checks the
-  answer through public evaluation. Pass `with_assumptions=True` for the
+  answer through public evaluation. Refused probes leave gaps. The search
+  checks each admissible side within 128 evaluations including replay. Pass `with_assumptions=True` for the
   provisional sources and search details instead of a `ProvisionalSolveWarning`.
 - Every estimate depends on draft IRS instructions. Check `result.assumptions`
   or each batch row's assumptions for the sources affecting that return.

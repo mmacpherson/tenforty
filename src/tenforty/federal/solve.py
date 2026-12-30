@@ -17,6 +17,7 @@ from ..models import (
 from ..solve_tolerance import SOLVE_TOLERANCE
 from .preparation import _AMOUNTS, _BUSINESS_LIMIT_INPUTS, _GAINS, _RETIREMENT
 
+_LIMIT = 128  # Includes up to two fresh replays.
 _CEILING = 2**21 * 100
 _AXES = sorted(
     {
@@ -46,7 +47,7 @@ GUIDANCE = (
     "Try the supplied cent first, then sample $0 through $2,097,152 within input constraints and bisect the first sampled crossing. "
     "Return the first hit found within 0.000001 of the public output. Credits can make tax fall and other solutions may exist. "
     "Adjacent cents skipping the target raise bracket_exhausted with both neighbours or on_step='closer' selects the nearer output (lower income on ties). "
-    "A refused trial stops the search with its original reason. Use with_assumptions=True for records."
+    "Refused probes have no sign. Search each admissible side separately, up to 128 evaluations including replay. If no answer is found, report the first refusal. Use with_assumptions=True for records."
 )
 
 
@@ -101,43 +102,100 @@ def _bounds(axis, facts):
     return low, high, cents(axis)
 
 
-def _search(evaluate, low, high, seed, details):
-    """Sign changes in either direction count. Same-sign samples prove nothing."""
+def _fixed_refusal(error, axis, facts):
+    """Only short-circuit conditions independent of the coordinate."""
+    field = error.identifier
+    if error.code == "state_year_unavailable":
+        return True
+    if field in {"eitc_eligible", "num_eitc_children", "spouse_claimable_as_dependent"}:
+        return True
+    if field == "filer_claimable_as_dependent":
+        return facts.get("filing_status") in {
+            "Married/Joint",
+            "Widow(er)",
+        } or axis not in {
+            "taxable_interest",
+            "ordinary_dividends",
+            "qualified_dividends",
+            "rental_income",
+            "short_term_capital_gains",
+            "long_term_capital_gains",
+            "taxable_pensions",
+            "taxable_ira_distributions",
+            "unemployment_compensation",
+        }
+    if facts.get("filer_claimable_as_dependent") and field in {
+        "schedule_1_income",
+        "social_security_benefits",
+        "incentive_stock_option_gains",
+    }:
+        return axis != field
+    if field == "lived_with_spouse" and facts.get("social_security_benefits"):
+        return axis != "social_security_benefits"
+    if (
+        field in {"qualified_tips", "qualified_overtime"}
+        and error.code == "federal_pending_guidance"
+    ):
+        return field != axis
+    if error.code == "federal_missing_fact":
+        if field in {"taxable_pensions", "taxable_ira_distributions"}:
+            return field.removeprefix("taxable_") != axis
+        if field in {"pensions", "ira_distributions"}:
+            return "taxable_" + field != axis
+        if field in {"filer_social_security_wages", "spouse_social_security_wages"}:
+            return axis != "w2_income"
+        if field in {"filer_self_employment_income", "spouse_self_employment_income"}:
+            return not axis.endswith("_self_employment_income")
+    return False
 
-    def hit(point):
-        return abs(point.residual) <= SOLVE_TOLERANCE
 
-    initial = evaluate(seed) if low <= seed <= high else None
-    if initial and hit(initial):
-        return (initial,)
-    previous = None
+def _search(evaluate, low, high, seed):
+    """Approach an unavailable endpoint from the valid side without assuming a sign.
+
+    If a midpoint refuses, the two resulting intervals are independent.
+    Neither a hit nor a step can be inferred across the missing region.
+    """
+
+    def interval(lo, left, hi, right):
+        if left is None and right is None:
+            return None
+        if left and right:
+            if left.residual * right.residual >= 0:
+                return None
+            if hi - lo == 1:
+                return left, right
+        if hi - lo <= 1:
+            return None
+        mid = (lo + hi) // 2
+        point = evaluate(mid)
+        if point and abs(point.residual) <= SOLVE_TOLERANCE:
+            return (point,)
+        return interval(lo, left, mid, point) or interval(mid, point, hi, right)
+
     samples = {low, high, *(100 << k for k in range(10, 22))}
-    if initial:
+    initial = None
+    if low <= seed <= high:
+        initial = evaluate(seed)
+        if initial and abs(initial.residual) <= SOLVE_TOLERANCE:
+            return (initial,)
         samples.add(seed)
+    previous = None
     for cents in sorted(samples):
         if not low <= cents <= high:
             continue
-        current = initial if initial and cents == seed else evaluate(cents)
-        if hit(current):
+        current = initial if cents == seed else evaluate(cents)
+        if current and abs(current.residual) <= SOLVE_TOLERANCE:
             return (current,)
-        if previous and previous.residual * current.residual < 0:
-            left, right = previous, current
-            while right.cents - left.cents > 1:
-                middle = evaluate((left.cents + right.cents) // 2)
-                if hit(middle):
-                    return (middle,)
-                if left.residual * middle.residual < 0:
-                    right = middle
-                else:
-                    left = middle
-            return left, right
-        previous = current
-    raise GraphSolverError(
-        f"No crossing found in sampled {details['input']} values from {low / 100} to {high / 100}. Other inputs may hit the target.",
-        code="no_bracket",
-        stage="solve",
-        details=details,
-    )
+        if previous:
+            found = interval(*previous, cents, current)
+            if found:
+                return found
+        previous = cents, current
+    return None
+
+
+class _BudgetReached(Exception):
+    """Reserve two calls for replay even when there are many gaps."""
 
 
 def solve(
@@ -185,6 +243,8 @@ def solve(
         "target": target if abs(target) < 2**53 else repr(target),
         "range": [low / 100, high / 100],
         "sampled": [],
+        "limit": _LIMIT,
+        "refusals": [],
     }
 
     def evaluate(cents):
@@ -218,7 +278,47 @@ def solve(
             ) from exc
         return _Point(cents, amount, Fraction(str(amount)) - goal, result.assumptions)
 
-    found = _search(evaluate, low, high, seed, details)
+    first_error = None
+
+    def probe(cents):
+        nonlocal first_error
+        if len(details["sampled"]) >= _LIMIT - 2:
+            raise _BudgetReached
+        try:
+            return evaluate(cents)
+        except UnsupportedReturnError as exc:
+            details["refusals"].append(
+                dict(
+                    axis=axis,
+                    income=cents / 100,
+                    code=exc.code,
+                    identifier=exc.identifier,
+                )
+            )
+            if _fixed_refusal(exc, axis, facts):
+                exc.details.update(details)
+                raise
+            if first_error is None:
+                first_error = exc
+            return None
+
+    try:
+        found = _search(probe, low, high, seed)
+        reason = f"No crossing found in sampled {axis} values from {low / 100} to {high / 100}. Other inputs may hit the target."
+        code = "no_bracket"
+    except _BudgetReached:
+        found = None
+        reason = f"Search stopped at the {_LIMIT}-evaluation budget including two calls reserved for replay."
+        code = "iteration_limit"
+    if not found:
+        if first_error is not None:
+            raise type(first_error)(
+                f"{first_error} {reason} Resolving this refusal may allow an answer.",
+                code=first_error.code,
+                identifier=first_error.identifier,
+                details={**details, **first_error.details},
+            ) from first_error
+        raise GraphSolverError(reason, code=code, stage="solve", details=details)
     ends = tuple(evaluate(p.cents) for p in found)
     if ends != found:
         raise GraphSolverError(
@@ -262,6 +362,10 @@ def solve(
             search_range=(low / 100, high / 100),
             sampled=tuple(details["sampled"]),
             guidance=GUIDANCE,
+            refusals=tuple(details["refusals"]),
         )
-    warnings.warn(GUIDANCE, ProvisionalSolveWarning, stacklevel=3)
+    note = ""
+    if details["refusals"]:
+        note = f" {len(details['refusals'])} probes were refused. Those regions may contain other solutions."
+    warnings.warn(GUIDANCE + note, ProvisionalSolveWarning, stacklevel=3)
     return SolveResult(**fields) if on_step == "closer" else best.pair[0]

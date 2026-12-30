@@ -185,3 +185,82 @@ def test_discovery_and_undetermined():
         tf.solve_for_income(0, 2026, output="federal_earned_income_credit")
     assert exc.value.identifier == "eitc_eligible"
     assert exc.value.details["trial_income"] == 0
+
+
+@pytest.mark.parametrize("status", ["Single", "Married/Joint"])
+def test_admissible_hit_below_missing_type(status):
+    """Structural replay of a valid income below a refused business-type sample."""
+    args = dict(year=2026, self_employment_income=5000, filing_status=status)
+    point = 150000 if status == "Single" else 300000
+    row = tf.evaluate_return(w2_income=point, **args)
+    answer = tf.solve_for_income(row.total_tax, **args, with_assumptions=True)
+    assert (
+        answer.hit and answer.value == point and answer.assumptions == row.assumptions
+    )
+    assert answer.refusals[0].identifier == "qbi_is_sstb"
+    assert answer.refusals[0].income > point
+    with pytest.warns(tf.ProvisionalSolveWarning, match="probes were refused"):
+        assert tf.solve_for_income(row.total_tax, **args) == point
+    seeded = tf.solve_for_income(
+        row.total_tax, w2_income=point + 1, **args, with_assumptions=True
+    )
+    assert seeded.value == point and not seeded.refusals
+
+
+def _gap(monkeypatch, refused):
+    """Structural synthetic gap in real public AGI evaluations."""
+
+    def evaluate(**facts):
+        if refused(facts["w2_income"]):
+            raise tf.UnsupportedReturnError(
+                "Missing test fact", code="federal_missing_fact", identifier="test_fact"
+            )
+        return tf.evaluate_return(**facts)
+
+    monkeypatch.setattr(core, "evaluate_return", evaluate)
+
+
+@pytest.mark.parametrize(
+    ("lower", "upper", "target"),
+    [
+        (0, 12000, 13000),
+        (11900, 12500, 13000),
+        (11900, 12500, 11000),
+        (9000, 17000, 20000),
+    ],
+)
+def test_refused_region(monkeypatch, lower, upper, target):
+    """Search on either side of a refused midpoint and after refused samples."""
+    _gap(monkeypatch, lambda x: lower <= x <= upper)
+    reply = tf.solve_for_income(target, 2026, output=AGI, with_assumptions=True)
+    assert reply.hit and reply.value == target
+    assert reply.refusals and all(lower <= p.income <= upper for p in reply.refusals)
+    assert len(reply.sampled) <= 128
+
+
+def test_no_step_over_a_gap(monkeypatch):
+    """An invalid middle cent cannot connect two admissible neighbours."""
+    _gap(monkeypatch, lambda x: x == 12288)
+    with pytest.raises(tf.UnsupportedReturnError) as exc:
+        tf.solve_for_income(12288, 2026, output=AGI, on_step="closer")
+    assert (
+        exc.value.code == "federal_missing_fact" and exc.value.identifier == "test_fact"
+    )
+    assert exc.value.details["trial_income"] == 12288
+    assert {12287.99, 12288.01} < set(exc.value.details["sampled"])
+
+
+def test_fixed_state_refuses_once():
+    """Changing wages cannot enable an unsupported state."""
+    with pytest.raises(tf.UnsupportedReturnError) as exc:
+        tf.solve_for_income(100, 2026, state="VA")
+    assert exc.value.code == "state_year_unavailable"
+    assert exc.value.details["sampled"] == [0]
+
+
+def test_many_gaps_respect_budget(monkeypatch):
+    """Alternating admissible samples cannot cause an unbounded walk."""
+    _gap(monkeypatch, lambda x: x in {2**k for k in range(10, 22, 2)})
+    with pytest.raises(tf.UnsupportedReturnError, match="128-evaluation budget") as exc:
+        tf.solve_for_income(1e7, 2026, output=AGI)
+    assert len(exc.value.details["sampled"]) == 126

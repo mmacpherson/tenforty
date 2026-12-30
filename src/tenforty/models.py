@@ -1905,6 +1905,16 @@ class ProvisionalSolveWarning(UserWarning):
     """A whole-cent solve depends on draft IRS guidance."""
 
 
+class RefusedTrial(BaseModel):
+    """A sampled income that supplied no output to the search."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+    axis: str
+    income: float
+    code: str | None
+    identifier: str | None
+
+
 class ProvisionalSolveResult(SolveResult):
     """Public 2026 evaluation at the selected income and both sides of a step."""
 
@@ -1914,6 +1924,7 @@ class ProvisionalSolveResult(SolveResult):
     output: str
     search_range: tuple[float, float]
     sampled: tuple[float, ...]
+    refusals: tuple[RefusedTrial, ...]
     guidance: str
 
 

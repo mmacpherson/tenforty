@@ -3927,8 +3927,11 @@ def solve_for_income(
     supplied value first, then sample endpoints and powers of two from
     $1,024 and bisect the first sampled crossing. Credits can make tax
     fall. The first hit found need not be unique or lowest. A missed
-    crossing does not rule out other solutions. A refused trial stops
-    with its original code, axis and income. Replay the public output
+    crossing does not rule out other solutions. Refused probes have no sign.
+    Search each admissible side separately, within 128 evaluations
+    including replay. A fixed refusal stops immediately. If the search
+    fails, the first refusal keeps its code, axis and income. Inspect
+    refusals in the detailed result for skipped trials. Replay the public output
     and compare its decimal value within SOLVE_TOLERANCE.
     Adjacent cents skipping the target raise bracket_exhausted with both
     neighbours or on_step="closer" returns the closer one (lower on ties).

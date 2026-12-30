@@ -463,9 +463,19 @@ shortest round-trip decimal representations.
 
 A credit can rise and fall. A tax table can give many wages the same tax.
 The result need not be the lowest or only solution. A `no_bracket` error
-means the sampled values missed a crossing. A refusal stops immediately
-with its own code, `details["axis"]` and `details["trial_income"]`.
-The solver never searches past a refused trial.
+means the sampled values missed a crossing. A fixed refusal such as an unavailable state stops immediately.
+Other refused probes give no indication which way tax moved. The solver
+searches up to the boundary from each admissible side and continues at
+later samples. It never treats two points across a gap as a step.
+A region between two refused samples may go unsearched.
+
+The budget is 128 evaluations including two slots reserved for replay.
+If the search fails after a refusal, the first refusal keeps its code,
+`details["axis"]` and `details["trial_income"]`. Supplying a missing fact
+may allow an answer. Check `details["refusals"]` and the message for
+skipped trials and budget exhaustion. On success the warning mentions
+any refused probes. In the detailed result, `refusals` lists each trial's
+axis, income, code and identifier.
 
 **Steps and records.** If adjacent cents straddle the target, both are
 evaluated again. By default `GraphSolverError` with code
