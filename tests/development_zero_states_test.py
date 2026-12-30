@@ -409,7 +409,7 @@ def test_federal_error_keeps_identity(call):
 
 
 @pytest.mark.parametrize("call", [*PUBLIC_CALLS, tf.guide])
-@pytest.mark.parametrize("state", ["IN", "NJ", "VA", "AL"])
+@pytest.mark.parametrize("state", ["IN", "NJ", "VA", "GA", "IA", "AL"])
 def test_state_year_unavailable(call, state):
     """Refuse other states before calculation and even with the opt-in."""
     options = {} if call is tf.guide else {"allow_unvalidated": True}
