@@ -403,3 +403,16 @@ def test_control_validation(routes, options, error):
     for year in (2025, 2026):
         with pytest.raises(error):
             routes.select(year, **options)
+
+
+@pytest.mark.parametrize("year", [2030, None, "2025", 2024.5])
+def test_invalid_year_gives_one_public_choice_list(year):
+    """A caller sees one year field with all the supported choices."""
+    with pytest.raises(ValidationError) as error:
+        evaluate_return(year=year)
+    (issue,) = error.value.errors()
+    assert issue["loc"] == ("year",)
+    assert issue["type"] == "enum"
+    assert issue["msg"] == (
+        "Input should be 2018, 2019, 2020, 2021, 2022, 2023, 2024, 2025 or 2026"
+    )

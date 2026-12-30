@@ -23,9 +23,13 @@ from pydantic import (
     FiniteFloat,
     PrivateAttr,
     TypeAdapter,
+    ValidationError,
+    ValidatorFunctionWrapHandler,
     computed_field,
+    field_validator,
     model_validator,
 )
+from pydantic_core import PydanticKnownError
 
 from . import _ots_form_models
 
@@ -1568,6 +1572,19 @@ class TaxReturnInput(BaseModel):
         ):
             return 0.0
         return self.federal_itemized.amt
+
+    @field_validator("year", mode="wrap")
+    @classmethod
+    def validate_year(
+        cls, value: object, handler: ValidatorFunctionWrapHandler
+    ) -> OTSYear | FederalYear:
+        """Keep a single public year error across the two year enums."""
+        try:
+            return handler(value)
+        except ValidationError:
+            years = [str(year.value) for year in (*OTSYear, *FederalYear)]
+            expected = f"{', '.join(years[:-1])} or {years[-1]}"
+            raise PydanticKnownError("enum", {"expected": expected}) from None
 
     @model_validator(mode="after")
     def refuse_two_itemized_representations(self) -> "TaxReturnInput":
