@@ -20,3 +20,10 @@ The estimate applies the $10,000 Georgia tax cap ($5,000 separate), rounds line 
 ## Low-income credit
 
 Under IT-511 pages 17 and 35, when federal AGI is below $20,000 an omitted claim leaves line 17 out and records `ga.low_income_credit.not_claimed` if tax remains. Set `low_income_credit=True` for a claim by December 31, 2026 by an eligible resident who is neither incarcerated nor claimable as someone else's dependent. With dependents, give `low_credit_children`, the number of natural or legally adopted dependent children. Exclude dependent parents. Separate claimants also supply `low_credit_joint_limit`, the credit available under the joint-return limit. Use `False` to decline the claim explicitly.
+
+## Reading the result
+
+- `ga.retirement.anniversary` uses the birthday for the January 1 age test. On joint returns use `spouse_turns_65_january_1`, `spouse_62_or_older` and `spouse_disabled` for the second adult.
+- `ga.retirement.disabled_excluded` accepts the disability claim despite earnings. `ga.retirement.disabled_gainful` treats the earnings as gainful work.
+- `ga.schedule_a.salt` reports the line 12b tax limit and `ga.itemizer_credit_claimed_in_full` the line 19 claim up to the tax limit.
+- `ga.tax.half_dollar` identifies an exact half dollar on line 16.
