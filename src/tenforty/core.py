@@ -2051,7 +2051,11 @@ def recorded_assumptions(
 
         if omitted_state_eic_possible(tax_input, federal_eic):
             records.append(
-                _facts.state_eic_notice(row, undetermined=federal_eic is None)
+                _facts.state_eic_notice(
+                    row,
+                    undetermined=federal_eic is None,
+                    has_dependents=tax_input.num_dependents > 0,
+                )
             )
     records.extend(_facts.nc_line_assumptions(row, inputs))
     rental_qbi = _facts.rental_qbi_assumption(row, inputs)

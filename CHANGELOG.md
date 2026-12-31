@@ -1,5 +1,11 @@
 ## [Unreleased]
 
+- **Illinois 2024 and 2025.** A reminder to check the refundable state
+  earned income credit can now appear even when the federal credit is
+  zero or unknown. Illinois allows ITINs and covers childless filers
+  age 18 or older. The reminder also flags the related child tax credit
+  for families with dependents. Tax figures are unchanged.
+
 - **Social Security in 2024 and 2025.** Arizona, California, Illinois,
   Indiana, Maine, North Carolina, Ohio, Oregon and Virginia now subtract
   the benefits included on federal Form 1040 line 6b. This can lower state
