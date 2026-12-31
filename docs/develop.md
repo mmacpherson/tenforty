@@ -174,7 +174,7 @@ Local developer workflow:
 ### Distribution isolation and 2026 activation
 
 The multi-jurisdiction release index names 149 JSON assets for 2024 and
-2025 in `tenforty/forms/`. The Python activation branch also packages the
+2025 in `tenforty/forms/`. The Python package also includes the
 2026 federal graph, embedded tables and coverage manifest under
 `tenforty/federal/`, with the same paths under `src/` in the source
 distribution. The archive check compares both federal files byte for byte
@@ -198,12 +198,13 @@ sdist. Run `python -I scripts/smoke_installed.py` (add
 `python -I -m pytest tests/distribution_isolation_test.py`. For graph-only
 add `--graph-only --require-graph` to pytest.
 
-**Year selection.** In this branch Python accepts the integer 2026
-for federal graph and auto estimates, batches, planning rates and the
-offline guide. The projection uses the scalar argument contract and
-records its assumptions. The Python solve uses the same projection, including
-the eight no-income-tax states. OTS and the browser remain unavailable for 2026. The state-ready manifest and browser
-inventories remain independent of the Python federal year list.
+**Year selection.** Python defaults to 2025. Pass `year=2026` for
+[provisional federal estimates](guides/federal-2026.md), batches, marginal
+rates, income solving and the offline guide. The graph and auto routes
+support federal returns alone or with AK, FL, NV, SD, TN, TX, WA or WY.
+Other states and DC raise `state_year_unavailable` even with
+`allow_unvalidated=True`. The result records the draft sources used for
+that return. OTS and the browser calculator do not cover 2026.
 
 The year selectors use declared identities. A path, changed working
 directory, environment override or renamed development pair cannot
@@ -212,26 +213,22 @@ The generic Python `Graph.from_json` and WASM `Graph.fromJson` parsers
 can evaluate caller-supplied graph text, including a development graph
 obtained separately. They do not resolve a filename as a year.
 
-**Activation checklist** (requires the maintainer’s decision)
+**Checks for changes to 2026 coverage**
 
-- [ ] Resolve the provisional catalog against final instructions and
-      confirm federal parity, scope refusals and the ready-state list.
-      Keep refund and balance due outside this release.
-- [ ] Promote the year in `YearCatalog.hs`, run `make spec-graphs` and
-      `make forms-sync`, then verify the release index, generated Python
-      declarations, manifest digests and Rust `shipped.rs` identities.
-- [ ] Enable the input year, production preparation, graph and auto
-      routing, state scope, guides and discovery together. Refuse
-      unavailable states even with `allow_unvalidated`. Keep OTS year
-      support separate from graph activation.
-- [ ] Run the private routing, batch, exact value, marginal rate and
-      solve cases through production entry points. Replace the test
-      adapters and check mixed years, errors and assumptions.
-- [ ] Update Python inventory and smoke expectations, the browser
-      contract, npm and Pages assets and supported-year documentation.
-      Repeat archive checks, clean installs, packed Node and Chromium
-      tests and the Pages smoke test. Retain negative tests for the
-      next unreleased year and for undeclared graph identities.
+- When final IRS instructions appear, compare them with the draft passages
+  used by the affected calculations. Verify the figures and retire only the
+  provisional records those final instructions settle.
+- Check public routing, mixed-year batches, exact values, marginal rates,
+  income solving, errors and assumptions. The federal total excludes
+  refundable credits and does not give a refund or balance due.
+- Keep state availability, the guide and discovery in sync. A private state
+  form in the development graph does not make that state available in Python.
+  Test refusals for unavailable states and undeclared years.
+- Verify the Python archives and clean installs as described above. The
+  [release index](../tenforty-spec/generated/released.json), Rust graph
+  identities and browser inventory still cover 2024 and 2025. If their
+  coverage changes, regenerate the affected assets and check the packed
+  browser package in Node and Chromium and the Pages demo.
 
 ### Building a tax year
 
@@ -755,7 +752,8 @@ Update the version in `pyproject.toml`, e.g. `version = "2022.3"`. The format of
 the tags that signal a new release is the same as the package versions, except
 that they're prefixed with a `v`, e.g. `v2022.3`.
 
-Update the changelog at [`CHANGELOG.md`](CHANGELOG.md).
+Run `uv lock` to update the package version in `uv.lock`. Update the
+changelog at [`CHANGELOG.md`](../CHANGELOG.md).
 
 So for example, when a new release "20XY.Z" is ready to go:
 
