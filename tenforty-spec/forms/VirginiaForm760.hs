@@ -111,9 +111,9 @@ virginiaForm760 year = form "va_760" (vyYear year) $ do
   socialSecurityRounded <- interior "TaxableSocialSecurityRounded" "taxable_social_security_rounded" (roundE taxableSocialSecurity)
   requireThat (Require "va_taxable_other_income_bound" allFilingStatuses [] [] [LessEqual (IntegerLine "TaxableOtherIncomeRounded") (IntegerLine "Schedule1IncomePositive")] "state_facts.VA.taxable_other_income cannot exceed a positive schedule_1_income, and must be 0 when schedule_1_income is not positive.")
   requireThat (Require "va_taxable_social_security_bound" allFilingStatuses [] [] [LessEqual (IntegerLine "TaxableSocialSecurityRounded") (IntegerDifference (IntegerLine "Schedule1IncomePositive") (IntegerLine "TaxableOtherIncomeRounded"))] "state_facts.VA.taxable_social_security cannot exceed the part of schedule_1_income Virginia does not tax (schedule_1_income less taxable_other_income).")
-  rawSocialSecurity <- roundE <$> rawFact DollarsUnit "L5" "social_security" "Taxable Social Security and Tier 1 Railroad Retirement benefits not in schedule_1_income"
+  rawSocialSecurity <- roundE <$> rawFact DollarsUnit "L5" "social_security" "Taxable Social Security and Tier 1 Railroad Retirement benefits not in schedule_1_income. Exclude benefits already subtracted from federal Form 1040 line 6b."
   rawRefund <- roundE <$> rawFact DollarsUnit "L6" "state_tax_refund" "State income tax refund or overpayment credit not in schedule_1_income"
-  l5 <- interior "L5Total" "social_security_subtraction" (rawSocialSecurity .+. socialSecurityRounded)
+  l5 <- interior "L5Total" "social_security_subtraction" (roundE (importForm us1040L6b) .+. rawSocialSecurity .+. socialSecurityRounded)
   l6 <- interior "L6Total" "state_tax_refund_subtraction" (rawRefund .+. (exemptOther .-. socialSecurityRounded))
 
   -- Line 4: age deduction. Married filing separately is refused below, because

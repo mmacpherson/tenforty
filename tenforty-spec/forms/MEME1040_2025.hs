@@ -52,7 +52,7 @@ meme1040_2025 = form "me_1040me" 2025 $ do
   -- Lines 8-14: Maine subtractions from income
   l8 <- roundE <$> rawFact DollarsUnit "L8" "me_sub_pension_exclusion" "Pension income (up to $10,000)"
   l9 <- roundE <$> rawFact DollarsUnit "L9" "me_sub_military_pay" "Military pay and retirement"
-  l10 <- roundE <$> rawFact DollarsUnit "L10" "me_sub_social_security" "Social security and railroad retirement benefits"
+  l10 <- roundE <$> rawFact DollarsUnit "L10" "me_sub_social_security" "Social security and railroad retirement benefits. Exclude benefits already subtracted from federal Form 1040 line 6b."
   l11 <- roundE <$> rawFact DollarsUnit "L11" "me_sub_state_refund" "State/local income tax refunds"
   l12 <- roundE <$> rawFact DollarsUnit "L12" "me_sub_529_earnings" "Maine 529 plan earnings"
   l13 <- roundE <$> rawFact DollarsUnit "L13" "me_sub_student_loan" "Student loan payments"
@@ -73,7 +73,7 @@ meme1040_2025 = form "me_1040me" 2025 $ do
 
   l15 <-
     interior "L15" "me_total_subtractions" $
-      sumOf [l8, l9, l10, l11, l12, l13, l14, otherSubtracted]
+      sumOf [l8, l9, roundE (importForm us1040L6b), l10, l11, l12, l13, l14, otherSubtracted]
 
   -- Line 16: Maine adjusted gross income
   l16 <-

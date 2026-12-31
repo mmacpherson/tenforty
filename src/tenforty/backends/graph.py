@@ -199,6 +199,22 @@ def _require_state_retirement_inputs(
         else None
     )
     inputs = tax_input.model_dump()
+    if (
+        state == "CA"
+        and tax_input.social_security_benefits > 0
+        and tax_input._state_facts.get("income_subtractions") is not None
+        and not tax_input._state_facts.get(
+            "income_subtractions_exclude_social_security"
+        )
+    ):
+        prefix = "" if row_index is None else f"Row {row_index}: "
+        raise UnsupportedInputError(
+            f"{prefix}California subtracts federal line 6b automatically. Exclude Social Security "
+            "from state_facts.CA.income_subtractions and pass income_subtractions_exclude_social_security=True.",
+            code="required_fact",
+            identifier="state_facts.CA.income_subtractions_exclude_social_security",
+            details={"row_index": row_index},
+        )
     reason = _facts.state_retirement_income_refusal(
         state, tax_input.year.value, inputs
     ) or _facts.va_social_security_conflict(state, inputs, tax_input._state_facts)
@@ -570,6 +586,15 @@ if the output at its answer depends on the facts."""
 _HOUSEHOLD_SUMS = frozenset({"self_employment_income"})
 """Derived naturals that are a household total of per-spouse inputs. Every
 reader of the total, state returns included, moves with either spouse's amount."""
+
+
+_BENEFIT_AXES = {
+    "az_140_L25_sub_ss_benefits": "Social Security",
+    "il_1040_L5_retirement_subtraction": "Social Security and other retirement income",
+    "me_1040me_L10_me_sub_social_security": "Social Security and railroad retirement benefits",
+    "or_40_L15_or_sub_socsec": "Social Security",
+    "va_760_L5_social_security": "Social Security and Tier 1 railroad retirement benefits",
+}
 
 
 def _require_owner_axis(tax_input: TaxReturnInput, var: str) -> None:
@@ -2250,6 +2275,14 @@ class GraphBackend:
         so the two must not be allowed to disagree.
         """
         if isinstance(var, str) and var.startswith(_ALL_KNOWN_PREFIXES):
+            if tax_input.social_security_benefits > 0 and var in _BENEFIT_AXES:
+                raise UnsupportedInputError(
+                    f"{var} covers {_BENEFIT_AXES[var]}. The state already subtracts taxable "
+                    "benefits. Vary social_security_benefits instead.",
+                    code="invalid_axis",
+                    identifier=var,
+                    details={"input": var},
+                )
             return [var]
 
         _require_owner_axis(tax_input, var)

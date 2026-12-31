@@ -46,7 +46,7 @@ stateWagesDescription =
 
 incomeSubtractionsDescription :: Text
 incomeSubtractionsDescription =
-  "Schedule CA (540) Part I line 27, column B (subtractions from federal income), less the column B amounts tenforty enters itself from other inputs: the part of a positive schedule_1_income that is not taxable_other_income (a state tax refund, unemployment, California lottery winnings, Social Security), and the amount by which state_wages falls short of w2_income. Leave those out: they are already subtracted, and included here they would be subtracted twice, which tenforty cannot detect because this is one total. Everything else in column B belongs here, such as interest on U.S. obligations (U.S. savings bonds, Treasury bills, notes and bonds) inside taxable_interest (line 2, column B). California lottery winnings are not: they are inside schedule_1_income (federal Schedule 1 line 8b), so leave them out of taxable_other_income instead. Supplying this fact, 0 included, states that column B is complete, which ends the ca.schedule_ca.line_2.us_obligation_interest_taxed record. Signed: the form's rule moves a negative column B to Form 540 line 16 as a positive amount ('If column B is a negative number, transfer the amount as a positive number to Form 540, line 16'). Zero if absent."
+  "Schedule CA (540) Part I line 27, column B (subtractions from federal income), less the column B amounts tenforty enters itself from other inputs: federal Form 1040 line 6b, the part of a positive schedule_1_income that is not taxable_other_income (a state tax refund, unemployment, California lottery winnings, Social Security), and the amount by which state_wages falls short of w2_income. Leave those out: they are already subtracted, and included here they would be subtracted twice, which tenforty cannot detect because this is one total. Everything else in column B belongs here, such as interest on U.S. obligations (U.S. savings bonds, Treasury bills, notes and bonds) inside taxable_interest (line 2, column B). California lottery winnings are not: they are inside schedule_1_income (federal Schedule 1 line 8b), so leave them out of taxable_other_income instead. Supplying this fact, 0 included, states that column B is complete, which ends the ca.schedule_ca.line_2.us_obligation_interest_taxed record. Signed: the form's rule moves a negative column B to Form 540 line 16 as a positive amount ('If column B is a negative number, transfer the amount as a positive number to Form 540, line 16'). Zero if absent."
 
 incomeAdditionsDescription :: Text
 incomeAdditionsDescription =
@@ -57,6 +57,11 @@ incomeAdditionsDescription =
 scheduleCaOtherColumns :: Text -> FormBuilder (Expr Dollars, Expr Dollars)
 scheduleCaOtherColumns source = do
   subtractions <- stateFact DollarsUnit "ScheduleCaColumnB" "income_subtractions" incomeSubtractionsDescription zeroIfAbsent False source
+  excludesBenefits <- stateFact BoolUnit "NetOfBenefits" "income_subtractions_exclude_social_security" "Set True when income_subtractions excludes the taxable benefits on federal Form 1040 line 6b. Required when you supply income_subtractions and positive social_security_benefits." zeroIfAbsent False source
+  _ <-
+    interior "BenefitsOverlap" "benefits_overlap" $
+      ifTrue (present "ScheduleCaColumnB") (ifTrue excludesBenefits (dollars 0) (ifPos (importForm us1040L6a) (dollars 1) (dollars 0))) (dollars 0)
+  requireThat (Require "ca_benefits_overlap" allFilingStatuses [] [] [Equal (IntegerLine "BenefitsOverlap") (IntegerLiteral 0)] "California subtracts federal line 6b automatically. Remove Social Security from state_facts.CA.income_subtractions and pass income_subtractions_exclude_social_security=True.")
   additions <- stateFact DollarsUnit "ScheduleCaColumnC" "income_additions" incomeAdditionsDescription zeroIfAbsent False source
   pure (roundE subtractions, roundE additions)
 

@@ -6,6 +6,13 @@ The default, `backend="auto"`, sends these returns to graph. OTS has no
 Illinois program in any year, so there is no OTS result to compare, and
 `backend="ots"` refuses Illinois.
 
+## Social Security benefits
+
+For `social_security_benefits`, the graph subtracts the amount included in
+federal adjusted gross income (Form 1040 line 6b) on Form IL-1040 line 5.
+See the [2024 instructions](https://tax.illinois.gov/content/dam/soi/en/web/tax/forms/incometax/documents/2024/individual/il-1040-instr.pdf)
+and [2025 instructions](https://tax.illinois.gov/content/dam/soi/en/web/tax/forms/incometax/documents/currentyear/individual/il-1040-instr.pdf).
+
 ## Quick start
 
 This example estimates Illinois income tax (IL-1040 line 19) for a full-year

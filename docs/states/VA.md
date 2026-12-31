@@ -71,13 +71,13 @@ the two schedule taxes on lines 8 and 9. This convention is unchanged.
 
 ## Retirement income
 
-Form 760 starts from federal adjusted gross income, and its line 5
-subtraction reads only `state_facts.VA(taxable_social_security=...)`, the
-Social Security part of `schedule_1_income`. Taxable benefits from
-`social_security_benefits` stay in Virginia income: the line 5 subtraction
-and the age deduction's income test are not applied to them, and the return
-records `state.retirement_income.not_applied`; the Virginia figure is
-provisional. Giving `social_security_benefits` together with a positive
+For `social_security_benefits`, the graph subtracts the amount included in
+federal adjusted gross income (Form 1040 line 6b) on Form 760 line 5.
+See the [2024 instructions](https://www.tax.virginia.gov/sites/default/files/vatax-pdf/2024-760-instructions.pdf)
+and [2025 instructions](https://www.tax.virginia.gov/sites/default/files/vatax-pdf/2025-760-instructions.pdf).
+The subtraction also reduces
+the adjusted federal AGI used in the line 4 age deduction worksheet.
+Giving `social_security_benefits` together with a positive
 `taxable_social_security` is refused, since it carries the benefits twice.
 
 ## Required facts

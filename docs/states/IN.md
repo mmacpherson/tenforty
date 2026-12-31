@@ -6,6 +6,13 @@ in any year. The facts model is `tenforty.state_facts.IN`.
 
 See the [2025 checklist](../guides/indiana-2025.md) or [2024 checklist](../guides/indiana-2024.md) before gathering figures.
 
+## Social Security benefits
+
+For `social_security_benefits`, the graph subtracts the amount included in
+federal adjusted gross income (Form 1040 line 6b) on Schedule 2 line 5.
+See the [2024 instructions](https://forms.in.gov/Download.aspx?id=16353)
+and [2025 instructions](https://forms.in.gov/Download.aspx?id=16933).
+
 ## Quick start
 
 For full-year Indiana residents. Every Indiana return requires `county_code`
@@ -37,7 +44,7 @@ additional-exemption child counts; see [Required facts](#required-facts).
 
 | Result field | Form IT-40 line | After which credits |
 |---|---|---|
-| `state_adjusted_gross_income` | Line 7, Indiana adjusted gross income | not a tax |
+| `state_adjusted_gross_income` | Line 7, Indiana adjusted gross income. The estimate reports zero for both income fields when exemptions exceed line 5, even though the signed difference is negative. | not a tax |
 | `state_taxable_income` | Line 7 as well: the state and county rates apply to it, and Indiana has no other taxable-income line | not a tax |
 | `state_total_tax` | Line 8 (state tax) plus line 9 (county tax, Schedule CT-40) | No credit reduces it. Indiana's nonrefundable credits are the Schedule 6 offset credits (line 13), none of which the inputs determine; the Schedule 5 credits (line 12) are refundable and are payments, not subtracted |
 
