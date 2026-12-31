@@ -270,6 +270,13 @@ Each appears in `result.assumptions` only where it can change the result.
   military pension, other), the political contribution and other credits, and
   other Oregon taxes.
 
+## Outside the state total in 2024 and 2025
+
+The result flags the kicker for 2025 because the estimate has no prior-year
+Oregon tax amount. See line 32 of [2025 OR-40](https://www.oregon.gov/dor/forms/FormsPubs/form-or-40_101-040_2025.pdf).
+The [2024 form](https://www.oregon.gov/dor/forms/FormsPubs/form-or-40_101-040_2024.pdf)
+uses that line for withholding.
+
 ## Known gaps
 
 Sizes are rough; the marginal rate is 4.75% to 9.9%.

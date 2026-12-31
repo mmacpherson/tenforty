@@ -221,6 +221,28 @@ NJ, NY, OH, OR and VA at full precision; OTS prints its bracket to 0.1%, so
 the two can differ in the last digit (NY 6.85% is 6.9 on OTS).
 
 
+### Reading the 2024 and 2025 assumptions
+
+Each record identifies a convention or an omission that can matter for
+this household. In a batch the records are JSON strings in each row's
+`assumptions` list. In particular:
+
+- A positive childless earned income credit can coexist with the age-65
+  standard deduction. When everyone who could pass the credit's age test
+  has the age box checked, the result names the January 1 birth date that
+  satisfies both tests. Check [2024 Publication 596](https://www.irs.gov/pub/irs-prior/p596--2024.pdf)
+  or [2025 Publication 596](https://www.irs.gov/pub/irs-prior/p596--2025.pdf),
+  Rule 11. Pass `eitc_eligible=False` if nobody meets the test.
+- Enter Schedule D gains and losses after any applicable carryover. Include
+  qualified dividends in ordinary dividends. The result flags an increase
+  to the ordinary amount or an omitted breakdown that affects taxable dividends.
+- Enter rental and other losses after applicable limits. A separate record
+  explains how passive rent, active business income and qualified pensions
+  enter the net investment income tax calculation when classification matters.
+- Check the business's own wages and property basis when the Form 8995-A
+  limitation reduces the deduction. Enter qualifying amounts with
+  `qbi_w2_wages` and `qbi_ubia`. Explicit zeros settle those questions.
+
 ## Marginal rates and solving for an input
 
 These functions exist only on the graph backend (2024–2025; see

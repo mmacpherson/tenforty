@@ -159,6 +159,15 @@ dividends). Tax-exempt interest on OTS is reported as
   the rest), use tax, school district tax and payments are raw graph inputs
   only.
 
+## Outside the state total in 2024 and 2025
+
+Wages, business profits or Ohio taxable income can also leave local tax
+to pay. The result flags municipal and school district income taxes separately
+from the state calculation. Check the [Ohio Finder](https://thefinder.tax.ohio.gov/)
+for the addresses involved and the SD 100 filing rules on pages 56–57 of
+the [2024 booklet](https://dam.assets.ohio.gov/image/upload/tax.ohio.gov/forms/ohio_individual/individual/2024/it1040-booklet.pdf)
+or [2025 booklet](https://dam.assets.ohio.gov/image/upload/tax.ohio.gov/forms/ohio_individual/individual/2025/it1040-booklet.pdf).
+
 ## Known gaps
 
 - **Filer someone can claim as a dependent**: the state's own rule for

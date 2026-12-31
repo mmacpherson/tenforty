@@ -1925,13 +1925,7 @@ def _separate_parent_records(
         or row.year not in (2024, 2025)
         or route is None
         or tax_input.eitc_eligible is False
-        or (
-            tax_input.eitc_eligible is None
-            and tax_input.num_eitc_children is None
-            and tax_input.apart_last_six_months is None
-            and tax_input.separation_agreement_or_decree is None
-            and tax_input.separate_homes_at_year_end is None
-        )
+        or not tax_input.eic_answers_supplied
     ):
         return []
     path = None
@@ -1993,6 +1987,7 @@ def recorded_assumptions(
     *,
     tax_input: TaxReturnInput | None = None,
     federal_eic: float | None = None,
+    figures: Mapping[str, float] | None = None,
 ) -> tuple[Assumption, ...]:
     """Every convention this engine applied to this return, ordered by id.
 
@@ -2117,6 +2112,20 @@ def recorded_assumptions(
     )
     records.extend(record for record in dependent_records if record is not None)
     records.extend(_facts.state_claimable_dependent_assumptions(row, inputs))
+    if row.year in (2024, 2025) and tax_input is not None and figures is not None:
+        from .return_notices import federal_notices, state_notices
+
+        records.extend(federal_notices(tax_input, itemizes, federal_eic, figures))
+        if row.state:
+            records.extend(
+                state_notices(
+                    row.state,
+                    tax_input,
+                    federal_eic,
+                    figures["state_taxable_income"],
+                    figures["federal_adjusted_gross_income"],
+                )
+            )
     return tuple(sorted(records, key=lambda record: record.id))
 
 
@@ -2207,6 +2216,7 @@ def _evaluate_with_engine(
                     result.federal_total_tax,
                     tax_input=tax_input,
                     federal_eic=result.federal_earned_income_credit,
+                    figures=vars(result),
                 )
             }
         )
@@ -3118,6 +3128,7 @@ def _evaluate_returns(
                                 output["federal_total_tax"],
                                 tax_input=validated_input,
                                 federal_eic=output["federal_earned_income_credit"],
+                                figures=output,
                             )
                         ]
                     }

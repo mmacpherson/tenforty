@@ -123,7 +123,8 @@ def test_archived_split_earner_returns_through_required_fact(
     )
     assert (result.state_taxable_income, result.state_total_tax) == (taxable, tax)
     assert [a.id for a in result.assumptions] == [
-        "federal.form_8959.line_1.w2_box_1_used_as_box_5"
+        "federal.form_8959.line_1.w2_box_1_used_as_box_5",
+        "oh.local_income_tax",
     ]
 
 
@@ -182,8 +183,8 @@ def test_real_fact_lowering_in_mixed_status_batches(
         [json.loads(item)["id"] for item in row]
         for row in frame["assumptions"].to_list()
     ] == [
-        ["federal.form_8959.line_1.w2_box_1_used_as_box_5"],
-        ["federal.form_8959.line_1.w2_box_1_used_as_box_5"],
+        ["federal.form_8959.line_1.w2_box_1_used_as_box_5", "oh.local_income_tax"],
+        ["federal.form_8959.line_1.w2_box_1_used_as_box_5", "oh.local_income_tax"],
     ]
 
 
