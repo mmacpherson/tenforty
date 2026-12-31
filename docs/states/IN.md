@@ -44,7 +44,7 @@ additional-exemption child counts; see [Required facts](#required-facts).
 
 | Result field | Form IT-40 line | After which credits |
 |---|---|---|
-| `state_adjusted_gross_income` | Line 7, Indiana adjusted gross income | not a tax |
+| `state_adjusted_gross_income` | Line 7, Indiana adjusted gross income. The estimate reports zero for both income fields when exemptions exceed line 5, even though the signed difference is negative. | not a tax |
 | `state_taxable_income` | Line 7 as well: the state and county rates apply to it, and Indiana has no other taxable-income line | not a tax |
 | `state_total_tax` | Line 8 (state tax) plus line 9 (county tax, Schedule CT-40) | No credit reduces it. Indiana's nonrefundable credits are the Schedule 6 offset credits (line 13), none of which the inputs determine; the Schedule 5 credits (line 12) are refundable and are payments, not subtracted |
 
