@@ -41,7 +41,12 @@ def _check_ots_files(names: list[str]) -> None:
 
 def check_archive(path: Path) -> None:
     """Require exactly the released JSON assets in the package, with no dev copies."""
+    dist_info = None
     if path.suffix == ".whl":
+        # Wheel filenames begin with distribution-version before the build or tags.
+        fields = path.stem.split("-", 2)
+        if len(fields) == 3:
+            dist_info = f"{fields[0]}-{fields[1]}.dist-info"
         with zipfile.ZipFile(path) as wheel:
             names = wheel.namelist()
         prefix = "tenforty/forms/"
@@ -61,9 +66,10 @@ def check_archive(path: Path) -> None:
     for name in names:
         member = PurePosixPath(name)
         parts = member.parts if path.suffix == ".whl" else member.parts[1:]
+        year_parts = parts[1:] if parts and parts[0] == dist_info else parts
         if (
             {"tenforty-spec", "development", "fixtures", "tests"}.intersection(parts)
-            or (name not in federal and any("2026" in part for part in parts))
+            or (name not in federal and any("2026" in part for part in year_parts))
             or (
                 name.endswith("/solver/development.rs")
                 and (path.suffix == ".whl" or "/".join(parts) != ADAPTER)
