@@ -9,6 +9,7 @@ from pathlib import Path
 import pytest
 
 from tenforty.backends.graph import GraphBackend
+from tenforty.form_manifest import manifest_years
 from tenforty.mappings import NATURAL_TO_NODES, STATE_FORM_NAMES
 from tenforty.models import OTSFilingStatus, OTSState, TaxReturnInput
 
@@ -53,7 +54,7 @@ def test_self_employment_input_discloses_the_joint_reading():
 
 def test_browser_contract_covers_the_declared_backend_surface():
     """Years, statuses, jurisdictions, and graph fingerprints stay explicit."""
-    assert CONTRACT["supported_years"] == list(GraphBackend.supported_years)
+    assert CONTRACT["supported_years"] == list(manifest_years())
     assert set(CONTRACT["filing_statuses"]) == set(FILING_STATUSES)
     assert set(CONTRACT["jurisdictions"]) == {
         "US",

@@ -5,17 +5,17 @@ from dataclasses import replace
 from pathlib import Path
 from typing import NoReturn
 
+from tenforty.federal.projection import _year
 from tests.development_runner import (
     DevelopmentRefusalError,
     _evaluate_prepared,
     _parse_amount,
 )
-from tests.fixtures.development_projection import (
+from tests.fixtures.ordinary_lines_2026 import STATUS
+from tests.fixtures.state_credit_projection import (
     SEPARATION_FIELDS,
-    _year,
     state_credit_projection,
 )
-from tests.fixtures.ordinary_lines_2026 import STATUS
 
 with (Path(__file__).parent / "states/ia-2026/districts.csv").open() as source:
     DISTRICTS = {
@@ -25,7 +25,7 @@ with (Path(__file__).parent / "states/ia-2026/districts.csv").open() as source:
 FEDERAL = set(
     """year filing_status num_dependents num_ctc_dependents num_eitc_children
 eitc_eligible filer_65_or_older spouse_65_or_older filer_blind spouse_blind
-w2_income taxable_interest tax_exempt_interest pensions taxable_pensions
+w2_income taxable_interest tax_exempt_interest short_term_capital_gains pensions taxable_pensions
 social_security_benefits lived_with_spouse standard_or_itemized
 federal_itemized state_and_local_taxes""".split()
 )
@@ -100,7 +100,7 @@ def evaluate_iowa(federal, facts):
     partner = taxable = 0
     unknown = False
     supplements = {}
-    addback = facts.get("addback", "IA_ADDBACK_FULL")
+    addback = facts.get("addback", "IA_ADDBACK_CAPPED")
     if addback not in ("IA_ADDBACK_FULL", "IA_ADDBACK_CAPPED"):
         _refuse("addback")
     capped = addback == "IA_ADDBACK_CAPPED"

@@ -23,9 +23,13 @@ from pydantic import (
     FiniteFloat,
     PrivateAttr,
     TypeAdapter,
+    ValidationError,
+    ValidatorFunctionWrapHandler,
     computed_field,
+    field_validator,
     model_validator,
 )
+from pydantic_core import PydanticKnownError
 
 from . import _ots_form_models
 
@@ -179,6 +183,12 @@ class OTSYear(Enum):
     YEAR_2023 = 2023
     YEAR_2024 = 2024
     YEAR_2025 = 2025
+
+
+class FederalYear(Enum):
+    """Graph-only federal years without an OTS return."""
+
+    YEAR_2026 = 2026
 
 
 class OTSFilingStatus(StrEnum):
@@ -551,12 +561,16 @@ def separate_parent_route(
 class TaxReturnInput(BaseModel):
     model_config = ConfigDict(allow_inf_nan=False)
 
+    _ordinary_before_lift: float | None = PrivateAttr(default=None)
     _ordinary_raised: bool = PrivateAttr(default=False)
     _state_facts: dict[str, object] = PrivateAttr(default_factory=dict)
     """The state facts active for this return (tenforty.state_facts), set by the
     public API after validation; read by the graph backend's fact lowerings."""
 
-    year: OTSYear = OTSYear.YEAR_2025
+    year: OTSYear | FederalYear = Field(
+        default=OTSYear.YEAR_2025,
+        description="Tax year 2018 through 2026. Every 2026 estimate is provisional pending final IRS guidance.",
+    )
     state: OTSState = OTSState.NONE
     filing_status: OTSFilingStatus = OTSFilingStatus.SINGLE
     num_dependents: int = Field(
@@ -570,7 +584,7 @@ class TaxReturnInput(BaseModel):
             "num_ctc_dependents) or gets the $500 credit for other dependents "
             "(Schedule 8812 lines 6-7). Both credits share the phase-out and the "
             "tax-liability limit, and together are federal_child_tax_credit (Form "
-            "1040 line 19). Applied for 2023 on the OTS backend and 2024-2025 on "
+            "1040 line 19). Applied for 2023 on the OTS backend and 2024-2026 on "
             "the graph backend; for 2018-2022 OTS reads the count but applies "
             "neither credit. Not modeled: the refundable additional child tax "
             "credit (a payment, not part of total tax) and the dependent care "
@@ -607,7 +621,7 @@ class TaxReturnInput(BaseModel):
             "How many of num_dependents are qualifying children for the federal "
             "child tax credit: under 17 at the end of the year, each with a valid "
             "SSN, and meeting the qualifying-child tests (Schedule 8812 line 4; "
-            "$2,000 each for 2024, $2,200 for 2025). Unset means every dependent "
+            "$2,000 each for 2024, $2,200 for 2025 and 2026). Unset means every dependent "
             "is one. Set it lower when some dependents only get the $500 credit "
             "for other dependents: children 17 or older (including students), "
             "dependents without an SSN valid for employment (e.g. with an ITIN or "
@@ -829,7 +843,7 @@ class TaxReturnInput(BaseModel):
             "Rate Gain Worksheet's netting of losses is not modeled. Other "
             "sources of 28% rate gain (the section 1202 exclusion, 1099-DIV "
             "box 2d, Schedule K-1, Form 2439) are not inputs. Computed by the "
-            "federal graph for 2024-2025 only: OTS refuses a positive amount in "
+            "federal graph for 2024-2026 only: OTS refuses a positive amount in "
             "every year (its Schedule D Tax Worksheet is wrong for it, or in "
             "2020-2021 has not been enabled). States do not "
             "apply their own treatment of collectibles; states that start from "
@@ -851,7 +865,7 @@ class TaxReturnInput(BaseModel):
             "the ordinary rates up to the top of the 24% bracket and at 25% "
             "above it, and at 25% on Form 6251 lines 35-37 for the AMT. The "
             "limits and refusals of collectibles_gain apply. Computed by the "
-            "federal graph for 2024-2025 only: OTS refuses a positive amount in "
+            "federal graph for 2024-2026 only: OTS refuses a positive amount in "
             "every year (it never computes the AMT's 25% tier, and before 2020 "
             "has no line for it)."
         ),
@@ -872,18 +886,29 @@ class TaxReturnInput(BaseModel):
             "The PA graph enters it the same way. On a Married/Joint return this "
             "household total is figured as one Schedule SE; pass "
             "filer_self_employment_income and spouse_self_employment_income "
-            "instead to figure one Schedule SE for each spouse (2024-2025, graph "
+            "instead to figure one Schedule SE for each spouse (2024-2026, graph "
             "backend), with which the PA graph also figures line 4 per spouse. "
             "A nonzero value cannot be combined with that pair."
         ),
     )
-    qbi_w2_wages: float = Field(default=0.0, ge=0.0)
-    qbi_ubia: float = Field(default=0.0, ge=0.0)
-    qbi_is_sstb: bool | None = None
+    qbi_w2_wages: float = Field(
+        default=0.0,
+        ge=0.0,
+        description="W-2 wages paid by the business for the qualified business income deduction.",
+    )
+    qbi_ubia: float = Field(
+        default=0.0,
+        ge=0.0,
+        description="Unadjusted basis immediately after acquisition of qualified business property.",
+    )
+    qbi_is_sstb: bool | None = Field(
+        default=None,
+        description="Is this a specified service trade or business? Give an explicit answer when positive business income above the threshold requires it.",
+    )
     rental_income: float = Field(
         default=0.0,
         description=(
-            "Net rental, royalty, patent and copyright income or loss. OTS PA "
+            "Net rental, royalty, patent and copyright income or loss. Enter only losses allowed this year after passive loss limits (Form 8582). OTS PA "
             "enters it on PA-40 line 6: a line 6 loss is reported and offsets "
             "no other income, and on a joint return the household total is "
             "taken, so one spouse's loss is netted against the other's income, "
@@ -895,7 +920,7 @@ class TaxReturnInput(BaseModel):
     schedule_1_income: float = Field(
         default=0.0,
         description=(
-            "Other income (federal Schedule 1 line 8z). The PA graph requires "
+            "Other income (federal Schedule 1 line 8z). No input applies the qualified business income deduction to S corporation or partnership income on Schedule K-1. The PA graph requires "
             "state_facts.PA.taxable_other_income, the PA-taxable part, when "
             "this is nonzero: PA classifies such income by source "
             "(compensation, gambling and lottery winnings, or not taxable), "
@@ -976,13 +1001,13 @@ class TaxReturnInput(BaseModel):
         default=0.0,
         ge=0.0,
         description=(
-            "Qualified tips already included in w2_income (W-2 box 7), for the 2025 "
+            "Qualified tips already included in w2_income (W-2 box 7), for the 2025 and 2026 "
             "Schedule 1-A Part II deduction: up to $25,000, reduced by $100 per whole "
             "$1,000 of modified AGI over $150,000 ($300,000 married filing jointly); "
             "married filing separately cannot claim it. The deduction enters Form "
             "1040 line 13b, below AGI, with the standard or itemized deduction. "
             "Eligibility (a listed tipped occupation, valid SSN, not an SSTB) is the "
-            "caller's fact. Self-employed tips are not modeled. 2025 only; a nonzero "
+            "caller's fact. Self-employed tips are not modeled. 2025 and 2026. A nonzero "
             "value for an earlier year raises ValueError."
         ),
     )
@@ -992,10 +1017,10 @@ class TaxReturnInput(BaseModel):
         description=(
             "Qualified overtime compensation already included in w2_income: the FLSA "
             "section 7 premium above the regular rate, not the whole overtime pay. "
-            "For the 2025 Schedule 1-A Part III deduction: up to $12,500 ($25,000 "
+            "For the 2025 and 2026 Schedule 1-A Part III deduction: up to $12,500 ($25,000 "
             "married filing jointly), reduced by $100 per whole $1,000 of modified "
             "AGI over $150,000 ($300,000 MFJ); married filing separately cannot "
-            "claim it. Enters Form 1040 line 13b. 2025 only; a nonzero value for an "
+            "claim it. Enters Form 1040 line 13b. 2025 and 2026. A nonzero value for an "
             "earlier year raises ValueError."
         ),
     )
@@ -1006,10 +1031,10 @@ class TaxReturnInput(BaseModel):
             "Qualified passenger vehicle loan interest paid (Schedule 1-A line 23, "
             "the column (iii) total: loans after 2024 for a new, US-assembled "
             "personal-use vehicle, net of any interest deducted on Schedule C, E or "
-            "F). For the 2025 Schedule 1-A Part IV deduction: up to $10,000, reduced "
+            "F). For the 2025 and 2026 Schedule 1-A Part IV deduction: up to $10,000, reduced "
             "by $200 per $1,000 (or part of $1,000) of modified AGI over $100,000 "
             "($200,000 married filing jointly). Married filing separately may claim "
-            "it. Enters Form 1040 line 13b. 2025 only; a nonzero value for an "
+            "it. Enters Form 1040 line 13b. 2025 and 2026. A nonzero value for an "
             "earlier year raises ValueError."
         ),
     )
@@ -1017,11 +1042,11 @@ class TaxReturnInput(BaseModel):
         default=False,
         description=(
             "The filer was 65 or older at the end of the year (born before January "
-            "2, 1960 for 2024; January 2, 1961 for 2025). Adds the additional "
+            "2, 1960 for 2024; January 2, 1961 for 2025, January 2, 1962 for 2026). Adds the additional "
             "standard deduction for age ($1,950 Single or Head of household / $1,550 "
             "married filing jointly or separately or qualifying surviving spouse "
             "for 2024; $2,000 / $1,600 for 2025; OTS applies its own year's chart for "
-            "2018-2023) and, for 2025, the Schedule 1-A senior "
+            "2018-2023) and, for 2025 and 2026, the Schedule 1-A senior "
             "deduction: $6,000 reduced by 6% of modified AGI over $75,000 ($150,000 "
             "married filing jointly), not for married filing separately. The senior "
             "deduction assumes a valid Social Security number for each person claiming it. "
@@ -1041,7 +1066,7 @@ class TaxReturnInput(BaseModel):
         description=(
             "The spouse was 65 or older at the end of the year (see "
             "filer_65_or_older). Married filing jointly: adds the spouse's "
-            "additional standard deduction and, for 2025, the spouse's senior "
+            "additional standard deduction and, for 2025 and 2026, the spouse's senior "
             "deduction. Married filing separately: adds only the spouse's additional "
             "standard deduction, which the IRS allows when the spouse had no income, "
             "is not filing and cannot be claimed as a dependent; the senior "
@@ -1064,7 +1089,7 @@ class TaxReturnInput(BaseModel):
             "as filer_65_or_older ($1,950 Single or Head of household / $1,550 "
             "married filing jointly or separately or qualifying surviving spouse "
             "for 2024; $2,000 / $1,600 for 2025; OTS applies its own year's chart "
-            "for 2018-2023). It does not earn the 2025 Schedule 1-A senior "
+            "for 2018-2023). It does not earn the 2025 and 2026 Schedule 1-A senior "
             "deduction, which is for age only. A filer who can be claimed as a "
             "dependent takes the box on line 4b of the Standard Deduction "
             "Worksheet for Dependents (see filer_claimable_as_dependent). "
@@ -1112,7 +1137,7 @@ class TaxReturnInput(BaseModel):
             "Schedule 1 line 3 and the state returns included, takes the sum. "
             "Form 8995 lists the two businesses and subtracts each spouse's "
             "deductible half of self-employment tax from that spouse's business. "
-            "Graph backend, 2024-2025 only; OTS refuses it. None: not supplied."
+            "Graph backend, 2024-2026 only; OTS refuses it. None: not supplied."
         ),
     )
     spouse_self_employment_income: float | None = Field(
@@ -1159,7 +1184,7 @@ class TaxReturnInput(BaseModel):
             "the public inputs, w2_income plus self_employment_income less half "
             "the self-employment tax. Itemizing under standard_or_itemized='Auto' "
             "compares Schedule A with the limited amount. Applied on the graph "
-            "for 2024-2025. OTS has no such worksheet: an OTS return (2018-2023) "
+            "for 2024-2026. OTS has no such worksheet: an OTS return (2018-2023) "
             "is refused with UnsupportedInputError where the worksheet would "
             "lower the deduction (w2_income, plus any self-employment loss, plus "
             "the add-on below the basic amount) and computed otherwise, since the "
@@ -1209,8 +1234,8 @@ class TaxReturnInput(BaseModel):
             "the lump-sum election for benefits for an earlier year (line 6c), "
             "and Forms 2555, 4563 or 8815, excluded adoption benefits or "
             "Puerto Rico income, which need Pub. 915's worksheet; see "
-            "docs/coverage.md. Graph backend, 2024-2025; OTS refuses a nonzero "
-            "value. The AZ, CA, IL, IN, ME, NC, NY, OH, OR and VA graphs subtract "
+            "docs/coverage.md. Graph backend, 2024-2026; OTS refuses a nonzero "
+            "value. For 2024 and 2025 the AZ, CA, IL, IN, ME, NC, NY, OH, OR and VA graphs subtract "
             "the federal taxable amount on line 6b. Enter benefits only once."
         ),
     )
@@ -1221,7 +1246,7 @@ class TaxReturnInput(BaseModel):
             "Total IRA distributions, Form 1099-R box 1 (Form 1040 line 4a). "
             "A positive amount requires taxable_ira_distributions; tenforty "
             "never assumes a distribution is fully taxable. Graph backend, "
-            "2024-2025; OTS refuses a nonzero value."
+            "2024-2026; OTS refuses a nonzero value."
         ),
     )
     taxable_ira_distributions: float | None = Field(
@@ -1245,7 +1270,7 @@ class TaxReturnInput(BaseModel):
         description=(
             "Total pension and annuity payments, Form 1099-R box 1 (Form 1040 "
             "line 5a). A positive amount requires taxable_pensions. Graph "
-            "backend, 2024-2025; OTS refuses a nonzero value."
+            "backend, 2024-2026; OTS refuses a nonzero value."
         ),
     )
     taxable_pensions: float | None = Field(
@@ -1269,7 +1294,7 @@ class TaxReturnInput(BaseModel):
             "contributions to a governmental unemployment program (Schedule 1 "
             "line 7). Do not also include it in schedule_1_income: tenforty "
             "cannot tell the two apart and would count it twice. Graph backend, "
-            "2024-2025; OTS refuses a nonzero value."
+            "2024-2026; OTS refuses a nonzero value."
         ),
     )
     lived_with_spouse: bool | None = Field(
@@ -1583,6 +1608,19 @@ class TaxReturnInput(BaseModel):
             return 0.0
         return self.federal_itemized.amt
 
+    @field_validator("year", mode="wrap")
+    @classmethod
+    def validate_year(
+        cls, value: object, handler: ValidatorFunctionWrapHandler
+    ) -> OTSYear | FederalYear:
+        """Keep a single public year error across the two year enums."""
+        try:
+            return handler(value)
+        except ValidationError:
+            years = [str(year.value) for year in (*OTSYear, *FederalYear)]
+            expected = f"{', '.join(years[:-1])} or {years[-1]}"
+            raise PydanticKnownError("enum", {"expected": expected}) from None
+
     @model_validator(mode="after")
     def refuse_two_itemized_representations(self) -> "TaxReturnInput":
         """One authoritative amount: federal_itemized or the legacy scalar."""
@@ -1826,6 +1864,8 @@ class TaxReturnInput(BaseModel):
         # qualified dividends is specified, ordinary dividends would be zero,
         # and that will give an incorrect result.
         if self.qualified_dividends > self.ordinary_dividends:
+            if self.year.value == 2026:
+                self._ordinary_before_lift = self.ordinary_dividends
             self._ordinary_raised = True
             self.ordinary_dividends = self.qualified_dividends
         return self
@@ -2040,8 +2080,32 @@ class Assumption(BaseModel):
         return cls.model_validate_json(encoded)
 
 
+class ProvisionalRateWarning(UserWarning):
+    """A planning rate depends on draft IRS guidance."""
+
+
+class MarginalRateResult(BaseModel):
+    """One planning rate and the records for its return and direction."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+    rate: float
+    assumptions: tuple[Assumption, ...]
+
+
+class MarginalRatesResult(BaseModel):
+    """Planning rates and the union of records for all available directions."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+    rates: dict[str, float | None]
+    assumptions: tuple[Assumption, ...]
+
+
 class SolveResult(BaseModel):
     """What ``solve_for_income(..., on_step="closer")`` found, with its miss.
+
+    For 2026, the tolerance and residual use the shortest round-trip
+    decimals of the public output and target. Neighbours are adjacent cents.
+    The exact arithmetic description below applies to 2024 and 2025.
 
     ``value`` is the input; ``output_value`` is the output public evaluation
     reports at it, and ``residual`` is that output minus ``target`` (the
@@ -2064,6 +2128,33 @@ class SolveResult(BaseModel):
     residual: FiniteFloat
     hit: bool
     step: tuple[tuple[FiniteFloat, FiniteFloat], tuple[FiniteFloat, FiniteFloat]] | None
+
+
+class ProvisionalSolveWarning(UserWarning):
+    """A whole-cent solve depends on draft IRS guidance."""
+
+
+class RefusedTrial(BaseModel):
+    """A sampled income that supplied no output to the search."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+    axis: str
+    income: float
+    code: str | None
+    identifier: str | None
+
+
+class ProvisionalSolveResult(SolveResult):
+    """Public 2026 evaluation at the selected income and both sides of a step."""
+
+    assumptions: tuple[Assumption, ...]
+    step_assumptions: tuple[tuple[Assumption, ...], tuple[Assumption, ...]] | None
+    axis: str
+    output: str
+    search_range: tuple[float, float]
+    sampled: tuple[float, ...]
+    refusals: tuple[RefusedTrial, ...]
+    guidance: str
 
 
 class InterpretedTaxReturn(BaseModel):

@@ -19,7 +19,7 @@ from typing import Any, Literal, ParamSpec, TypeVar
 
 import dotenv
 import polars as pl
-from pydantic import TypeAdapter
+from pydantic import TypeAdapter, ValidationError
 
 from . import state_facts as _facts
 from ._ots_catalog import ots_catalog
@@ -41,6 +41,8 @@ from .models import (
     FederalItemized,
     InterpretedTaxReturn,
     LegacyItemizedDeductionsWarning,
+    MarginalRateResult,
+    MarginalRatesResult,
     OTSDeductionType,
     OTSErrorPolicy,
     OTSField,
@@ -2128,7 +2130,11 @@ def recorded_assumptions(
     if row.year in (2024, 2025) and tax_input is not None and figures is not None:
         from .return_notices import federal_notices, state_notices
 
-        records.extend(federal_notices(tax_input, itemizes, federal_eic, figures))
+        records.extend(
+            federal_notices(
+                tax_input, itemizes, federal_eic, figures, graph=engine == "graph"
+            )
+        )
         if row.state:
             records.extend(
                 state_notices(
@@ -2374,6 +2380,19 @@ def evaluate_return(
 ) -> InterpretedTaxReturn:
     """Calculate an estimated tax return based on the provided parameters.
 
+    Every 2026 estimate is provisional pending verification against final
+    IRS instructions. The assumptions include one federal.provisional record
+    per applicable check, including Form 1040 line 16 (November 24, 2026).
+    Read each record in ``result.assumptions``.
+
+    Federal 2026 estimate refusals use ``UnsupportedReturnError.code``.
+    ``federal_missing_fact`` means a missing fact the caller can supply using
+    the argument named by ``identifier``. ``federal_pending_guidance`` means
+    waiting on final official guidance. ``federal_out_of_scope`` means
+    outside this estimate's scope. For 2026, AK, FL, NV, SD, TN, TX, WA and
+    WY have state estimates. Other states raise ``state_year_unavailable``
+    with the state code in ``identifier``, even with ``allow_unvalidated``.
+
     See ``tenforty.guide(year=2025)`` for a federal checklist and example.
     Add ``state="IN"`` to the guide for Indiana facts.
 
@@ -2468,6 +2487,14 @@ def _evaluate_return(
     state_facts: StateFactsArgument,
 ) -> InterpretedTaxReturn:
     """Evaluate one return on the engine ``route`` selects for its year and state."""
+    if getattr(year, "value", year) == 2026:
+        engine = route(year, state)
+        _require_available(engine, [(year, state)])
+        from .backends.graph import GraphBackend
+        from .federal.projection import scalar_arguments
+
+        warn_legacy_itemized([itemized_deductions], stacklevel=4)
+        return GraphBackend()._federal_estimate(scalar_arguments(locals(), supplied))
     policy = validate_on_error(on_error)
     models = _facts.normalize(state_facts)
     warn_legacy_itemized([itemized_deductions], stacklevel=4)
@@ -2612,6 +2639,19 @@ def evaluate_returns(
 ) -> pl.DataFrame:
     """Evaluate tax returns for a grid (cross) or aligned samples (zip) of inputs.
 
+    Every 2026 estimate is provisional pending verification against final
+    IRS instructions. The assumptions include one federal.provisional record
+    per applicable check, including Form 1040 line 16 (November 24, 2026).
+    Each batch row carries its records as JSON strings in ``assumptions``.
+
+    Federal 2026 estimate refusals use ``UnsupportedReturnError.code``.
+    ``federal_missing_fact`` means a missing fact the caller can supply using
+    the argument named by ``identifier``. ``federal_pending_guidance`` means
+    waiting on final official guidance. ``federal_out_of_scope`` means
+    outside this estimate's scope. For 2026, AK, FL, NV, SD, TN, TX, WA and
+    WY have state estimates. Other states raise ``state_year_unavailable``
+    with the state code in ``identifier``, even with ``allow_unvalidated``.
+
     Pass ``mode="cross"`` (default) for Cartesian product or ``mode="zip"``
     for element-wise evaluation with scalar broadcasting. ``backend`` is chosen
     as in ``evaluate_return``: "ots" or "graph" forces one engine, and
@@ -2619,6 +2659,14 @@ def evaluate_returns(
     "ots" for 2024 or later refuses the whole batch, as in ``evaluate_return``.
     ``allow_unvalidated`` is as in ``evaluate_return``. Every row is routed
     before any is evaluated, so one refused row refuses the whole batch.
+
+    For 2026 federal estimate refusals, the first error also lists all
+    refusing positions in ``details["refusals"]``, in original order. Each
+    entry has ``row_index`` (zero-based), ``code`` and ``identifier``. For
+    example, in zip mode collect ``{r["row_index"] for r in
+    error.details["refusals"]}`` and correct or omit those rows before
+    retrying. A 2026 row validation or routing error carries its own
+    code and zero-based details["row_index"] and stops the batch.
 
     Example:
     -------
@@ -2642,6 +2690,14 @@ def evaluate_returns(
     arguments = dict(locals())
     route = _choice_route(arguments.pop("backend"), arguments.pop("allow_unvalidated"))
     return _evaluate_returns(route, **arguments)
+
+
+def _indexed_validation(error: ValidationError, index: int) -> ValidationError:
+    errors = error.errors(include_url=False)
+    indexed = ValidationError.from_exception_data(f"Row {index}: {error.title}", errors)
+    indexed.code = errors[0]["type"]
+    indexed.details = {"row_index": index}
+    return indexed
 
 
 def _evaluate_returns(
@@ -2712,13 +2768,94 @@ def _evaluate_returns(
     def ensure_list(x):
         return x if isinstance(x, list) else [x]
 
-    FINITE_FLOAT_COLUMNS.validate_python(
-        {name: ensure_list(arguments[name]) for name in TAX_RETURN_FLOAT_FIELDS}
-    )
-    federal_itemized_values = [
-        _FEDERAL_ITEMIZED.validate_python(value)
-        for value in ensure_list(federal_itemized)
+    parameter_names = [
+        "year",
+        "state",
+        "filing_status",
+        "num_dependents",
+        "dependent_exemptions",
+        "standard_or_itemized",
+        "w2_income",
+        "taxable_interest",
+        "qualified_dividends",
+        "ordinary_dividends",
+        "short_term_capital_gains",
+        "long_term_capital_gains",
+        "self_employment_income",
+        "qbi_w2_wages",
+        "qbi_ubia",
+        "qbi_is_sstb",
+        "rental_income",
+        "schedule_1_income",
+        "itemized_deductions",
+        "state_adjustment",
+        "incentive_stock_option_gains",
+        "state_and_local_taxes",
+        "qualified_tips",
+        "qualified_overtime",
+        "vehicle_loan_interest",
+        "filer_65_or_older",
+        "spouse_65_or_older",
+        "filer_blind",
+        "spouse_blind",
+        "filer_self_employment_income",
+        "spouse_self_employment_income",
+        "filer_social_security_wages",
+        "spouse_social_security_wages",
+        "collectibles_gain",
+        "unrecaptured_section_1250_gain",
+        "filer_claimable_as_dependent",
+        "spouse_claimable_as_dependent",
+        "social_security_benefits",
+        "ira_distributions",
+        "taxable_ira_distributions",
+        "pensions",
+        "taxable_pensions",
+        "unemployment_compensation",
+        "apart_last_six_months",
+        "separation_agreement_or_decree",
+        "separate_homes_at_year_end",
+        "lived_with_spouse",
+        "num_ctc_dependents",
+        "tax_exempt_interest",
+        "num_eitc_children",
+        "eitc_eligible",
+        "federal_itemized",
     ]
+    years = [getattr(y, "value", y) for y in ensure_list(year)]
+
+    def locate_invalid_cell(error, column, index):
+        # The first occurrence of a bad cell in product order follows
+        # every combination of the axes to its right.
+        if (
+            not years
+            or years[
+                index if mode == "zip" and len(years) > 1 and index < len(years) else 0
+            ]
+            != 2026
+        ):
+            return
+        if mode == "cross":
+            index *= math.prod(
+                len(ensure_list(arguments[name]))
+                for name in parameter_names[parameter_names.index(column) + 1 :]
+            )
+        raise _indexed_validation(error, index) from error
+
+    try:
+        FINITE_FLOAT_COLUMNS.validate_python(
+            {name: ensure_list(arguments[name]) for name in TAX_RETURN_FLOAT_FIELDS}
+        )
+    except ValidationError as error:
+        locate_invalid_cell(error, *error.errors()[0]["loc"][:2])
+        raise
+    federal_itemized_values = []
+    for index, value in enumerate(ensure_list(federal_itemized)):
+        try:
+            federal_itemized_values.append(_FEDERAL_ITEMIZED.validate_python(value))
+        except ValidationError as error:
+            locate_invalid_cell(error, "federal_itemized", index)
+            raise
     legacy_values = ensure_list(itemized_deductions)
     if any(value is not None for value in federal_itemized_values) and any(
         value != 0 for value in legacy_values
@@ -2730,7 +2867,6 @@ def _evaluate_returns(
         )
     warn_legacy_itemized(legacy_values, stacklevel=4)
 
-    years = [getattr(y, "value", y) for y in ensure_list(year)]
     states_of_residence = ensure_list(state)
     filing_statuses = ensure_list(filing_status)
     nums_dependents = ensure_list(num_dependents)
@@ -2921,60 +3057,6 @@ def _evaluate_returns(
         eitc_eligibles = broadcast(eitc_eligibles)
         federal_itemized_values = broadcast(federal_itemized_values)
 
-    parameter_names = [
-        "year",
-        "state",
-        "filing_status",
-        "num_dependents",
-        "dependent_exemptions",
-        "standard_or_itemized",
-        "w2_income",
-        "taxable_interest",
-        "qualified_dividends",
-        "ordinary_dividends",
-        "short_term_capital_gains",
-        "long_term_capital_gains",
-        "self_employment_income",
-        "qbi_w2_wages",
-        "qbi_ubia",
-        "qbi_is_sstb",
-        "rental_income",
-        "schedule_1_income",
-        "itemized_deductions",
-        "state_adjustment",
-        "incentive_stock_option_gains",
-        "state_and_local_taxes",
-        "qualified_tips",
-        "qualified_overtime",
-        "vehicle_loan_interest",
-        "filer_65_or_older",
-        "spouse_65_or_older",
-        "filer_blind",
-        "spouse_blind",
-        "filer_self_employment_income",
-        "spouse_self_employment_income",
-        "filer_social_security_wages",
-        "spouse_social_security_wages",
-        "collectibles_gain",
-        "unrecaptured_section_1250_gain",
-        "filer_claimable_as_dependent",
-        "spouse_claimable_as_dependent",
-        "social_security_benefits",
-        "ira_distributions",
-        "taxable_ira_distributions",
-        "pensions",
-        "taxable_pensions",
-        "unemployment_compensation",
-        "apart_last_six_months",
-        "separation_agreement_or_decree",
-        "separate_homes_at_year_end",
-        "lived_with_spouse",
-        "num_ctc_dependents",
-        "tax_exempt_interest",
-        "num_eitc_children",
-        "eitc_eligible",
-        "federal_itemized",
-    ]
     all_vals = [
         years,
         states_of_residence,
@@ -3043,17 +3125,41 @@ def _evaluate_returns(
         request_rows = list(
             zip(years, states_of_residence, filing_statuses, strict=True)
         )
-    fact_rows = [
-        _facts.fact_row(row_year, row_state, row_status, None)
-        for row_year, row_state, row_status in request_rows
-    ]
+    stride = math.prod(len(values) for values in all_vals[3:]) if mode == "cross" else 1
+    fact_rows = []
+    for position, (row_year, row_state, row_status) in enumerate(request_rows):
+        try:
+            fact_rows.append(_facts.fact_row(row_year, row_state, row_status, None))
+        except ValueError as error:
+            if row_year == 2026:
+                index = position * stride
+                error.args = (f"Row {index}: {error}",)
+                error.code = "invalid_input"
+                error.details = {"row_index": index}
+            raise
     _facts.check_projection(models, fact_rows)
 
     if mode == "cross":
         groups = list(itertools.product(years, states_of_residence))
     else:
         groups = list(zip(years, states_of_residence, strict=True))
-    engines = {group: route(*group) for group in dict.fromkeys(groups)}
+    engines = {}
+    for position, group in enumerate(groups):
+        if group in engines:
+            continue
+        try:
+            engines[group] = route(*group)
+        except ValueError as error:
+            if group[0] == 2026:
+                index = (
+                    position * stride * len(filing_statuses)
+                    if mode == "cross"
+                    else position
+                )
+                error.args = (f"Row {index}: {error}",)
+                error.code = getattr(error, "code", None) or "invalid_input"
+                error.details = {**getattr(error, "details", {}), "row_index": index}
+            raise
     _check_routed_facts(
         models,
         [
@@ -3084,24 +3190,51 @@ def _evaluate_returns(
             ]
             for group, indices in zip_groups.items()
         }
+    federal_rows = []
     if mode == "cross":
         row_indices = {}
         offset = 0
         for group in groups:
             size = len(group_params[group])
             row_indices.setdefault(group, range(offset, offset + size))
+            if group[0] == 2026:
+                # A repeated year/state axis contributes a fresh block of positions.
+                federal_rows.extend(enumerate(group_params[group], offset))
             offset += size
     else:
         row_indices = zip_groups
-    validated_groups = _preflight(group_params, engines, models, row_indices, supplied)
+        for group, indices in zip_groups.items():
+            if group[0] == 2026:
+                federal_rows.extend(zip(indices, group_params[group], strict=True))
+        federal_rows.sort(key=lambda pair: pair[0])
 
-    def evaluate_group(group: tuple) -> list[dict]:
+    validated_groups = _preflight(group_params, engines, models, row_indices, supplied)
+    projections = {}
+    if federal_rows:
+        from .federal.projection import projected_rows
+
+        projections = projected_rows(federal_rows, supplied)
+
+    def evaluate_group(group: tuple, start: int | None = None) -> list[dict]:
         rows = group_params[group]
-        validated_rows = validated_groups[group]
         engine = engines[group]
         row_facts = [_row_fact_rows(params, engine) for params in rows]
         evaluated = None
-        if engine == "graph":
+        if group[0] == 2026:
+            positions = (
+                row_indices[group] if start is None else range(start, start + len(rows))
+            )
+            evaluated = [
+                params
+                | result.model_dump(exclude={"assumptions"})
+                | {"assumptions": [record.to_json() for record in result.assumptions]}
+                for params, result in zip(
+                    rows,
+                    (projections[i] for i in positions),
+                    strict=True,
+                )
+            ]
+        elif engine == "graph":
             active_facts = [
                 _facts.active_facts(models.get(row.state or ""), row)
                 for row in row_facts
@@ -3135,7 +3268,7 @@ def _evaluate_returns(
                     }
                     for params, validated_input, output, row, facts in zip(
                         rows,
-                        validated_rows,
+                        validated_groups[group],
                         outputs,
                         row_facts,
                         active_facts,
@@ -3152,7 +3285,9 @@ def _evaluate_returns(
         ]
 
     if mode == "cross":
-        results = [row for group in groups for row in evaluate_group(group)]
+        results = []
+        for group in groups:
+            results.extend(evaluate_group(group, len(results)))
     else:
         results_indexed: list[dict | None] = [None] * n
         for group, indices in zip_groups.items():
@@ -3178,15 +3313,11 @@ def _preflight(
     row_indices: dict,
     supplied: frozenset[str] | None = None,
 ) -> dict[tuple, list[TaxReturnInput]]:
-    """Refuse the whole batch before any return is computed.
-
-    Every row is validated first, then each graph group's inputs are checked
-    with the same support rule graph applies when it evaluates, so a refusal in
-    a later group cannot follow, or be masked by, an earlier group's work.
-    """
+    """Preflight legacy routes. The 2026 projection validates its own rows."""
     validated = {
         group: [_batch_row(params, supplied) for params in rows]
         for group, rows in group_params.items()
+        if group[0] != 2026
     }
     for group, tax_inputs in validated.items():
         for index, tax_input in zip(row_indices[group], tax_inputs, strict=True):
@@ -3199,7 +3330,7 @@ def _preflight(
         (
             (index, tax_input)
             for group, tax_inputs in validated.items()
-            if engines[group] == "graph"
+            if engines[group] == "graph" and group[0] != 2026
             for index, tax_input in zip(row_indices[group], tax_inputs, strict=True)
         ),
         key=lambda row: row[0],
@@ -3512,7 +3643,7 @@ def _graph_facts(
     tax_input: TaxReturnInput,
     state_facts: StateFactsArgument,
     allow_unvalidated: bool,
-) -> None:
+) -> _facts.FactRow:
     """Route a graph-only call and apply its state facts, held fixed throughout.
 
     A state return outside graph scope is refused unless ``allow_unvalidated``.
@@ -3530,6 +3661,7 @@ def _graph_facts(
     row = replace(row, engine="graph")
     _check_routed_facts(models, [row])
     _attach_facts(tax_input, models, row)
+    return row
 
 
 def _require_form_8995_at(tax_input: TaxReturnInput) -> None:
@@ -3543,6 +3675,91 @@ def _require_form_8995_at(tax_input: TaxReturnInput) -> None:
     GraphBackend().evaluate(tax_input, allow_unvalidated=True)
 
 
+def _recorded_rate(backend, tax_input, row, output, wrt=None):
+    """Read released conventions and rates from the same bound exact evaluator."""
+    evaluator, _ = backend._create_evaluator(tax_input)
+    result = backend._evaluate_point(tax_input, evaluator)
+    records = recorded_assumptions(
+        tax_input.itemized_deductions,
+        "graph",
+        row,
+        result._federal_itemizes,
+        tax_input.model_dump(),
+        tax_input._state_facts,
+        result._reported_lines,
+        _present_inputs(tax_input),
+        result._net_qbi,
+        result.federal_total_tax,
+        tax_input=tax_input,
+        federal_eic=result.federal_earned_income_credit,
+        figures=vars(result),
+    )
+    from .return_notices import gross_rate_notices
+
+    if wrt is None:
+        rates = backend._gradients_at(tax_input, evaluator, output)
+        axes = [
+            name
+            for name, rate in rates.items()
+            if rate == 0 and getattr(tax_input, name, None)
+        ]
+        return MarginalRatesResult(
+            rates=rates,
+            assumptions=tuple(
+                sorted((*records, *gross_rate_notices(axes)), key=lambda r: r.id)
+            ),
+        )
+    records = tuple(sorted((*records, *gross_rate_notices([wrt])), key=lambda r: r.id))
+    return MarginalRateResult(
+        rate=backend._gradient_at(tax_input, evaluator, output, wrt),
+        assumptions=records,
+    )
+
+
+def _route_federal_rate(function):
+    """Bind before defaults so an omitted business type stays distinguishable."""
+    original = inspect.signature(function)
+    signature = original.replace(
+        parameters=[
+            value for name, value in original.parameters.items() if name != "_supplied"
+        ]
+    )
+
+    @functools.wraps(function)
+    def dispatch(*args, **kwargs):
+        if type(kwargs.get("with_assumptions", False)) is not bool:
+            raise TypeError("with_assumptions must be a boolean")
+        year = args[0] if args else kwargs.get("year")
+        if getattr(year, "value", year) != 2026:
+            return function(
+                *args,
+                _supplied=frozenset(signature.bind(*args, **kwargs).arguments),
+                **kwargs,
+            )
+        bound = signature.bind(*args, **kwargs)
+        values = dict(bound.arguments)
+        values["year"] = 2026
+        state = values.get("state")
+        _choice_route("graph", values.get("allow_unvalidated", False))(year, state)
+        _require_available("graph", [(year, state)])
+        warn_legacy_itemized([values.get("itemized_deductions", 0)])
+        from .federal.projection import (
+            projected_marginal_rate,
+            projected_marginal_rates,
+        )
+
+        call = (
+            projected_marginal_rate
+            if "wrt" in signature.parameters
+            else projected_marginal_rates
+        )
+        return call(**values)
+
+    dispatch.__signature__ = signature
+    return dispatch
+
+
+@_route_federal_rate
 def marginal_rate(
     year: int = 2025,
     state: str | None = None,
@@ -3601,8 +3818,28 @@ def marginal_rate(
     allow_unvalidated: bool = False,
     wrt: str = "w2_income",
     output: str = "total_tax",
-) -> float:
-    """Compute marginal tax rate via autodiff (graph backend only).
+    with_assumptions: bool = False,
+    _supplied: frozenset[str] | None = None,
+) -> float | MarginalRateResult:
+    """Compute a planning rate or a MarginalRateResult with .rate.
+
+    Pass ``with_assumptions=True`` for the rate result with ``assumptions``.
+    The gross axes ira_distributions and pensions hold taxable amounts
+    fixed. Use taxable_ira_distributions or taxable_pensions for taxable income.
+    Otherwise a 2026 call emits one ``ProvisionalRateWarning`` because the
+    estimate uses draft IRS guidance. The detailed records include draft
+    worksheets reached only by a supported increasing direction.
+    For 2026, increasing gross IRA or pension income holds the taxable
+    part fixed. At full taxability, including zero gross, increasing the
+    taxable part raises gross by the same amount.
+
+    Federal 2026 estimate refusals use ``UnsupportedReturnError.code``.
+    ``federal_missing_fact`` means a missing fact the caller can supply using
+    the argument named by ``identifier``. ``federal_pending_guidance`` means
+    waiting on final official guidance. ``federal_out_of_scope`` means
+    outside this estimate's scope. For 2026, AK, FL, NV, SD, TN, TX, WA and
+    WY have state estimates. Other states raise ``state_year_unavailable``
+    with the state code in ``identifier``, even with ``allow_unvalidated``.
 
     The exact graph follows an increase in `wrt` and rounds the planning
     slope of `output` to a float once. At a smooth point this gives the
@@ -3679,11 +3916,16 @@ def marginal_rate(
 
     from .backends import require_available
 
-    _graph_facts(tax_input, state_facts, allow_unvalidated)
+    if with_assumptions and _supplied is not None:
+        tax_input = with_fields_set(tax_input, _supplied)
+    row = _graph_facts(tax_input, state_facts, allow_unvalidated)
     backend = require_available("graph")
-    _require_form_8995_at(tax_input)
+    if not with_assumptions:
+        _require_form_8995_at(tax_input)
 
     _require_differentiable(tax_input, wrt)
+    if with_assumptions:
+        return _recorded_rate(backend, tax_input, row, output, wrt)
     result = backend.gradient(tax_input, output, wrt, allow_unvalidated=True)
     if result is None:
         raise RuntimeError("Graph backend does not support autodiff")
@@ -3691,6 +3933,7 @@ def marginal_rate(
     return result
 
 
+@_route_federal_rate
 def marginal_rates(
     year: int = 2025,
     state: str | None = None,
@@ -3748,8 +3991,28 @@ def marginal_rates(
     state_facts: StateFactsArgument = None,
     allow_unvalidated: bool = False,
     output: str = "total_tax",
-) -> dict[str, float | None]:
-    """Compute marginal rates for every continuous public input.
+    with_assumptions: bool = False,
+    _supplied: frozenset[str] | None = None,
+) -> dict[str, float | None] | MarginalRatesResult:
+    """Compute planning rates or a MarginalRatesResult with .rates.
+
+    Pass ``with_assumptions=True`` for the rate result with ``assumptions``.
+    The gross axes ira_distributions and pensions hold taxable amounts
+    fixed. Use taxable_ira_distributions or taxable_pensions for taxable income.
+    Otherwise a 2026 call emits one ``ProvisionalRateWarning`` because the
+    estimate uses draft IRS guidance. The detailed records include draft
+    worksheets reached only by a supported increasing direction.
+    For 2026, increasing gross IRA or pension income holds the taxable
+    part fixed. At full taxability, including zero gross, increasing the
+    taxable part raises gross by the same amount.
+
+    Federal 2026 estimate refusals use ``UnsupportedReturnError.code``.
+    ``federal_missing_fact`` means a missing fact the caller can supply using
+    the argument named by ``identifier``. ``federal_pending_guidance`` means
+    waiting on final official guidance. ``federal_out_of_scope`` means
+    outside this estimate's scope. For 2026, AK, FL, NV, SD, TN, TX, WA and
+    WY have state estimates. Other states raise ``state_year_unavailable``
+    with the state code in ``identifier``, even with ``allow_unvalidated``.
 
     Each input uses the same exact planning rule as :func:`marginal_rate`.
     Unavailable directions have value None. A state
@@ -3822,10 +4085,13 @@ def marginal_rates(
 
     from .backends import require_available
 
-    _graph_facts(tax_input, state_facts, allow_unvalidated)
+    if with_assumptions and _supplied is not None:
+        tax_input = with_fields_set(tax_input, _supplied)
+    row = _graph_facts(tax_input, state_facts, allow_unvalidated)
     backend = require_available("graph")
+    if with_assumptions:
+        return _recorded_rate(backend, tax_input, row, output)
     _require_form_8995_at(tax_input)
-
     result = backend.gradients(tax_input, output, allow_unvalidated=True)
     if result is None:
         raise RuntimeError("Graph backend does not support autodiff")
@@ -3833,6 +4099,23 @@ def marginal_rates(
     return result
 
 
+def _route_federal_solve(function):
+    """Preserve omitted arguments, particularly qbi_is_sstb, on each trial."""
+    signature = inspect.signature(function)
+
+    @functools.wraps(function)
+    def dispatch(*args, **kwargs):
+        year = args[1] if len(args) > 1 else kwargs.get("year")
+        if getattr(year, "value", year) != 2026:
+            return function(*args, **kwargs)
+        from .federal.solve import solve
+
+        return solve(evaluate_return, **signature.bind(*args, **kwargs).arguments)
+
+    return dispatch
+
+
+@_route_federal_solve
 def solve_for_income(
     target_tax: float,
     year: int = 2025,
@@ -3892,11 +4175,38 @@ def solve_for_income(
     for_input: str = "w2_income",
     output: str = "total_tax",
     on_step: str = "raise",
+    with_assumptions: bool = False,
 ) -> float | SolveResult:
     """Solve for an input value that produces a target output (graph backend only).
 
     A state return outside graph scope, which graph is not yet validated for, raises
     ``UnsupportedReturnError`` before computing unless ``allow_unvalidated=True``.
+
+    In 2026, the provisional federal estimate covers all statuses, alone
+    or with AK, FL, NV, SD, TN, TX, WA or WY. Vary one federal dollar
+    argument while holding other arguments fixed. Select total_tax or a
+    determined federal dollar output or bracket. State fields, effective
+    rates, raw nodes and structured facts are unavailable. Search whole
+    cents from $0 through $2,097,152 within component bounds. Try the
+    supplied value first, then sample endpoints and powers of two from
+    $1,024 and bisect the first sampled crossing. If none appears,
+    refine both sides of nearby sampled peaks and troughs. Credits can make tax
+    fall. For flat outputs in all graph years, the solver searches for the
+    lower edge on the branch it found. Other branches may start lower. A missed
+    crossing does not rule out other solutions. Refused probes have no sign.
+    Search each admissible side separately, within 128 evaluations
+    including replay. A fixed refusal stops immediately. If the search
+    fails, the first refusal keeps its code, axis and income. Inspect
+    refusals in the detailed result for skipped trials. Replay the public output
+    and compare its decimal value within SOLVE_TOLERANCE.
+    Use on_step="closer" for the nearer result (lower income on ties).
+    Below $100,000 of taxable income the Tax Table often skips targets.
+    The default raises bracket_exhausted with both neighbours.
+    A plain success emits ProvisionalSolveWarning for draft IRS guidance.
+    Pass with_assumptions=True in 2026 for ProvisionalSolveResult with
+    assumptions, step_assumptions, search_range and sampled inputs instead.
+
+    The remaining details apply to 2024 and 2025.
 
     On a natural amount (``w2_income``, ``self_employment_income``, dividends,
     interest, gains and the other dollar inputs) the solve is exact. It
@@ -3968,6 +4278,9 @@ def solve_for_income(
     manifest declaration (``allow_unvalidated``), use the float solver, whose
     ``code`` on failure is ``iteration_limit`` or ``no_progress``.
     """
+    if with_assumptions is not False:
+        raise TypeError("with_assumptions for income solving requires year=2026")
+
     if for_input in _DISCRETE_INPUTS:
         raise GraphInputError(
             f"{for_input} is discrete and cannot be solved continuously",

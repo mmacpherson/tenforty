@@ -18,8 +18,10 @@ import tenforty
 from tenforty import _ots_extension, core
 from tenforty._ots_modules import OTS_MODULE_YEARS
 from tenforty.backends import OTSBackend, get_backend
+from tenforty.graph_scope import NO_INCOME_TAX_STATES
 from tenforty.models import (
     BackendUnavailableError,
+    FederalYear,
     LegacyItemizedDeductionsWarning,
     OTSBackendDeprecationWarning,
     OTSState,
@@ -40,6 +42,7 @@ from tests.fixtures.helpers import is_state_supported
 
 GRAPH_ONLY_YEARS = [year for year in GRAPH_YEARS if year >= GRAPH_ONLY_FROM_YEAR]
 LAST_OTS_YEAR = OTS_YEARS[-1]
+YEAR_MEMBERS = {year.value: year for year in (*OTSYear, *FederalYear)}
 
 requires_ots = pytest.mark.requires_ots
 
@@ -78,7 +81,7 @@ def test_graph_only_years_start_after_the_shipped_ots_module():
     assert OTS_YEARS == shipped
     assert GRAPH_ONLY_FROM_YEAR == max(shipped) + 1
     assert GRAPH_ONLY_FROM_YEAR == ots_reference.OTS_REFERENCE_FROM_YEAR
-    assert GRAPH_ONLY_YEARS == [2024, 2025]
+    assert GRAPH_ONLY_YEARS == [2024, 2025, 2026]
 
 
 @pytest.mark.parametrize("year", GRAPH_ONLY_YEARS)
@@ -89,7 +92,10 @@ def test_the_remedy_holds_auto_computes_every_return_ots_covered_on_graph(year):
         for state in OTSState
         if is_state_supported(year, state.value if state.value else None)
     ]
-    assert len(served) > 10
+    if year == 2026:
+        assert set(served) == {OTSState.NONE, *NO_INCOME_TAX_STATES}
+    else:
+        assert len(served) > 10
     assert {
         state: select_backend("auto", year, state.value) for state in served
     } == dict.fromkeys(served, "graph")
@@ -119,9 +125,9 @@ def test_scalar_explicit_ots_refuses_a_graph_only_year(year, on_error):
 
 @pytest.mark.parametrize("year", GRAPH_ONLY_YEARS)
 def test_enum_year_refuses_like_an_integer_year(year):
-    """An ``OTSYear`` member is the same request as its integer."""
+    """A year enum member is the same request as its integer."""
     with pytest.raises(UnsupportedReturnError) as error:
-        tenforty.evaluate_return(year=OTSYear(year), backend="ots")
+        tenforty.evaluate_return(year=YEAR_MEMBERS[year], backend="ots")
     _assert_graph_only(error, year, _refusal_text(year))
 
 
@@ -138,7 +144,14 @@ def test_batch_explicit_ots_refuses_a_graph_only_year(mode):
 @pytest.mark.parametrize("on_error", ["raise", "warn", "ignore"])
 def test_mixed_year_batch_refuses_whole_naming_a_graph_only_year(on_error):
     """A batch across the split refuses whole; its OTS years do not run alone."""
-    years = [LAST_OTS_YEAR, *GRAPH_ONLY_YEARS]
+    reference = [
+        year for year in GRAPH_ONLY_YEARS if isinstance(YEAR_MEMBERS[year], OTSYear)
+    ]
+    assert reference == [2024, 2025]
+    with pytest.raises(UnsupportedReturnError) as error:
+        ots_reference.evaluate_return(year=2026, w2_income=50_000, backend="ots")
+    assert error.value.code == GRAPH_ONLY_YEAR_CODE
+    years = [LAST_OTS_YEAR, *reference]
     with pytest.raises(UnsupportedReturnError) as error:
         tenforty.evaluate_returns(
             year=years, w2_income=[30_000, 60_000], backend="ots", on_error=on_error
@@ -235,6 +248,16 @@ def test_the_remedy_names_the_opt_in_where_auto_refuses_too(year):
     """For a state outside graph scope, omitting backend would refuse as well."""
     with pytest.raises(UnsupportedReturnError) as error:
         tenforty.evaluate_return(year=year, state="CO", backend="ots")
+    if year == 2026:
+        _assert_graph_only(
+            error,
+            year,
+            _refusal_text(year).replace(
+                "Omit backend, or pass backend='auto' or backend='graph'.",
+                "No tenforty backend computes the 2026/CO return.",
+            ),
+        )
+        return
     _assert_graph_only(
         error,
         year,
@@ -280,6 +303,11 @@ def test_california_state_adjustment_has_no_engine_from_the_split(year):
     with pytest.raises(UnsupportedReturnError) as error:
         tenforty.evaluate_return(**arguments, backend="ots")
     assert error.value.code == GRAPH_ONLY_YEAR_CODE
+    if year == 2026:
+        with pytest.raises(UnsupportedReturnError) as unavailable:
+            tenforty.evaluate_return(**arguments)
+        assert unavailable.value.code == "state_year_unavailable"
+        return
     with pytest.raises(UnsupportedInputError, match="state_adjustment"):
         tenforty.evaluate_return(**arguments)
 
@@ -338,7 +366,9 @@ def test_raw_ots_form_entry_points_refuse_graph_only_years(year):
     _assert_graph_only(error, year, _form_refusal_text(year))
     with pytest.raises(UnsupportedReturnError) as error:
         core.evaluate_natural_input_form(
-            OTSYear(year), OTSState.NONE, {"w2_income": 50_000.0}
+            YEAR_MEMBERS[year],
+            OTSState.NONE,
+            {"w2_income": 50_000.0},
         )
     _assert_graph_only(error, year, _form_refusal_text(year))
 
@@ -347,10 +377,17 @@ def test_raw_ots_form_entry_points_refuse_graph_only_years(year):
 @pytest.mark.requires_ots_reference
 def test_the_tests_ots_reference_still_computes_graph_only_years():
     """The tests' OTS reference runs those years, without any warning."""
-    years = [LAST_OTS_YEAR, *GRAPH_ONLY_YEARS]
+    reference = [
+        year for year in GRAPH_ONLY_YEARS if isinstance(YEAR_MEMBERS[year], OTSYear)
+    ]
+    assert reference == [2024, 2025]
+    with pytest.raises(UnsupportedReturnError) as error:
+        ots_reference.evaluate_return(year=2026, w2_income=50_000, backend="ots")
+    assert error.value.code == GRAPH_ONLY_YEAR_CODE
+    years = [LAST_OTS_YEAR, *reference]
     with warnings.catch_warnings():
         warnings.simplefilter("error", OTSBackendDeprecationWarning)
-        for year in GRAPH_ONLY_YEARS:
+        for year in reference:
             result = ots_reference.evaluate_return(
                 year=year, w2_income=50_000, backend="ots"
             )

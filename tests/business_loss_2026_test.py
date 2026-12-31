@@ -7,6 +7,8 @@ from pathlib import Path
 
 import pytest
 
+from tenforty import UnsupportedReturnError
+from tenforty import evaluate_return as project_2026
 from tests.development_runner import DevelopmentRefusalError, load_development_year
 from tests.fixtures.development_preparation import (
     BusinessPolicy,
@@ -14,7 +16,6 @@ from tests.fixtures.development_preparation import (
     WageOwners,
     result_2026,
 )
-from tests.fixtures.development_projection import project_2026
 from tests.fixtures.ordinary_lines_2026 import ordinary_request
 
 pytestmark = pytest.mark.requires_graph
@@ -45,9 +46,9 @@ def test_classification(loaded, row):
             rental_income=row["in_passive_rental_net"],
         ),
     )
-    with pytest.raises(DevelopmentRefusalError) as missing:
+    with pytest.raises(UnsupportedReturnError) as missing:
         project_2026(**v)
-    assert missing.value.field == "rental_income"
+    assert missing.value.identifier == "rental_income"
 
     with pytest.raises(DevelopmentRefusalError) as passive_only:
         result_2026(loaded, facts, **v)
@@ -58,8 +59,11 @@ def test_classification(loaded, row):
         facts,
         confirmations={**facts.confirmations, "RentalNotBusiness461": nonbusiness},
     )
-    for error in (missing, passive_only):
-        assert "RentalNotBusiness461" in str(error.value)
+    assert "RentalNotBusiness461" in str(passive_only.value)
+    assert "RentalNotBusiness461" not in str(missing.value)
+    assert "Form 461" in str(missing.value) and "trade or business" in str(
+        missing.value
+    )
     if not nonbusiness:
         assert Decimal(row["s1_8p"]) > 0
         with pytest.raises(DevelopmentRefusalError) as refusal:

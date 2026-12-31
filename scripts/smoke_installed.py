@@ -34,10 +34,10 @@ EXPECTED_BACKENDS = {
     "graph": frozenset({"graph"}),
 }
 REQUIRED_YEARS = {
-    "graph": frozenset({2024, 2025}),
+    "graph": frozenset({2024, 2025, 2026}),
     "ots": frozenset(range(2018, 2024)),
 }
-GRAPH_ONLY_YEARS = (2024, 2025)
+GRAPH_ONLY_YEARS = (2024, 2025, 2026)
 GRAPH_ONLY_YEAR_CODE = "graph_only_year"
 ON_ERROR_POLICIES = ("raise", "warn", "ignore")
 SMOKE_STATES = {"ots": "CA", "graph": "IL"}
@@ -131,6 +131,24 @@ def _check_development_isolation() -> None:
         _require(
             methods.intersection(dir(runtime)) == expected, f"Check {runtime} methods"
         )
+    result = tf.evaluate_return(year=2026, **SMOKE_RETURN)
+    _require(
+        result.total_tax
+        == tf.evaluate_returns(year=2026, **SMOKE_RETURN)["total_tax"][0],
+        "2026 batch",
+    )
+    _require(
+        tf.marginal_rate(year=2026, **SMOKE_RETURN)
+        == tf.marginal_rates(year=2026, **SMOKE_RETURN)["w2_income"],
+        "2026 rates",
+    )
+    _require(tf.guide(year=2026).year == 2026, "2026 guide")
+    for code in "AK FL NV SD TN TX WA WY".split():
+        resident = tf.evaluate_return(year=2026, state=code, **SMOKE_RETURN)
+        _require(
+            resident.total_tax == result.total_tax and resident.state_total_tax == 0,
+            f"2026 {code}",
+        )
     for operation, error, kwargs in (
         (tf.evaluate_return, ValidationError, {}),
         (tf.evaluate_returns, tf.UnsupportedReturnError, {}),
@@ -140,11 +158,11 @@ def _check_development_isolation() -> None:
         (tf.guide, tf.UnsupportedReturnError, {}),
     ):
         try:
-            operation(year=2026, **kwargs)
+            operation(year=2027, **kwargs)
         except error as exc:
-            _require("2026" in str(exc), f"{operation} omitted the year")
+            _require("2027" in str(exc), f"{operation} omitted the year")
         else:
-            raise SmokeFailure(f"{operation} accepted 2026")
+            raise SmokeFailure(f"{operation} accepted 2027")
 
 
 def _check_backend(backend_name: str) -> list[str]:
@@ -164,7 +182,7 @@ def _check_backend(backend_name: str) -> list[str]:
 
     checked = []
     for year in sorted(advertised):
-        for state in (None, SMOKE_STATES[backend_name]):
+        for state in (None,) if year == 2026 else (None, SMOKE_STATES[backend_name]):
             result = evaluate_return(
                 year=year, state=state, backend=backend_name, **SMOKE_RETURN
             )
@@ -222,7 +240,7 @@ def _graph_only_routes(year: int) -> dict[str, Callable[[str], object]]:
     import tenforty
     from tenforty.backends import OTSBackend, get_backend
     from tenforty.core import evaluate_form, evaluate_natural_input_form
-    from tenforty.models import OTSState, OTSYear, TaxReturnInput
+    from tenforty.models import FederalYear, OTSState, OTSYear, TaxReturnInput
 
     return {
         f"backend='ots' {year}": lambda on_error: tenforty.evaluate_return(
@@ -243,7 +261,7 @@ def _graph_only_routes(year: int) -> dict[str, Callable[[str], object]]:
         ),
         f"evaluate_natural_input_form {year}": lambda on_error: (
             evaluate_natural_input_form(
-                OTSYear(year),
+                FederalYear(year) if year == 2026 else OTSYear(year),
                 OTSState.NONE,
                 {"w2_income": 75_000.0},
                 on_error=on_error,

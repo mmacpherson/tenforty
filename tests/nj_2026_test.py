@@ -10,17 +10,17 @@ from pathlib import Path
 
 import pytest
 
+from tenforty.federal.projection import _year
 from tests.development_runner import (
     DevelopmentRefusalError,
     _evaluate_prepared,
     _filing_status_to_runtime,
 )
-from tests.fixtures.development_projection import (
+from tests.fixtures.ordinary_lines_2026 import STATUS
+from tests.fixtures.state_credit_projection import (
     SEPARATION_FIELDS,
-    _year,
     state_credit_projection,
 )
-from tests.fixtures.ordinary_lines_2026 import STATUS
 
 pytestmark = pytest.mark.requires_graph
 FILE = Path(__file__).parent / "fixtures/states/nj-2026/cases.csv"
@@ -215,7 +215,7 @@ spouse_65_or_older lived_with_spouse filer_self_employment_income spouse_self_em
 filer_social_security_wages spouse_social_security_wages self_employment_income""".split()
 )
 NJ_FIELDS = set(
-    """Age62 Partner62 PartnerPension EligibleOther Students OtherDependents UnderSix Treasury OtherMuni Medical Property Rent AgeOnly OtherUnearned SpecialEligible owners same_home box16 deferral_403b ira_accounts pension_plan""".split()
+    """Age62 Partner62 PartnerPension EligibleOther Students OtherDependents UnderSix Treasury OtherMuni Medical Property Rent AgeOnly OtherUnearned SpecialEligible owners category_reading same_home box16 deferral_403b ira_accounts pension_plan""".split()
 )
 
 
@@ -326,7 +326,7 @@ def _share(value, field, *, signed=False):
     return amount
 
 
-def _eligible_investments(federal, shares, side):
+def _eligible_investments(federal, shares, side, capped):
     """Use the older spouse's own net per category, including half of joint items."""
     if federal.get("qualified_dividends", 0) > federal.get("ordinary_dividends", 0):
         _refuse("ordinary_dividends")
@@ -343,10 +343,16 @@ def _eligible_investments(federal, shares, side):
         if sum(amounts) != Decimal(str(total)):
             _refuse(name)
         older[name] = amounts[side] + amounts[2] / 2
+
+    def eligible(*keys):
+        own = sum(older[key] for key in keys)
+        joint = sum(Decimal(str(federal.get(key, 0))) for key in keys)
+        return max(0, min(own, joint) if capped else own)
+
     return (
         older["ordinary_dividends"]
-        + max(0, older["long_term_capital_gains"] + older["short_term_capital_gains"])
-        + max(0, older["rental_income"])
+        + eligible("long_term_capital_gains", "short_term_capital_gains")
+        + eligible("rental_income")
     )
 
 
@@ -488,6 +494,10 @@ def _state_inputs(federal, state):
         _refuse("pension_owner")
     inputs.update(_pension_inputs(federal, plan))
     inputs.pop("same_home", None)
+    reading = inputs.pop("category_reading", "S2")
+    if reading not in ("S1", "S2"):
+        _refuse("category_reading")
+    capped = reading == "S2"
     shares = inputs.pop("owners", {})
     if (
         federal["filing_status"] == STATUS["J"]
@@ -496,7 +506,7 @@ def _state_inputs(federal, state):
         if shares.keys() - set(OWNER_FIELDS) - set(INVESTMENTS):
             _refuse("owners")
         investments = _eligible_investments(
-            federal, shares, 0 if inputs["Age62"] else 1
+            federal, shares, 0 if inputs["Age62"] else 1, capped
         )
         shares = {
             key: _share(shares.get(key), key, signed=key.startswith("business_"))
@@ -530,9 +540,12 @@ def _state_inputs(federal, state):
                 _refuse("business_" + side)
         inputs["PartnerPension"] = shares["pension_s"]
         eligible = "p" if inputs["Age62"] else "s"
+        business = shares["business_" + eligible]
+        if capped:
+            business = min(business, Decimal(str(totals["business"])))
         amount = (
             shares["wages_" + eligible]
-            + max(0, shares["business_" + eligible])
+            + max(0, business)
             + shares["other_" + eligible]
             + shares["other_joint"] / 2
             + investments
@@ -551,6 +564,7 @@ def _evaluate(federal, state, *, lines=None):
     mixed = (
         federal["filing_status"] == STATUS["J"] and state["Age62"] != state["Partner62"]
     )
+    reading = state.get("category_reading", "S2")
     state = _state_inputs(federal, state)
     v, route, prepared, result = state_credit_projection(federal)
     if (
@@ -577,7 +591,9 @@ def _evaluate(federal, state, *, lines=None):
             (
                 "nj.28a.eligible_pension",
                 "nj.worksheet_d.eligible_share",
-                "nj.worksheet_d.own_category_floor",
+                "nj.worksheet_d.own_category_floor"
+                if reading == "S1"
+                else "nj.worksheet_d.household_category_cap",
             )
         )
     if state["Age62"] or state["Partner62"]:

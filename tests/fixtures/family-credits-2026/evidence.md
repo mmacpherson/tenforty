@@ -44,8 +44,7 @@ digests are identical for each file.
   the total-tax endpoint.
 
 The files identify draft-dependent amounts with `PROV_` and row notes.
-Keep 8812 lines 13 and 18a provisional until their instructions are final,
-including where payroll has unprefixed earnings. Use the tax table or
+The [final edition check](../credit-order-2026/evidence.md) confirms Schedule 8812 lines 13 and 18a. Use the tax table or
 computed tax per the source notes. Preserve subcent products. Absolute
 tolerance 1e-8 covers binary64 operations below the smallest tested tax
 step. Omit blank cells after stops. The two family files use different

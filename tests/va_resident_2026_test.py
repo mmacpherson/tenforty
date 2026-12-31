@@ -9,13 +9,13 @@ from pathlib import Path
 import pytest
 
 from tenforty import FederalItemized
+from tenforty.federal.projection import _year
 from tests.development_runner import DevelopmentRefusalError, _evaluate_prepared
-from tests.fixtures.development_projection import (
+from tests.fixtures.ordinary_lines_2026 import STATUS
+from tests.fixtures.state_credit_projection import (
     SEPARATION_FIELDS,
-    _year,
     state_credit_projection,
 )
-from tests.fixtures.ordinary_lines_2026 import STATUS
 
 pytestmark = pytest.mark.requires_graph
 ROOT = Path(__file__).parent / "fixtures/states/va-2026"
@@ -262,6 +262,8 @@ class Family:
     separation_agreement_or_decree: bool | None
     separate_homes_at_year_end: bool | None
     credit: str | None
+    spouse_claims_age_deduction_or_age_or_blind_exemption: bool | None = None
+    spouse_claims_low_income_credit: bool | None = None
 
 
 def _family_scope(federal, state):
@@ -297,7 +299,10 @@ def _family_scope(federal, state):
             _refuse("parent_files")
     elif family.parent_pension:
         _refuse("parent_claimed")
-    if family.age_or_blind_benefits_elsewhere is not False:
+    if (
+        federal["filing_status"] != STATUS["M"]
+        and family.age_or_blind_benefits_elsewhere is not False
+    ):
         _refuse("age_or_blind_benefits_elsewhere")
     for key in ("num_dependents", "num_ctc_dependents", "num_eitc_children"):
         if type(federal[key]) is not int or not 0 <= federal[key] <= 4:
@@ -546,6 +551,16 @@ def _evaluate(federal, state):
         federal.get(k) for k in ACTIVITY
     ):
         values["activity_reading"] = "va.sta.owner_income_and_half_se"
+    if family and federal["filing_status"] == STATUS["M"]:
+        # Code 58.1-339.8 B.3.c and D apply across the household.
+        if values["adj_l13"] or values["adj_l14"]:
+            if (
+                family.spouse_claims_age_deduction_or_age_or_blind_exemption
+                is not False
+            ):
+                _refuse("spouse_claims_age_deduction_or_age_or_blind_exemption")
+        if values["adj_l14"] and family.spouse_claims_low_income_credit is not False:
+            _refuse("spouse_claims_low_income_credit")
     if route in ("apart", "document") and values["adj_l14"]:
         values["separation_route"] = route
         values["eic_reading"] = "va.schedule_adj.separate_federal_earnings"

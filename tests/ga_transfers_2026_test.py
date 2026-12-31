@@ -126,6 +126,8 @@ def test_form_500(row):
             evaluate_georgia(federal, facts)
         assert error.value.field == expected
         return
+    if "AGE_ANNIVERSARY" in row["primary_readings"]:
+        facts["age_reading"] = "AGE_ANNIVERSARY"
     raw = evaluate_georgia(federal, facts)
     values = {
         "ga_" + ("L0" + k[1:] if k in ["L8", "L9"] else k): v
@@ -164,7 +166,9 @@ def test_alternative_reading(row, prefix):
     key = {"AGE_DAYBEFORE": "age_reading", "CREDIT_PER_RETURN": "credit_reading"}[
         reading
     ]
-    result = evaluate_georgia(federal, facts | {key: reading})
+    result = evaluate_georgia(
+        federal, facts if key == "age_reading" else facts | {key: reading}
+    )
     assert reading in result["readings"]
     for field in (
         "L09",
@@ -193,6 +197,7 @@ def test_alternative_reading(row, prefix):
 def test_half_down(row):
     """Compare the two published-form lines under the alternate tie rule."""
     federal, facts = _request(row)
+    facts["age_reading"] = "AGE_ANNIVERSARY"
     result = evaluate_georgia(federal, facts | dict(rounding="HALF_DOWN"))
     assert "HALF_DOWN" in result["readings"]
     for field in ("L16", "L23"):

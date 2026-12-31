@@ -44,7 +44,7 @@ def _request_for(loaded, row):
         amounts["return"] = {
             "qualifying_children": children,
             "supplied_limit": Decimal(row["s8812_L13"]),
-            "provisional_earned_income": Decimal(row["W"]),
+            "earned_income": Decimal(row["W"]),
         }
     if children == 3:
         for owner, prefix in owners.items():
@@ -195,7 +195,7 @@ def test_only_confirmed_variants_can_use_the_lower_floor():
                 assert refusal.value.field == f"variant_amounts.{owner}.{key}"
         if row["child_count"] != "0":
             for name, value in [
-                ("provisional_earned_income", Decimal("15000.01")),
+                ("earned_income", Decimal("15000.01")),
                 ("qualifying_children", 0),
                 ("qualifying_children", 2 if req.variant == "eic_three" else 3),
                 ("supplied_limit", 1),
@@ -210,7 +210,7 @@ def test_only_confirmed_variants_can_use_the_lower_floor():
                     refusal.value.field
                     == (
                         {
-                            "provisional_earned_income": "refunds_L18a",
+                            "earned_income": "refunds_L18a",
                             "qualifying_children": "count_total",
                             "supplied_limit": "us_form_8812_Mismatch",
                         }[name]

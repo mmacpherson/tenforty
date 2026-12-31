@@ -2,7 +2,7 @@
 
 Rebuilds raw household requests from the independent expected-value CSV files
 (never from replay JSON), verifies admission/preparation/evaluation guards and
-artifact authentication, and confirms public entry points still refuse 2026.
+artifact authentication and refusal of unavailable years.
 """
 
 from __future__ import annotations
@@ -1210,11 +1210,11 @@ def test_preparation_and_dispatch_refuse_malformed_coverage():
 
 
 @pytest.mark.parametrize("backend", ["auto", "graph", "ots"])
-def test_public_entry_points_still_refuse_2026(backend):
-    """Scalar and batch public entry points must still refuse 2026 on all backends."""
+def test_public_entry_points_refuse_next_year(backend):
+    """Scalar and batch public entry points must still refuse 2027 on all backends."""
     with pytest.raises(ValidationError):
         tenforty.evaluate_return(
-            year=2026,
+            year=2027,
             w2_income=50_000,
             filing_status="Single",
             backend=backend,
@@ -1222,7 +1222,7 @@ def test_public_entry_points_still_refuse_2026(backend):
 
     with pytest.raises(tenforty.UnsupportedReturnError):
         tenforty.evaluate_returns(
-            year=2026,
+            year=2027,
             w2_income=[50_000],
             filing_status="Single",
             backend=backend,

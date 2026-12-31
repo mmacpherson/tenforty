@@ -173,11 +173,15 @@ Local developer workflow:
 
 ### Distribution isolation and 2026 activation
 
-The Python release index currently names 149 JSON assets for 2024 and
-2025. The wheel and source distribution carry the same files under
-`tenforty/forms/` and `src/tenforty/forms/`, respectively. Both exclude the
-2026 development graph and manifest, their tables, the preparation and
-solver fixtures, and the independent cases. Neither defines a CLI.
+The multi-jurisdiction release index names 149 JSON assets for 2024 and
+2025 in `tenforty/forms/`. The Python activation branch also packages the
+2026 federal graph, embedded tables and coverage manifest under
+`tenforty/federal/`, with the same paths under `src/` in the source
+distribution. The archive check compares both federal files byte for byte
+with `tenforty-spec/development/`. After a spec change, refresh both copies
+and verify the manifest digest pinned by `federal.runtime.packaged_year`.
+Test fixtures, independent cases and the Python solve fixture stay outside
+the package.
 
 | Artifact | Engine contents relevant to development |
 | --- | --- |
@@ -186,7 +190,7 @@ solver fixtures, and the independent cases. Neither defines a CLI.
 | Browser package and Pages | The WASM runtime and the 2024 and 2025 graph and manifest pairs. The npm package also has its package metadata. |
 
 The archive and installation checks pin the private solver inventory.
-Public routing still refuses 2026. Check the archives with
+The 2026 Python solve searches public evaluations independently of that private binding. Check the archives with
 `python scripts/check_form_archives.py dist/*.whl dist/*.tar.gz`.
 In clean environments install each wheel, including one built from the
 sdist. Run `python -I scripts/smoke_installed.py` (add
@@ -194,15 +198,12 @@ sdist. Run `python -I scripts/smoke_installed.py` (add
 `python -I -m pytest tests/distribution_isolation_test.py`. For graph-only
 add `--graph-only --require-graph` to pytest.
 
-**Year selection.** For 2026 the typed scalar, rate, solve and state-fact
-validation errors name the year. Batch dispatch and the guide raise
-`UnsupportedReturnError` for the integer year. The guide includes a rejected string or
-float year in its type error message. Raw OTS evaluation raises `ValueError` naming
-2026 when installed and `BackendUnavailableError` on graph-only installs.
-Coverage and discovery may return false, an empty collection or `None`.
-The Pages scenario and runtime errors name 2026. The npm API raises
-`BrowserContractError` listing the supported years and the rejected
-numeric or string year.
+**Year selection.** In this branch Python accepts the integer 2026
+for federal graph and auto estimates, batches, planning rates and the
+offline guide. The projection uses the scalar argument contract and
+records its assumptions. The Python solve uses the same projection, including
+the eight no-income-tax states. OTS and the browser remain unavailable for 2026. The state-ready manifest and browser
+inventories remain independent of the Python federal year list.
 
 The year selectors use declared identities. A path, changed working
 directory, environment override or renamed development pair cannot
@@ -211,7 +212,7 @@ The generic Python `Graph.from_json` and WASM `Graph.fromJson` parsers
 can evaluate caller-supplied graph text, including a development graph
 obtained separately. They do not resolve a filename as a year.
 
-**Activation checklist** (requires Mike's decision)
+**Activation checklist** (requires the maintainer’s decision)
 
 - [ ] Resolve the provisional catalog against final instructions and
       confirm federal parity, scope refusals and the ready-state list.
@@ -248,7 +249,7 @@ manifest under `tenforty-spec/development/` for tests. Read the manifest's
 `coverage` field to see what the graph can do. For 2026, `wage_households`
 covers all five filing statuses within the declared household limits. Total
 tax is Form 1040 line 24a. The EIC variants also return lines 27a and 28
-separately. Public callers still cannot select 2026.
+separately. The Python estimate exposes only the released result fields.
 
 The [private scalar adapter](../tests/fixtures/development_preparation.py) binds the
 released `evaluate_return` signature. Pass the verified development year,
@@ -348,7 +349,7 @@ filers use the ordinary group with explicit EIC ineligibility. Separate filers s
 residence and, where needed, legal separation facts. Household wages
 range from $1 to $95,000 with equal boxes 1, 3 and 5 per owner.
 This group uses the standard deduction, excludes business income and
-computes the provisional Schedule 8812 limit. The private scalar and
+computes the Schedule 8812 limit. The private scalar and
 batch results include EIC. The line runner keeps lines 27a and 28
 separate from total tax.
 
@@ -618,7 +619,7 @@ and positive qualified expenses in whole cents. Use actual W-2 wages for
 each owner's earned income. The care scenario excludes other dependents,
 deemed earnings, reimbursements, prior-year expenses and Part III benefits.
 
-**Provisional limit.** Supply Schedule 8812 line 13 explicitly. For
+**Credit limit.** Supply Schedule 8812 line 13 explicitly. For
 `dependents` the runner checks it against Form 1040 line 18. For `care`
 it first subtracts the care credit on Schedule 3 line 2 and floors at zero.
 For joint filers, [`care_saver`](../tests/fixtures/care-saver-households-2026/evidence.md)
@@ -626,11 +627,11 @@ also subtracts Schedule 3 line 4 after
 Form 8880 has used line 2 in its own credit limit. Both spouses must
 confirm saver eligibility. Supply contributions and distributions in
 whole cents, including explicit zeros. Code D deferrals already reduced
-box 1 and enter Form 8880 separately. Keep all digits of the provisional
+box 1 and enter Form 8880 separately. Keep all digits of the supplied
 limit, which can include fractions of a cent.
 
-The graph does not calculate Credit Limit Worksheet A while the
-instructions remain draft. Refundable credits and payments are outside
+The [final Schedule 8812 instructions](https://www.irs.gov/pub/irs-pdf/i1040s8.pdf)
+confirm Worksheet A on page 4. Refundable credits and payments are outside
 the line 24a result.
 
 Spec CI regenerates both sets and checks freshness. Distribution jobs check

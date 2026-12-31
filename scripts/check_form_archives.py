@@ -11,6 +11,7 @@ else:
     from forms_sync import SPEC, released_files
 
 
+FEDERAL_FILES = ("us_tax_graph_2026.json", "us_tax_graph_2026.manifest.json")
 ADAPTER = "crates/tenforty-graph/src/exact_runtime/solver/development.rs"
 
 
@@ -52,13 +53,17 @@ def check_archive(path: Path) -> None:
     wanted = {
         prefix + name for name in released_files(SPEC / "generated/released.json")
     }
+    federal = {
+        prefix.removesuffix("forms/") + "federal/" + name for name in FEDERAL_FILES
+    }
+    wanted.update(federal)
     found = set()
     for name in names:
         member = PurePosixPath(name)
         parts = member.parts if path.suffix == ".whl" else member.parts[1:]
         if (
             {"tenforty-spec", "development", "fixtures", "tests"}.intersection(parts)
-            or any("2026" in part for part in parts)
+            or (name not in federal and any("2026" in part for part in parts))
             or (
                 name.endswith("/solver/development.rs")
                 and (path.suffix == ".whl" or "/".join(parts) != ADAPTER)
@@ -108,9 +113,18 @@ def check_payloads(path: Path) -> None:
     def check(name: str, data: bytes) -> None:
         member = PurePosixPath(name)
         if member.suffix == ".json":
+            if member.name in FEDERAL_FILES:
+                if data != (SPEC / "development" / member.name).read_bytes():
+                    raise ValueError(f"Wrong federal bytes in {path}: {name}")
+                return
             released = SPEC.parent / "src/tenforty/forms" / member.name
             if data != released.read_bytes():
                 raise ValueError(f"Wrong released bytes in {path}: {name}")
+        if name == "src/tenforty.egg-info/SOURCES.txt" or name.endswith(
+            ".dist-info/RECORD"
+        ):
+            for filename in FEDERAL_FILES:
+                data = data.replace(f"tenforty/federal/{filename}".encode(), b"")
         extension = (
             not source
             and member.parent == PurePosixPath("tenforty/graphlib")
@@ -118,17 +132,22 @@ def check_payloads(path: Path) -> None:
         )
         if source and name == ADAPTER and b"us_schedule_1_FirstBusiness" in data:
             inventory[name] = {"us_schedule_1_FirstBusiness"}
-        if any(
-            marker in data
-            for marker in (
-                b"us_tax_graph_2026",
-                b"wages_Claimable",
+        federal = name.startswith(("src/tenforty/federal/", "tenforty/federal/"))
+        if (
+            not federal
+            and any(
+                marker in data
+                for marker in (
+                    b"us_tax_graph_2026",
+                    b"wages_Claimable",
+                )
             )
         ) or (
             not extension
             and (
                 (
                     b"us_schedule_1_FirstBusiness" in data
+                    and not federal
                     and not (source and name == ADAPTER)
                 )
                 or (

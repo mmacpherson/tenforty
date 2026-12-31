@@ -30,7 +30,7 @@ pip install tenforty
 ```
 
 Python 3.10–3.15 on Linux, macOS and Windows. [Installation][installation]
-covers Windows, which computes 2024 and 2025 only, and building from source.
+covers Windows, which computes 2024 through 2026, and building from source.
 
 
 ## Your first return
@@ -95,8 +95,12 @@ and W-2 box 5 Medicare wages were taken to equal box 1 for Form 8959. The
 
 ## What is covered
 
-- **Tax years:** federal returns for 2018–2025, for
+- **Tax years:** federal returns for 2018–2026, for
   [US citizens and resident aliens][coverage] (Form 1040, not 1040-NR).
+- **2026 in Python:** [Provisional federal estimates][federal-2026], marginal
+  rates and income solving, alone or with AK, FL, NV, SD, TN, TX, WA or WY.
+  Assumptions identify the draft IRS instructions used. Pass
+  `with_assumptions=True` for that detail on rates and solves.
 - **States, 2024–2025 (full-year residents):** [Arizona][az], [California][ca], [Illinois][il],
   [Indiana][in], [Maine][me], [Massachusetts][ma], [Michigan][mi],
   [Mississippi][ms], [New Jersey][nj], [New York][ny], [North Carolina][nc],
@@ -109,9 +113,9 @@ and W-2 box 5 Medicare wages were taken to equal box 1 for Form 8959. The
 - **Other states:** still in progress, so not computed unless you ask; see
   [Backends][backends]. For [Iowa 2025][ia], give your county and district.
   See [Georgia 2025][ga] for the opt-in inputs.
-- **Retirement income, 2024–2025:** Social Security benefits, IRA
+- **Retirement income, 2024–2026:** Social Security benefits, IRA
   distributions, pensions and unemployment compensation federally, with the
-  credit for the elderly; state figures with them are provisional.
+  credit for the elderly; state estimates for 2024 and 2025 with them are provisional.
 - **Not computed:** the 10% additional tax on early distributions, most
   adjustments and credits, and some situations; see
   [what tenforty leaves out][coverage].
@@ -203,7 +207,7 @@ solve_for_income(20_000, year=2025, filing_status="Single")
 
 `for_input=` solves for another input, such as `"long_term_capital_gains"`, and
 `output=` targets another result, such as `"state_total_tax"`.
-`marginal_rate` and `solve_for_income` work for the 2024 and 2025 tax years.
+See [2026 income solving and its assumptions][solve-2026] for the whole-cent search.
 
 Tax often moves in small steps, so a round target can fall between two of
 them: `solve_for_income` then raises an error that says where, and
@@ -213,7 +217,7 @@ them: `solve_for_income` then raises an error that says where, and
 
 ## Choosing the calculation engine
 
-For 2024 and 2025 returns, `tenforty` uses its own engine wherever it supports
+For 2024 through 2026 returns, `tenforty` uses its own engine wherever it supports
 the return. It covers more states, such as Illinois, reads the state facts
 below, and is the engine behind `marginal_rate` and `solve_for_income`:
 
@@ -308,7 +312,7 @@ what we’ve checked. Use these estimates to explore decisions and check
 a prepared return. They don’t constitute a filing or tax advice.
 
 - The Net Investment Income Tax and Additional Medicare Tax are computed for
-  2024 and 2025 only. Earlier years report them as zero, which understates the
+  2024 through 2026. Earlier years report them as zero, which understates the
   total tax if they apply to you.
 
 
@@ -380,5 +384,7 @@ how tests use official sources.
 [contributing]: https://github.com/mmacpherson/tenforty/blob/main/CONTRIBUTING.md
 [develop]: https://github.com/mmacpherson/tenforty/blob/main/docs/develop.md
 [irs-validation]: https://github.com/mmacpherson/tenforty/blob/main/docs/irs-validation.md
+[federal-2026]: https://github.com/mmacpherson/tenforty/blob/main/docs/guides/federal-2026.md
+[solve-2026]: https://github.com/mmacpherson/tenforty/blob/main/docs/guides/federal-2026.md#solving-for-income
 [solver-steps]: https://github.com/mmacpherson/tenforty/blob/main/docs/exact-solver-runtime.md#when-the-output-steps-over-the-target
 [guides]: https://github.com/mmacpherson/tenforty/blob/main/docs/api-reference.md#preparation-guides

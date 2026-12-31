@@ -670,6 +670,8 @@ def _assert_metadata(args: dict, assumptions: tuple, engine: str, result: dict) 
         args.get("itemized_deductions") or args.get("state_and_local_taxes")
     ):
         expected.add("federal.form_1040.line_12e.spouse_not_itemizing")
+    if args.get("schedule_1_income", 0) > 0:
+        expected.add("federal.schedule_1.line_8z.no_passthrough_deduction")
     if args.get("schedule_1_income", 0) < 0:
         expected.add("federal.schedule_1.line_8z.allowed_loss")
     limit = (

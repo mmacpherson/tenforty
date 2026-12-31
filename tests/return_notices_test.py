@@ -16,7 +16,7 @@ def _records(**kw):
     return {r.id: r.text for r in result.assumptions}
 
 
-@pytest.mark.parametrize("year", [2024, 2025])
+@pytest.mark.parametrize("year", [2024, 2025, 2026])
 @pytest.mark.parametrize("status", ["Single", "Married/Joint"])
 def test_rule_11_january_boundary(year, status):
     """Pub 596 Rule 11 and Pub 501 age tests overlap on a single date."""
@@ -210,3 +210,66 @@ def test_niit_limits(year):
     assert "federal.form_8960.line_3.qualified_pension" not in _records(
         **pension, rental_income=-5000
     )
+
+
+@pytest.mark.parametrize("year", [2024, 2025, 2026])
+@pytest.mark.parametrize("explicit", [False, True])
+def test_limits_through_rates(year, explicit):
+    """Supply both zeros to distinguish caller facts from a binding assumption."""
+    case = dict(year=year, self_employment_income=500000, qbi_is_sstb=False)
+    if explicit:
+        case.update(qbi_w2_wages=0, qbi_ubia=0)
+    key = "federal.form_8995a.wages_or_property_omitted"
+    assert (key in _records(**case)) is not explicit
+    for fn in (tf.marginal_rate, tf.marginal_rates):
+        assert (
+            key in {r.id for r in fn(**case, with_assumptions=True).assumptions}
+        ) is not explicit
+
+
+@pytest.mark.parametrize(
+    "case,record",
+    [
+        (
+            dict(w2_income=50000, filing_status="Head_of_House"),
+            "form_1040.filing_status.head_of_household",
+        ),
+        (
+            dict(w2_income=50000, filing_status="Widow(er)"),
+            "form_1040.filing_status.surviving_spouse",
+        ),
+        (
+            dict(w2_income=50000, schedule_1_income=-500),
+            "schedule_1.line_8z.allowed_loss",
+        ),
+        (
+            dict(w2_income=50000, qualified_dividends=3000),
+            "form_1040.line_3b.includes_qualified",
+        ),
+        (
+            dict(w2_income=300000, pensions=10000, taxable_pensions=9000),
+            "form_8960.line_3.qualified_pension",
+        ),
+        (
+            dict(w2_income=300000, tax_exempt_interest=300000),
+            "form_6251.line_2g.no_private_activity_bonds",
+        ),
+        (
+            dict(w2_income=15000, num_dependents=1),
+            "form_1040.line_27a.missing_eligibility_or_count",
+        ),
+    ],
+)
+def test_2026_record_selection(case, record):
+    """Show each conditional record and check its absence on a plain return."""
+    key = "federal." + record
+    assert key in _records(year=2026, **case)
+    assert key not in _records(year=2026, w2_income=50000)
+
+
+def test_2026_separate_parent_missing_eligibility():
+    """An unanswered credit gets a single question only where it can matter."""
+    case = dict(year=2026, filing_status="Married/Sep", num_dependents=1)
+    key = "federal.schedule_eic.separate_parent"
+    assert "eitc_eligible" in _records(w2_income=15000, **case)[key]
+    assert key not in _records(w2_income=150000, **case)

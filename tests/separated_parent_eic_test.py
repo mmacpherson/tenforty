@@ -29,13 +29,15 @@ NOTICE = "federal.schedule_eic.separate_parent"
 
 
 @pytest.mark.parametrize("year", [2024, 2025])
-def test_no_route_record_without_any_eic_answers(year):
+def test_unanswered_credit_does_not_assume_a_route(year):
     """No separation route has been asserted when all EIC fields are omitted."""
     result = tf.evaluate_return(
         year=year, filing_status="Married/Sep", w2_income=20000, num_dependents=1
     )
     assert result.federal_earned_income_credit is None
-    assert all(record.id != NOTICE for record in result.assumptions)
+    (record,) = (a for a in result.assumptions if a.id == NOTICE)
+    assert record.value == "undetermined"
+    assert record.input_path == "eitc_eligible"
 
 
 @pytest.mark.parametrize("year", [2024, 2025])

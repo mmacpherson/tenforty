@@ -137,10 +137,11 @@ unfixable = []
 [tool.setuptools]
 include-package-data = false
 package-dir = { "" = "src" }
-packages = ["tenforty", "tenforty.otslib", "tenforty.backends", "tenforty.forms", "tenforty.graphlib"]
+packages = ["tenforty", "tenforty.otslib", "tenforty.backends", "tenforty.forms", "tenforty.federal", "tenforty.graphlib"]
 
 [tool.setuptools.package-data]
 "tenforty" = [".agents/skills/tenforty/SKILL.md"]
+"tenforty.federal" = ["*.json"]
 "tenforty.forms" = ["*.json", "*.md"]
 "tenforty.otslib" = [
   "ots.pyx",

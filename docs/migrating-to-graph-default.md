@@ -1,5 +1,23 @@
 # Migrating to the graph default
 
+
+## Locating a 2026 batch error
+
+If you supply a positive gross IRA distribution or pension without its
+taxable amount, 2025 raises a Pydantic `ValidationError`. For 2026 catch
+`UnsupportedReturnError` with code `federal_missing_fact`. Its `identifier`
+names `taxable_ira_distributions` or `taxable_pensions`. The same distinction
+applies when the gross amount is missing for a positive taxable amount.
+
+In a 2026 batch, read `error.details["row_index"]` for the zero-based
+position in zip or expanded cross order. A negative wage still raises
+`ValidationError`, with the first Pydantic error type in `error.code`.
+In both scalar and batch calls a genuine fraction of a cent raises `ValueError` with code `invalid_input`.
+Float arithmetic within two binary steps of a cent (at most $0.00000001)
+is accepted at that cent. A state routing error such as
+`state_year_unavailable` stops the batch separately. For federal estimate
+refusals, `error.details["refusals"]` lists all refusing positions.
+
 ## What changed
 
 **The default backend is now `"auto"` on every install.** This affects

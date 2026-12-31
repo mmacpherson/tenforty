@@ -7,7 +7,7 @@ import zipfile
 
 import pytest
 
-from scripts.check_form_archives import check_archive
+from scripts.check_form_archives import FEDERAL_FILES, check_archive
 from scripts.forms_sync import ROOT, SPEC, released_files, sync
 
 INDEX = SPEC / "generated/released.json"
@@ -331,6 +331,10 @@ def test_archive_check_rejects_a_development_graph(tmp_path, suffix):
     artifact = tmp_path / ("example" + suffix)
     prefix = "tenforty/forms/" if suffix == ".whl" else "example/src/tenforty/forms/"
     names = [prefix + name for name in released_files(INDEX)]
+
+    names.extend(
+        prefix.removesuffix("forms/") + "federal/" + name for name in FEDERAL_FILES
+    )
 
     def build():
         if suffix == ".whl":

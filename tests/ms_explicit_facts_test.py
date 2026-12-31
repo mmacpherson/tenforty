@@ -5,6 +5,7 @@ Evidence: ms-pr447-review-independent.md, source-only /root/ms447_source,
 """
 
 import json
+import math
 
 import pytest
 from pydantic import ValidationError
@@ -523,13 +524,32 @@ def test_federal_only_wage_aliases_remain_supported(alias, operation):
             w2_income=61611.8,
             backend="graph",
         ).federal_total_tax
-        assert solve_for_income(
+        solved = solve_for_income(
             **ms_args, target_tax=target, for_input=alias, allow_unvalidated=True
-        ) == (
-            solve_for_income(
-                **args, target_tax=target, for_input=alias, allow_unvalidated=True
-            )
         )
+        federal = solve_for_income(
+            **args, target_tax=target, for_input=alias, allow_unvalidated=True
+        )
+        if alias != "w2_income":
+            assert solved == federal
+            return
+
+        # A natural income must also satisfy the fixed Mississippi AGI
+        # columns. The federal-only plateau starts outside their range.
+        def replay(wages):
+            return evaluate_return(
+                year=2025,
+                filing_status="Married/Joint",
+                state="MS",
+                state_facts=_joint(),
+                w2_income=wages,
+                allow_unvalidated=True,
+            ).federal_total_tax
+
+        assert solved > federal
+        assert replay(solved) == target
+        with pytest.raises(UnsupportedInputError, match="rounding"):
+            replay(math.nextafter(solved, 0))
 
 
 def test_resolved_graph_rejects_manifest_identity_mismatch(tmp_path, monkeypatch):

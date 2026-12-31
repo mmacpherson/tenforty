@@ -21,7 +21,7 @@ from typing import Literal
 
 from ._ots_catalog import SHIPPED_OTS, ots_catalog
 from .form_manifest import manifest_years
-from .graph_scope import exclusion_reasons, graph_state_in_scope
+from .graph_scope import NO_INCOME_TAX_STATES, exclusion_reasons, graph_state_in_scope
 from .mappings import STATE_FORM_NAMES
 from .models import (
     STATE_TO_FORM,
@@ -33,8 +33,8 @@ BackendChoice = Literal["auto", "ots", "graph"]
 Engine = Literal["ots", "graph"]
 
 BACKEND_CHOICES: tuple[BackendChoice, ...] = ("auto", "ots", "graph")
-GRAPH_YEARS: tuple[int, ...] = manifest_years()
-AUTO_GRAPH_YEARS: frozenset[int] = frozenset({2024, 2025})
+GRAPH_YEARS: tuple[int, ...] = (*manifest_years(), 2026)
+AUTO_GRAPH_YEARS: frozenset[int] = frozenset({2024, 2025, 2026})
 OTS_YEARS: tuple[int, ...] = SHIPPED_OTS.years
 GRAPH_ONLY_FROM_YEAR: int = OTS_YEARS[-1] + 1
 """The first tax year only the graph backend computes."""
@@ -57,6 +57,8 @@ def _years_text(years: tuple[int, ...]) -> str:
 
 def graph_covers(year: int, state: OTSState | None) -> bool:
     """Whether the graph backend ships a return for this year and state."""
+    if year == 2026:
+        return state is None or state == OTSState.NONE or state in NO_INCOME_TAX_STATES
     return year in GRAPH_YEARS and (state is None or state in STATE_FORM_NAMES)
 
 
@@ -270,12 +272,21 @@ def select_backend(
     tax_year = _year_value(year)
     tax_state = _state_value(state)
 
+    if tax_year == 2026 and getattr(year, "value", year) != tax_year:
+        raise UnsupportedReturnError(f"Use the integer year 2026, received {year!r}")
     if backend == "ots":
         if is_graph_only_year(tax_year):
             raise graph_only_year_error(
                 tax_year, "backend='ots'", _graph_only_remedy(tax_year, tax_state)
             )
         return _ots_choice(tax_year, tax_state)
+    if tax_year == 2026 and tax_state and not graph_covers(tax_year, tax_state):
+        raise UnsupportedReturnError(
+            f"The 2026 state estimate is not yet available for {tax_state.value}.",
+            code="state_year_unavailable",
+            identifier=tax_state.value,
+            details={"year": tax_year},
+        )
     if backend == "graph":
         if graph_covers(tax_year, tax_state):
             if allow_unvalidated or graph_state_in_scope(tax_state, tax_year):

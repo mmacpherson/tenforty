@@ -352,7 +352,7 @@ def test_a_plateau_touched_without_crossing_is_found_only_by_landing_on_it(
     ordinary dividends is not qualified. The output never falls below the
     target, so there is no sign change to bracket. From $900,000 the outward
     probes do not land on the plateau, and the solve says only that its
-    probes found no bracket. From a value on the plateau it is accepted at once.
+    probes found no bracket. From a value on the plateau the search follows it to its left edge.
 
     The search's limitation is pinned with no float proposal (the injected
     no-proposal seam), so the conservative search alone decides; the default
@@ -385,7 +385,8 @@ def test_a_plateau_touched_without_crossing_is_found_only_by_landing_on_it(
         qualified_dividends=10_000.0,
         for_input="qualified_dividends",
     )
-    assert solved == 10_000.0
+    assert _output(kw | {"qualified_dividends": solved}) == target
+    assert _output(kw | {"qualified_dividends": math.nextafter(solved, 0)}) != target
 
 
 def test_the_default_path_solves_the_touched_plateau_from_far_away():

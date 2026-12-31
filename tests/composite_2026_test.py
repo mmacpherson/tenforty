@@ -7,9 +7,9 @@ from pathlib import Path
 
 import pytest
 
-from tenforty import FederalItemized
-from tests.development_runner import DevelopmentRefusalError
-from tests.fixtures.development_projection import project_2026
+from tenforty import FederalItemized, UnsupportedReturnError, evaluate_return
+
+pytestmark = pytest.mark.requires_graph
 
 
 def _inputs(row):
@@ -164,12 +164,15 @@ def test_composite_return(row):
     """Check projection dollars and keep unsupported line 12f visible."""
     facts = _inputs(row)
     if row["id"] in REFUSED:
-        with pytest.raises(DevelopmentRefusalError) as caught:
-            project_2026(**facts)
-        assert caught.value.field == "qualified_tips"
+        with pytest.raises(UnsupportedReturnError) as caught:
+            evaluate_return(**facts)
+        assert caught.value.identifier == "qualified_tips"
         return
-    result = project_2026(**facts)
+    result = evaluate_return(**facts)
     if _amount(row, "f1040_12f"):
-        assert any(record.id == "preview.charity" for record in result.assumptions)
+        assert any(
+            record.id == "federal.form_1040.line_12f.no_charity"
+            for record in result.assumptions
+        )
     for field, amount in _expected(row):
         assert getattr(result, "federal_" + field) == float(amount), field

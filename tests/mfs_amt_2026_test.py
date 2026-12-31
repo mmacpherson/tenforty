@@ -6,14 +6,10 @@ from pathlib import Path
 
 import pytest
 
-from tenforty import FederalItemized
-from tests.development_runner import DevelopmentRefusalError, _evaluate_prepared
+from tenforty import FederalItemized, UnsupportedReturnError, evaluate_return
+from tenforty.federal.projection import _prepare_projection, _year
+from tests.development_runner import _evaluate_prepared
 from tests.fixtures.business_lines_2026 import phase_in_lines
-from tests.fixtures.development_projection import (
-    _prepare_projection,
-    _year,
-    project_2026,
-)
 
 pytestmark = pytest.mark.requires_graph
 FILE = Path(__file__).parent / "fixtures/mfs-amt-2026/returns.csv"
@@ -80,15 +76,18 @@ def test_separate_adjustment_and_controls(row):
     if row["itemize"] == "1":
         assert row["spouse_itemizes"] == "1"
         mortgage = int(row["mortgage_interest"])
-        with pytest.raises(DevelopmentRefusalError) as error:
-            project_2026(
+        with pytest.raises(UnsupportedReturnError) as error:
+            evaluate_return(
                 **args,
                 standard_or_itemized="Itemized",
                 state_and_local_taxes=int(row["state_income_tax"])
                 + int(row["real_estate_tax"]),
                 federal_itemized=FederalItemized(regular_tax=mortgage, amt=mortgage),
             )
-        assert error.value.field == "us_schedule_a_Over"
+        assert (error.value.code, error.value.identifier) == (
+            "federal_pending_guidance",
+            "standard_or_itemized",
+        )
         return
     _, _, prepared = _prepare_projection(**args)
     expected = dict(_expected(row))

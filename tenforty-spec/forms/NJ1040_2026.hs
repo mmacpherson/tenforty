@@ -33,7 +33,7 @@ nj1040_2026 = form "nj_1040" 2026 $ do
   age <- keyInput "Age62" "primary" "Filer age 62 or older"
   partner <- keyInput "Partner62" "spouse" "Joint spouse age 62 or older"
   other <- keyInput "PartnerPension" "pension" "Joint spouse share of taxable pension"
-  eligibleOther <- keyInput "EligibleOther" "other_income" "Older spouse non-pension income on mixed-age joint returns, own net floored per category"
+  eligibleOther <- keyInput "EligibleOther" "other_income" "Older spouse non-pension income on mixed-age joint returns, own nonnegative share limited to the joint category net by default"
   students <- keyInput "Students" "college" "Dependent students qualifying for line 12"
   others <- keyInput "OtherDependents" "count" "Dependents on lines 10 and 11 beyond federal CTC children"
   young <- keyInput "UnderSix" "count" "Dependents born in 2021 or later on lines 10 and 11"

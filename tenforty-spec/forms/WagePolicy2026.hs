@@ -204,11 +204,11 @@ hsaKeys h = [key | (key, _, _) <- hsaAmounts h]
 
 -- Ages alone cannot establish eligibility. The counts are already
 -- classified, disjoint and exhaustive for the explicitly claimed dependents.
-data DependentFact = FilingStatusConfirmed | EligibleDependentsOnly | RequiredIDsValid | NoDoubleCounting | NoOtherEICChildren | NoOtherCreditsClaimed | NoExcludedPuertoRicoIncome | NoForm4563 | ProvisionalLimitConfirmed | CareAndDependentCreditsOnly | QualifyingChildrenUnder13DuringCare | AllCarePersonsIncluded | EligibleUnrelatedLicensedCenter | ProviderNameAddressEINAndPaymentVerified | WorkRelatedCarePaidAndIncurredThisYear | NoReimbursementsOrCarryovers | NoPartIIIBenefits | ActualWagesOnlyNoDeemedIncome | NoCommunityAllocation | CareSaverAndDependentCreditsOnly | SpouseDiedIn2024Or2025 | JointEligibleInDeathYear | NotRemarriedByYearEnd | PaidOverHalfHomeCosts | ClaimedChildOrStepchild | SameChildHomeAllYear
+data DependentFact = FilingStatusConfirmed | EligibleDependentsOnly | RequiredIDsValid | NoDoubleCounting | NoOtherEICChildren | NoOtherCreditsClaimed | NoExcludedPuertoRicoIncome | NoForm4563 | CreditLimitConfirmed | CareAndDependentCreditsOnly | QualifyingChildrenUnder13DuringCare | AllCarePersonsIncluded | EligibleUnrelatedLicensedCenter | ProviderNameAddressEINAndPaymentVerified | WorkRelatedCarePaidAndIncurredThisYear | NoReimbursementsOrCarryovers | NoPartIIIBenefits | ActualWagesOnlyNoDeemedIncome | NoCommunityAllocation | CareSaverAndDependentCreditsOnly | SpouseDiedIn2024Or2025 | JointEligibleInDeathYear | NotRemarriedByYearEnd | PaidOverHalfHomeCosts | ClaimedChildOrStepchild | SameChildHomeAllYear
   deriving (Eq, Ord, Show, Enum, Bounded)
 
 dependentFacts :: [DependentFact]
-dependentFacts = [minBound .. ProvisionalLimitConfirmed]
+dependentFacts = [minBound .. CreditLimitConfirmed]
 
 -- IRS Publication 501, Qualifying Surviving Spouse. Require an actual
 -- dependent child on line 4 and full-year residence without exceptions.

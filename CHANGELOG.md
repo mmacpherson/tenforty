@@ -1,42 +1,60 @@
 ## [Unreleased]
 
-### Breaking change — OpenTaxSolver computes tax years 2018–2023 only
+### Added — provisional 2026 estimates and marginal rates in Python
 
-**`backend="ots"` for 2024 or later now raises.** The graph engine is the only
-engine for 2024 and later; OTS remains for 2018–2023. Omitting `backend` (or
-passing `"auto"` or `"graph"`) uses the graph engine.
+- Pass `year=2026` for a federal estimate. State estimates are available
+  for AK, FL, NV, SD, TN, TX, WA and WY. Washington's capital gains excise
+  tax is excluded. Other states raise `state_year_unavailable`, even with
+  `allow_unvalidated=True`. The browser calculator excludes 2026.
+- `solve_for_income(year=2026, ...)` searches whole cents and checks the
+  answer through public evaluation. Refused probes leave gaps. The search
+  checks each admissible side within 128 evaluations including replay. Pass `with_assumptions=True` for the
+  provisional sources and search details instead of a `ProvisionalSolveWarning`.
+- Every estimate depends on draft IRS instructions. Check `result.assumptions`
+  or each batch row's assumptions for the sources affecting that return.
+  See `tenforty.guide(year=2026)` and the [federal guide](docs/guides/federal-2026.md)
+  for coverage and limits.
+- A 2026 marginal rate call emits one `ProvisionalRateWarning`. Pass
+  `with_assumptions=True` to get `MarginalRateResult.rate` or
+  `MarginalRatesResult.rates` together with `.assumptions` and no warning.
+  This option also returns the existing conventions for 2024 and 2025.
+- For a 2026 federal refusal, check `UnsupportedReturnError.code`.
+  `federal_missing_fact` names the argument to supply in `identifier`.
+  `federal_pending_guidance` and `federal_out_of_scope` identify limits
+  that additional facts cannot resolve. A refused batch returns no rows.
+  Its error lists all refusing positions in `details["refusals"]`.
 
-- `evaluate_return`, `evaluate_returns` (one 2024-or-later row refuses the
-  whole batch), `tenforty.backends.get_backend("ots", year)`,
-  `OTSBackend.evaluate`, `tenforty.core.evaluate_form` and
-  `tenforty.core.evaluate_natural_input_form` raise
-  `tenforty.UnsupportedReturnError` (a `ValueError`) with
-  `code == "graph_only_year"` and `details == {"tax_year": <year>}`, before
-  evaluating anything and whatever `on_error` says. The message reads:
-  "Tax year 2024 is graph-only: from 2024 the graph backend is the only
-  engine tenforty runs, so backend='ots' cannot compute it. Omit backend, or
-  pass backend='auto' or backend='graph'. OTS computes tax years 2018-2023.
-  See docs/backends.md." For a state outside graph scope it names
-  `backend='graph'` with `allow_unvalidated=True` instead.
-- **To move off it, omit `backend`.** The graph engine is already the default
-  for every 2024 and 2025 return OTS computed. Check the
-  [migration guide](docs/migrating-to-graph-default.md) for your state.
-- `get_backend("ots")` with no year uses its default year, 2024, so it now
-  raises. Pass a year from 2018 to 2023.
-- `tenforty.OTSBackendDeprecationWarning` stays importable, so warning filters
-  that name it keep working, but nothing emits it.
-- California's `state_adjustment` for 2024 and later was read only by OTS;
-  the graph refuses it with `UnsupportedInputError`. Pass California itemized
-  deductions as `state_facts.CA(itemized_deductions=...)`.
-- Wheels and the sdist ship OTS for 2018–2023 only. The OTS-only install
-  (`TENFORTY_WITHOUT_GRAPH=1`) computes 2018–2023; 2024 and later need the
-  graph backend. A development checkout still builds OTS for 2024 and later
-  as a test-only reference (`tenforty.otslib_from2024`); the new pytest marker
-  `requires_ots_reference` and option `--without-ots-reference` select the
-  tests that need it.
-- See [Tax years 2024 and later are graph-only](docs/backends.md#tax-years-2024-and-later-are-graph-only).
+### Breaking change for callers who select OpenTaxSolver
 
-### Federal and state calculations
+**Remove `backend="ots"` for 2024 and later.** For example, use
+`tenforty.evaluate_return(year=2025, w2_income=60000)`. The default uses
+the graph engine, as do `backend="auto"` and `backend="graph"`.
+An explicit OTS request now raises `UnsupportedReturnError` with code
+`graph_only_year`, including in a batch and with any `on_error` policy.
+
+- The package ships OTS only for 2018–2023. An OTS-only installation
+  covers those years. Pass the year to `get_backend("ots", year)` because
+  its default year is 2024.
+- For California in 2024 and 2025, replace `state_adjustment` with
+  `state_facts.CA(itemized_deductions=...)` for state itemized deductions.
+  Check the [migration guide](docs/migrating-to-graph-default.md) for your state.
+
+### Other changes
+
+- For opt-in 2025 Iowa returns, the deduction added back for the income
+  tests is limited to federal AGI, with no add-back for negative AGI.
+  Use `cap_deduction=False` to restore the full amount. For opt-in Georgia
+  returns, count age 62 or 65 on the day before a January 1 birthday.
+  The Georgia page explains how to compare the birthday reading.
+
+- On a flat output such as a tax bracket, income solving now searches for
+  the lower edge on the branch it found. Credits can create other solutions.
+- For 2024 through 2026, check the assumptions for missing earned income
+  credit answers, a potential refundable child credit outside total tax,
+  and Schedule K-1 income without a business deduction. Detailed gross
+  IRA and pension rates name the taxable amounts to vary instead.
+- For 2026, row errors include a code and original batch position. Amounts
+  that differ from whole cents only by floating-point noise are accepted.
 
 - **Illinois 2024 and 2025.** A reminder to check the refundable state
   earned income credit can now appear even when the federal credit is

@@ -3537,7 +3537,7 @@ DECLARATIONS_BY_YEAR = {
     }
   },
   "2025": {
-    "manifest_sha256": "c84a538adab9a88adaa7a98d6bf215dcf139903c3f6499cf4df562733cce5db4",
+    "manifest_sha256": "30d4d5a5061a93e47b85d3af7ab3357884c87931dcdd6e03c86d7b8ce5569222",
     "forms": {
       "AZ": {
         "form": "az_140",
@@ -4192,7 +4192,7 @@ DECLARATIONS_BY_YEAR = {
             "whole_dollars": false
           },
           {
-            "description": "Filer aged 62 or older on the Georgia retirement worksheet. With earnings alone and no eligibility answer the estimate assumes under 62 and no permanent disability, forgoing up to $5,000 of exclusion ($259.50 at 5.19% before rounding)",
+            "description": "Filer aged 62 or older on the Georgia retirement worksheet. Include a January 1 birthday in the following year under the day-before rule. With earnings alone and no eligibility answer the estimate assumes under 62 and no permanent disability, forgoing up to $5,000 of exclusion ($259.50 at 5.19% before rounding)",
             "field": "filer_62_or_older",
             "kind": "state",
             "node": "ga_500_EarlyA",
@@ -4244,7 +4244,7 @@ DECLARATIONS_BY_YEAR = {
             "whole_dollars": false
           },
           {
-            "description": "Spouse aged 62 or older on the Georgia retirement worksheet. With earnings alone and no eligibility answer the estimate assumes under 62 and no permanent disability, forgoing up to $5,000 of exclusion ($259.50 at 5.19% before rounding)",
+            "description": "Spouse aged 62 or older on the Georgia retirement worksheet. Include a January 1 birthday in the following year under the day-before rule. With earnings alone and no eligibility answer the estimate assumes under 62 and no permanent disability, forgoing up to $5,000 of exclusion ($259.50 at 5.19% before rounding)",
             "field": "spouse_62_or_older",
             "kind": "state",
             "node": "ga_500_EarlyB",
@@ -4360,7 +4360,7 @@ DECLARATIONS_BY_YEAR = {
             "whole_dollars": false
           },
           {
-            "description": "Use Georgia anniversary age for a filer turning 65 on January 1, 2026",
+            "description": "Filer turns 65 on January 1, 2026",
             "field": "filer_turns_65_january_1",
             "kind": "state",
             "node": "ga_500_AnniversaryA",
@@ -4395,10 +4395,99 @@ DECLARATIONS_BY_YEAR = {
             "whole_dollars": false
           },
           {
-            "description": "Use Georgia anniversary age for a spouse turning 65 on January 1, 2026",
+            "description": "Spouse turns 65 on January 1, 2026",
             "field": "spouse_turns_65_january_1",
             "kind": "state",
             "node": "ga_500_AnniversaryB",
+            "policies": [
+              {
+                "absence": "zero",
+                "status": "Married/Joint"
+              }
+            ],
+            "source": "https://dor.georgia.gov/document/document/2025-it-511-individual-income-tax-booklet/download",
+            "surfaces": [
+              "Python",
+              "Raw"
+            ],
+            "unit": "Bool",
+            "whole_dollars": false
+          },
+          {
+            "description": "Use the birthday instead of the day before for the January 1 age test",
+            "field": "use_anniversary",
+            "kind": "state",
+            "node": "ga_500_BirthdayReading",
+            "policies": [
+              {
+                "absence": "zero",
+                "status": "Single"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Joint"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Sep"
+              },
+              {
+                "absence": "zero",
+                "status": "Head_of_House"
+              },
+              {
+                "absence": "zero",
+                "status": "Widow(er)"
+              }
+            ],
+            "source": "https://dor.georgia.gov/document/document/2025-it-511-individual-income-tax-booklet/download",
+            "surfaces": [
+              "Python",
+              "Raw"
+            ],
+            "unit": "Bool",
+            "whole_dollars": false
+          },
+          {
+            "description": "Filer turns 62 on January 1, 2026",
+            "field": "filer_turns_62_january_1",
+            "kind": "state",
+            "node": "ga_500_JanuaryA",
+            "policies": [
+              {
+                "absence": "zero",
+                "status": "Single"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Joint"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Sep"
+              },
+              {
+                "absence": "zero",
+                "status": "Head_of_House"
+              },
+              {
+                "absence": "zero",
+                "status": "Widow(er)"
+              }
+            ],
+            "source": "https://dor.georgia.gov/document/document/2025-it-511-individual-income-tax-booklet/download",
+            "surfaces": [
+              "Python",
+              "Raw"
+            ],
+            "unit": "Bool",
+            "whole_dollars": false
+          },
+          {
+            "description": "Spouse turns 62 on January 1, 2026",
+            "field": "spouse_turns_62_january_1",
+            "kind": "state",
+            "node": "ga_500_JanuaryB",
             "policies": [
               {
                 "absence": "zero",
@@ -5218,7 +5307,7 @@ DECLARATIONS_BY_YEAR = {
             "whole_dollars": false
           },
           {
-            "description": "Cap the deduction restored on 41-145 at federal AGI",
+            "description": "Limit the deduction add-back to nonnegative federal AGI (default). False restores the full deduction",
             "field": "cap_deduction",
             "kind": "state",
             "node": "ia_ia1040_CapDeduction",
@@ -5244,6 +5333,7 @@ DECLARATIONS_BY_YEAR = {
                 "status": "Widow(er)"
               }
             ],
+            "presence_node": "ia_ia1040_CapGiven",
             "source": "https://revenue.iowa.gov/media/4435/download?inline",
             "surfaces": [
               "Python",

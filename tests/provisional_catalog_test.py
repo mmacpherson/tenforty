@@ -14,11 +14,8 @@ MANIFEST = (
 def _check_catalog(coverage):
     assert coverage["active_business"]["provisional_item"] == "BusinessDeduction"
     bindings = {"/coverage/active_business/provisional_item": "BusinessDeduction"}
-    for key, item in (("limit", "ChildCreditLimit"), ("earned", "EarnedIncome8812")):
-        assert coverage["investment_eic"][key] == item
-        bindings[f"/coverage/investment_eic/{key}"] = item
-    assert coverage["credit_chain"]["earned"] == "CreditEarnings"
-    bindings["/coverage/credit_chain/earned"] = "CreditEarnings"
+    assert not {"limit", "earned"} & coverage["investment_eic"].keys()
+    assert "earned" not in coverage["credit_chain"]
     extension = coverage["business_extension"]
     assert extension["provisional_item"] == "BusinessDeduction"
     assert extension["phase_in"] == "BusinessPhaseIn"
@@ -54,8 +51,8 @@ def _check_catalog(coverage):
             assert coverage[group][key] == item
             bindings[f"/coverage/{group}/{key}"] = item
     expected = {
-        "refunds_L18a": ("EarnedIncome8812", "provisional_earned_income"),
-        "us_form_8812_L13": ("ChildCreditLimit", "supplied_limit"),
+        "refunds_L18a": (None, "earned_income"),
+        "us_form_8812_L13": (None, "supplied_limit"),
         "se_scope_Supplied": ("BusinessDeduction", "provisional_line_13b"),
     }
     for i, household in enumerate(coverage["households"]):
@@ -70,7 +67,7 @@ def _check_catalog(coverage):
                 field = descriptor["field"]
                 if key in expected:
                     assert (item, field) == expected[key]
-                if field.startswith(("provisional_", "supplied_")):
+                if field.startswith("provisional_"):
                     assert item
                 if item is not None:
                     assert key in coverage["input_nodes"]
@@ -78,10 +75,7 @@ def _check_catalog(coverage):
 
     declared = {}
     sources = {
-        "EarnedIncome8812": "i1040s8.pdf",
-        "CreditEarnings": "p503.pdf",
         "OrdinaryRoute": "i1040gi.pdf",
-        "ChildCreditLimit": "i1040s8.pdf",
         "BusinessDeduction": "i8995.pdf",
         "BusinessPhaseIn": "i8995a.pdf",
         "ItemizedWorksheet": "i1040sca.pdf",

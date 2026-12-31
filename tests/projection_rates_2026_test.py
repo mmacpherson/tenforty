@@ -2,13 +2,10 @@
 
 import pytest
 
-from tenforty import marginal_rates
-from tests.development_runner import DevelopmentRefusalError
-from tests.fixtures.development_projection import (
-    project_2026,
-    projected_marginal_rate,
-    projected_marginal_rates,
-)
+from tenforty import UnsupportedReturnError, marginal_rates
+from tenforty import evaluate_return as project_2026
+from tenforty import marginal_rate as projected_marginal_rate
+from tenforty import marginal_rates as projected_marginal_rates
 
 pytestmark = pytest.mark.requires_graph
 
@@ -128,9 +125,9 @@ def test_eic_rate_requires_a_determined_credit():
     """A barred credit is constant. An unknown credit has no projected rate."""
     inputs = dict(year=2026, output="federal_earned_income_credit", w2_income=12000)
     for f in (projected_marginal_rate, projected_marginal_rates):
-        with pytest.raises(DevelopmentRefusalError) as error:
+        with pytest.raises(UnsupportedReturnError) as error:
             f(**inputs)
-        assert error.value.field == inputs["output"]
+        assert error.value.identifier == "eitc_eligible"
     for eligible in (False, True):
         args = inputs | dict(eitc_eligible=eligible, num_eitc_children=1)
         scalar = projected_marginal_rate(**args)
@@ -152,7 +149,6 @@ def test_eic_rate_requires_a_determined_credit():
             "w2_income",
         ),
         (dict(filing_status="Married/Sep"), "social_security_benefits"),
-        (dict(pensions=5000, taxable_pensions=5000), "taxable_pensions"),
         (dict(w2_income=1000, qualified_tips=1000), "qualified_overtime"),
         (dict(filer_claimable_as_dependent=True), "incentive_stock_option_gains"),
         (SPLIT, "qbi_ubia"),
@@ -161,19 +157,23 @@ def test_eic_rate_requires_a_determined_credit():
 def test_unavailable_direction(inputs, axis):
     """A missing direction gives a named refusal and an empty multi-axis entry."""
     assert projected_marginal_rates(2026, **inputs)[axis] is None
-    with pytest.raises(DevelopmentRefusalError) as error:
+    with pytest.raises(UnsupportedReturnError) as error:
         projected_marginal_rate(2026, **inputs, wrt=axis)
-    assert (error.value.stage, error.value.field) == ("rate", axis)
+    expected = {
+        "w2_income": "filer_social_security_wages",
+        "social_security_benefits": "lived_with_spouse",
+    }.get(axis, axis)
+    assert (error.value.details["stage"], error.value.identifier) == ("rate", expected)
 
 
 def test_rate_admission_matches_value():
     """The value and rate paths require the same business facts."""
     for f in (project_2026, projected_marginal_rate, projected_marginal_rates):
-        with pytest.raises(DevelopmentRefusalError) as error:
+        with pytest.raises(UnsupportedReturnError) as error:
             f(2026, w2_income=250000, self_employment_income=30000)
-        assert error.value.field == "qbi_is_sstb"
+        assert error.value.identifier == "qbi_is_sstb"
     inputs = dict(w2_income=50000, self_employment_income=1500)
-    assert "preview.participation" in {
+    assert "federal.form_8995.line_16.material_participation" in {
         a.id for a in project_2026(2026, **inputs).assumptions
     }
     axis = "self_employment_income"
@@ -188,3 +188,31 @@ def test_long_loss_only_blocks_the_special_components():
     assert rates["w2_income"] == projected_marginal_rate(2026, **inputs)
     assert rates["long_term_capital_gains"] == rates["w2_income"]
     assert rates["collectibles_gain"] is rates["unrecaptured_section_1250_gain"] is None
+
+
+@pytest.mark.parametrize("gross", ["ira_distributions", "pensions"])
+@pytest.mark.parametrize("amount", [None, 0, 20_000])
+def test_distribution_rate_at_full_taxability(gross, amount):
+    """Structural check against the same taxable dollar with spare gross room."""
+    taxable = "taxable_" + gross
+    other = "pensions" if gross == "ira_distributions" else "ira_distributions"
+    case = dict(year=2026, filer_65_or_older=True, social_security_benefits=30_000)
+    case.update(
+        {other: 60_000, "taxable_" + other: 60_000, gross: amount or 0, taxable: amount}
+    )
+    inside = case | {gross: (amount or 0) + 1, taxable: amount or 0}
+    rates = projected_marginal_rates(**case, with_assumptions=True).rates
+    for axis in (gross, taxable):
+        point = projected_marginal_rate(**case, wrt=axis, with_assumptions=True)
+        adjacent = projected_marginal_rate(**inside, wrt=axis, with_assumptions=True)
+        assert rates[axis] == point.rate == adjacent.rate
+    assert rates[taxable] > rates[gross] == 0
+
+
+@pytest.mark.parametrize("gross", ["ira_distributions", "pensions"])
+def test_first_taxable_distribution_records_worksheet(gross):
+    """The rate reaches the distribution worksheet even with no current payments."""
+    result = projected_marginal_rate(
+        2026, wrt="taxable_" + gross, with_assumptions=True
+    )
+    assert any(r.id.endswith("DistributionLines") for r in result.assumptions)
