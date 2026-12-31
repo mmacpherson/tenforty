@@ -6,7 +6,13 @@ from dataclasses import dataclass
 from . import state_facts
 from .graph_scope import graph_state_in_scope
 from .guidance import public_text
-from .models import STATE_TO_FORM, OTSFilingStatus, OTSState
+from .models import (
+    STATE_TO_FORM,
+    OTSDeductionType,
+    OTSErrorPolicy,
+    OTSFilingStatus,
+    OTSState,
+)
 from .routing import GRAPH_YEARS, OTS_YEARS, graph_covers, ots_serves, select_backend
 
 COVERAGE_URL = "https://github.com/mmacpherson/tenforty/blob/main/docs/coverage.md"
@@ -190,6 +196,19 @@ class TaxGuide:
             )
         if self.year == 2026:
             lines.extend(["", self.summary])
+        if self.state is None:
+            backend = "graph" if self.year in GRAPH_YEARS else "ots"
+            lines.extend(
+                [
+                    "",
+                    (
+                        f'Use backend="auto" or "{backend}". Choices for on_error are {_choices(OTSErrorPolicy)}. '
+                        'Batch mode accepts "cross" or "zip".'
+                    ),
+                ]
+            )
+            if self.year in GRAPH_YEARS:
+                lines.append('Income solving accepts on_step="raise" or "closer".')
         for heading, items in (
             ("Defaults to check", self.assumptions),
             (
@@ -267,8 +286,30 @@ for note in result.assumptions:
     print(note.text)"""
 
 
+def _choices(options):
+    return ", ".join(f"`{option.value}`" for option in options)
+
+
+_JOINT_BUSINESS = (
+    "On a joint return with business income split by spouse and W-2 wages, both filer_social_security_wages "
+    "and spouse_social_security_wages are required, even if one is zero. Use W-2 boxes 3 plus 7 for each spouse. "
+    "For a marginal rate on that business income, set wrt to filer_self_employment_income or spouse_self_employment_income "
+    "instead of the household total self_employment_income."
+)
+
+
+def _projection_prompt(question, fields):
+    if "filing_status" in fields:
+        return "Choose from " + _choices(OTSFilingStatus) + ". " + question
+    if "standard_or_itemized" in fields:
+        return "Choose from " + _choices(OTSDeductionType) + ". " + question
+    if "filer_social_security_wages" in fields:
+        return _JOINT_BUSINESS + " " + question
+    return question
+
+
 def _federal(year: int) -> TaxGuide:
-    statuses = ", ".join(f"`{s.value}`" for s in OTSFilingStatus)
+    statuses = _choices(OTSFilingStatus)
     questions = (
         Question(
             (),
@@ -429,10 +470,8 @@ def _federal(year: int) -> TaxGuide:
                     "Married filing jointly with self-employment income? Ask which spouse earned it: each "
                     "spouse with a business files their own Schedule SE. Pass each spouse's net profit "
                     "(Schedule C line 31) as filer_self_employment_income and spouse_self_employment_income, "
-                    "zero allowed, instead of self_employment_income. With W-2 wages on the return, also ask "
-                    "each spouse's own Social Security wages (W-2 box 3 plus box 7, zero allowed) as "
-                    "filer_social_security_wages and spouse_social_security_wages: only a spouse's own wages "
-                    "use up that spouse's Social Security wage base."
+                    "zero allowed, instead of self_employment_income. "
+                    + _JOINT_BUSINESS
                 ),
             ),
         )
@@ -685,46 +724,30 @@ def _fact_question(fact, year, *, details_only=False):
         for cond in row.get("required_when", ())
         for concept in cond.get("concepts", ())
     ]
-    description = fact.description.partition(". ")[0].rstrip(".") + "."
-    if fact.name in {"spouse_adjusted_gross_income", "taxpayer_adjusted_gross_income"}:
-        description = ". ".join(fact.description.split(". ")[:2]) + "."
-    elif fact.name == "itemized_deductions" and fact.state == "CA":
-        description = "Schedule CA (540) Part II line 29, before comparison with the standard deduction."
-    elif fact.name == "spouse_claims_itemized_deductions":
-        description = (
-            "For separate filers, did your spouse itemize on the state return?"
-        )
-    elif fact.name == "alternative_minimum_tax":
-        description = "Enter California alternative minimum tax from Schedule P. The estimate does not compute this amount."
+    description = fact.description
     if fact.required_by:
         when = (
             "Required for " + ", ".join(fact.required_statuses or fact.statuses) + "."
         )
+    elif fact.name == "alternative_minimum_tax":
+        when = "The triggering input is incentive_stock_option_gains."
+    elif any(
+        term in description
+        for term in ("Required", "Zero if absent.", "Absent means none")
+    ) or fact.name in {
+        "state_wages",
+        "spouse_dependents",
+        "spouse_federal_agi",
+        "cap_deduction",
+    }:
+        when = ""
     elif triggers:
         when = "Needed when " + " or ".join(triggers) + " is nonzero"
         if any(cond.get("unless_standard") for cond in row["required_when"]):
             when += " unless you choose Standard"
-        if fact.name == "other_business_income":
-            when += ". Include rent only if renting is a trade or business. Include other business income even without rent."
-        elif fact.name in {
-            "taxable_exempt_interest",
-            "taxable_other_income",
-            "additional_exemption_children",
-            "first_time_additional_exemption_children",
-        }:
-            when += ". Otherwise leave it out."
-        else:
-            when += ". Optional otherwise."
+        when += ". Optional otherwise."
     elif fact.required_when:
         when = " ".join(c.description for c in fact.required_when)
-    elif fact.name == "income_subtractions_exclude_social_security":
-        when = "Needed when you supply income_subtractions and positive social_security_benefits. Otherwise leave it out."
-    elif fact.name == "state_wages":
-        when = "Defaults to federal wages."
-    elif fact.name in ("spouse_dependents", "spouse_federal_agi"):
-        when = "Supply both spouse_dependents and spouse_federal_agi or forgo the household credit."
-    elif fact.name == "cap_deduction":
-        when = "Pass False to use the full deduction."
     elif fact.baselines:
         when = (
             "Default where applicable: "
@@ -739,9 +762,9 @@ def _fact_question(fact, year, *, details_only=False):
         )
     else:
         when = "Optional. Leave unset if it does not apply."
-    detail = f"{kind}. Source — {fact.source}"
-    if not details_only:
-        detail = f"{when} {description} Type — {detail}"
+    detail = f"{description.rstrip('.')}. Type — {kind}. Source — {fact.source}"
+    if not details_only and when:
+        detail = f"{when} {detail}"
     return Question((fact.name,), public_text(_online_paths(detail)))
 
 
@@ -760,18 +783,19 @@ def _state_omissions(year, state, form):
         "taxable_pensions"
         not in state_facts._STATE_RETIREMENT_REFUSALS.get(state, ((), ""))[0]
     ):
-        if state in _PENSIONS:
-            yield "State pension and IRA relief is not automatic. " + _PENSIONS[state]
-        elif state in ("GA", "IA") and year == 2025:
+        if state in ("GA", "IA") and year == 2025:
             yield "Pension and IRA relief depends on the retirement facts above. The estimate cannot determine eligibility from federal amounts alone."
-        elif state == "NY":
-            yield "Pensions and IRA distributions enter at their federal taxable amounts. The estimate does not apply New York pension and IRA exclusions."
-        elif state == "CA":
-            yield "The estimate does not determine California pension or IRA adjustments. Include any allowed subtraction in income_subtractions."
         elif form:
-            yield state_facts._state_retirement_text(
-                state, "graph", ["taxable_pensions", "taxable_ira_distributions"], []
-            )[1]
+            yield (
+                "Pensions and IRA distributions. "
+                + state_facts._state_retirement_text(
+                    state,
+                    year,
+                    "graph",
+                    ["taxable_pensions", "taxable_ira_distributions"],
+                    [],
+                )[1]
+            )
         else:
             yield "State pension and IRA adjustments have not been validated. Check the state instructions."
     for entry in form.get("reported_when", ()):
@@ -859,15 +883,7 @@ def _state_guide(year, state):
                 "Positive amounts refused for " + ", ".join(names) + ". " + reason
             )
         if state in _PENSIONS:
-            summary += (
-                " See "
-                + {
-                    "IL": "other_subtractions",
-                    "MI": "subtractions",
-                    "OH": "retirement_income",
-                }[state]
-                + " below for retirement income."
-            )
+            summary += " " + _PENSIONS[state]
     else:
         for gap in (*OTS_STATE_INPUT_GAPS, *OTS_STATE_DOMAIN_LIMITS):
             if year in gap.years and gap.form_id == STATE_TO_FORM.get(OTSState(state)):
@@ -960,7 +976,7 @@ def _guide(year, state):
             summary += " " + _zero_routes(_year())[state]["statement"]
         unavailable = {"dependent_exemptions", "state_adjustment", "state_facts"}
         questions = tuple(
-            Question(fields, rule.question)
+            Question(fields, _projection_prompt(rule.question, fields))
             for rule in RULES.values()
             if (
                 fields := tuple(
@@ -1040,12 +1056,21 @@ def _guide(year, state):
             None,
             "OpenTaxSolver federal estimate. Check that your installation includes OTS.",
             (
-                Question(("filing_status",), "How are you filing?"),
+                Question(
+                    ("filing_status",),
+                    "How are you filing? Choose from "
+                    + _choices(OTSFilingStatus)
+                    + ".",
+                ),
+                Question(
+                    ("standard_or_itemized",),
+                    "Choose from " + _choices(OTSDeductionType) + ".",
+                ),
                 Question(("w2_income",), "What are your wages?"),
             ),
             ("year",),
             (),
-            ("filing_status", "w2_income"),
+            ("filing_status", "standard_or_itemized", "w2_income"),
             ("Omitted income defaults to zero.",),
             (
                 "Check unsupported inputs with tf.check. Retirement distributions and Social Security are unavailable on this route.",

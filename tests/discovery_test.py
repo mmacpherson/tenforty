@@ -287,9 +287,7 @@ def test_state_checklist_priorities_and_limits(year):
     assert oh.questions[0].inputs == ("spouses_both_have_qualifying_income",)
     assert "Required for Married/Joint" in oh.questions[0].prompt
     assert oh.questions[-1].inputs == ("retirement_income",)
-    assert "Needed when schedule_1_income is nonzero. Otherwise leave it out." in str(
-        oh
-    )
+    assert "Required whenever schedule_1_income is nonzero" in str(oh)
     assert "dependent_exemptions" in str(oh)
     assert "dependent_exemptions" not in str(tf.guide(year, "ME"))
     for state, terms in {
@@ -317,3 +315,106 @@ def test_provisional_coverage_before_codes():
         < text.index("## Refusal codes")
         < text.index("federal_missing_fact")
     )
+
+
+@pytest.mark.parametrize("year", [2024, 2025])
+def test_complete_field_descriptions(year):
+    """All descriptor text must survive, including warnings after the first sentence."""
+    index = tf.guide()
+    for state in (*index.states[year], *index.opt_in[year]):
+        checklist = tf.guide(year, state)
+        for fact in tf.state_facts.available(state, year):
+            description = re.sub(
+                r"(?<!/)\bdocs/",
+                "https://github.com/mmacpherson/tenforty/blob/main/docs/",
+                fact.description,
+            )
+            question = next(q for q in checklist.questions if fact.name in q.inputs)
+            assert description in question.prompt, (state, fact.name)
+    assert "Form 140 Schedule A line 11" in str(tf.guide(year, "AZ"))
+    assert "Instruction 14" in str(tf.guide(year, "MD"))
+    va = str(tf.guide(year, "VA"))
+    for term in (
+        "$259",
+        "line 17 minus line 18",
+        "property taxes",
+        "$10,000",
+        "$40,000",
+        "pp. 1-2",
+    ):
+        assert term in va
+    if year == 2025:
+        assert "combined federal AGI" in str(tf.guide(year, "GA"))
+        assert "lines 1a through 1f" in str(tf.guide(year, "IA"))
+
+
+def test_choices_and_split_wage_prompts():
+    """A caller can choose literal values and see when to provide a zero."""
+    for year in tf.guide().states:
+        text = str(tf.guide(year))
+        for term in (
+            "Single",
+            "Married/Joint",
+            "Married/Sep",
+            "Head_of_House",
+            "Widow(er)",
+            "Auto",
+            "Standard",
+            "Itemized",
+            "warn",
+            "ignore",
+            "raise",
+            "cross",
+            "zip",
+        ):
+            assert term in text
+        if year >= 2024:
+            assert (
+                "both filer_social_security_wages and spouse_social_security_wages are required, even if one is zero"
+                in text
+            )
+            assert (
+                "wrt to filer_self_employment_income or spouse_self_employment_income"
+                in text
+            )
+
+
+@pytest.mark.requires_graph
+@pytest.mark.parametrize("year", [2024, 2025])
+def test_retirement_omissions_match_notices(year):
+    """The same pension exclusions and credits appear before and after computing."""
+    for state, term in {
+        "AZ": "29a",
+        "CA": "Tier 2",
+        "IL": "IL-1040 line 5",
+        "IN": "civil service",
+        "MA": "contributory",
+        "ME": "Schedule 1S",
+        "MI": "Form 4884",
+        "MS": "nonqualified",
+        "NC": "Bailey",
+        "NY": "IT-201 line 26",
+        "OH": "retirement income credit",
+        "OR": "October 1, 1991",
+        "PA": "PA-40 line 1a",
+        "VA": "code 60",
+    }.items():
+        result = tf.evaluate_return(
+            year=year,
+            state=state,
+            pensions=30000,
+            taxable_pensions=30000,
+            state_facts=tf.state_facts.IN(county_code=49) if state == "IN" else None,
+        )
+        note = next(
+            r.text
+            for r in result.assumptions
+            if r.id == "state.retirement_income.not_applied"
+        )
+        for text in (note, " ".join(tf.guide(year, state).omissions)):
+            assert term in text and "or researched" not in text, state
+            if state == "NY":
+                assert all(
+                    t in text
+                    for t in ("Line 29", "59½", "$20,000 per person", "too high")
+                )

@@ -117,6 +117,79 @@ def _whole_dollar_entry(value: float | None) -> float | None:
     return value
 
 
+_PREPARATION = {
+    ("AZ", "itemized_deductions"): (
+        "Use the federal Schedule A total if no Arizona adjustment applies. Otherwise start with that total on Arizona "
+        "Form 140 Schedule A line 11. Add line 9 and subtract line 10 for medical expenses, mortgage credits, "
+        "charitable credits and deductions related to exempt income. Use line 15, at least zero, on Form 140 line 43."
+    ),
+    ("MD", "itemized_deductions"): (
+        "On Form 502 page 2 start with federal Schedule A line 17. Subtract the state and local income taxes included "
+        "in that deduction as determined under Instruction 14. For 2025 do not subtract the line 17c phaseout yourself."
+    ),
+    ("IA", "textbooks"): (
+        "Enter qualifying expenses paid, before calculating the credit. Check IA 1040 line 9 instructions for eligible K-12 "
+        "schooling and exclude purchases paid from a Students First Education Savings Account."
+    ),
+    ("VA", "itemized_deductions"): (
+        "Start with the federal Schedule A entries, not its total. On Virginia Schedule A use the 10% medical expense floor "
+        "and the actual eligible real and personal property taxes on lines 5b and 5c, without the federal state and local tax (SALT) cap. "
+        "The cap matters for general sales tax instead of income tax on line 5a, or for income tax on that line when the limited itemized deduction worksheet applies. "
+        "For 2024 the cap is $10,000 ($5,000 married filing separately). For 2025 apply the federal cap on line 5a, "
+        "generally $40,000 ($20,000 married filing separately), reduced at high modified AGI. "
+        "Total the allowed deductions on line 17. On line 18 remove state and local income taxes, including Virginia tax, "
+        "but not general sales tax. Follow the foreign income tax instructions if relevant. "
+        "If limited, use the worksheet for line 17 and its Part B line 15 for line 18. Enter line 17 minus line 18. "
+        "See Virginia Schedule A instructions, 2024 and 2025, pp. 1-2, lines 4-5 and 17-19."
+    ),
+    ("GA", "low_credit_joint_limit"): (
+        "For separate returns, complete the 2025 IT-511 Low Income Credit Worksheet (pp. 17, 35) as if filing jointly. "
+        "Use both spouses' combined federal AGI, both spouses and qualifying children, and the extra count for each eligible senior. "
+        "Multiply the count by the worksheet rate for that income. Enter the available joint credit, zero if joint AGI is at least $20,000."
+    ),
+    (
+        "GA",
+        "filer_earned_income",
+    ): "Use the filer's wages and net self-employment earnings before the exclusion. Leave out the spouse's amounts. See IT-511 p. 48.",
+    ("GA", "filer_investment_income"): (
+        "Include taxable interest other than direct federal obligations, Georgia-taxable municipal interest, dividends, "
+        "taxable IRA and pension amounts, net gains and rental income attributable to the filer. Exclude Social Security. See IT-511 p. 48."
+    ),
+    (
+        "GA",
+        "taxable_exempt_interest",
+    ): "Use the part of tax_exempt_interest from other states and their local governments. Leave out exempt Georgia obligations.",
+    ("IA", "partner_taxable"): (
+        "On the other spouse's IA 1040 add line 2 (federal taxable income, retaining a negative result before the federal zero floor) "
+        "and line 3 (net Iowa modifications from Schedule 1 line 21). See the 2025 expanded instructions, pp. 9-10."
+    ),
+    ("IA", "partner_income"): (
+        "On Iowa worksheet 41-145 add the spouse's lines 1a through 1f. Start with their Iowa taxable income, "
+        "restore the federal standard or itemized deduction (by default up to nonnegative federal AGI), then add the federal personal exemption "
+        "(including the enhanced senior deduction on line 1f) and QBI deductions, Iowa NOL carryover and taxable lump-sum distributions listed there. Do not restore excluded pensions."
+    ),
+    ("IA", "eligible_pension"): (
+        "Check each recipient separately. Use the taxable portion of qualifying plans on Iowa Schedule 1 line 7. "
+        "Check age 55 by December 31, disability or survivor eligibility. Leave out nonqualified annuities and nonqualified deferred compensation. "
+        "See the 2025 expanded instructions, pp. 67-68."
+    ),
+    (
+        "IA",
+        "municipal",
+    ): "From tax_exempt_interest count interest on other states' obligations taxable in Iowa. Exclude Iowa-exempt bonds.",
+    (
+        "IA",
+        "treasury",
+    ): "Use only the part of taxable_interest from qualifying direct US obligations, not bank interest.",
+}
+
+
+def _field_description(state, name, fact):
+    description = public_text(fact["description"])
+    extra = _PREPARATION.get((state, name))
+    return f"{description.rstrip('.')}. {extra}" if extra else description
+
+
 def _fact_model(state: str, facts: dict[str, dict]) -> type[StateFacts]:
     fields = {}
     whole = []
@@ -132,7 +205,7 @@ def _fact_model(state: str, facts: dict[str, dict]) -> type[StateFacts]:
             annotation | None,
             Field(
                 default=None,
-                description=public_text(fact["description"]),
+                description=_field_description(state, name, fact),
                 **constraints,
             ),
         )
@@ -145,7 +218,9 @@ def _fact_model(state: str, facts: dict[str, dict]) -> type[StateFacts]:
         state,
         __base__=StateFacts,
         __doc__=f"State inputs for {state}. Check tf.guide(year, '{state}') for requirements.\n\n"
-        + "\n".join(f"{k}: {public_text(v['description'])}" for k, v in facts.items()),
+        + "\n".join(
+            f"{k}: {_field_description(state, k, v)}" for k, v in facts.items()
+        ),
         __module__=__name__,
         __validators__=validators,
         **fields,
@@ -260,7 +335,7 @@ def _manifest_descriptor(
         convention=None,
         honoured_by=("graph",),
         required_by=("graph",) if required else (),
-        description=public_text(fact["description"]),
+        description=_field_description(state, name, fact),
         source=public_text(fact["source"]),
         required_statuses=None if required == statuses else required,
         required_when=tuple(
@@ -2883,12 +2958,39 @@ _GROSS_AND_TAXABLE = (
 )
 
 
+def _retirement_relief(state: str, year: int) -> str:
+    """State instructions for pension adjustments missing from the federal amounts."""
+    return {
+        "AZ": "Form 140 lines 29a and 29b allow up to $2,500 per recipient for qualifying federal or Arizona state or local pensions and a separate subtraction for qualifying military retirement pay.",
+        "CA": "Schedule CA (540) Part I lines 4 and 5 can require a different taxable basis. Subtract eligible Tier 2 railroad benefits."
+        + (
+            " Check the exclusion of up to $20,000 for qualifying military retirement or survivor pay."
+            if year == 2025
+            else ""
+        )
+        + " Include eligible subtractions in income_subtractions.",
+        "IL": "IL-1040 line 5 subtracts qualifying federally taxed pension and IRA distributions. Include the eligible amount once in other_subtractions for this estimate.",
+        "IN": "Check Indiana Schedule 2 for the civil service annuity deduction and the military retirement or survivor benefit deduction (Information Bulletin 6).",
+        "MA": "Form 1 line 4 excludes qualifying contributory US and Massachusetts public pensions. Check Schedule X line 2 for IRA contributions already taxed by Massachusetts.",
+        "MI": "Form 4884 determines the qualifying pension deduction on Schedule 1 line 27. Include the allowed deduction in subtractions.",
+        "NC": "Check D-400 Schedule S lines 20 and 21 for Bailey retirement benefits from qualifying vested government plans and qualifying US uniformed services retirement pay.",
+        "NY": "IT-201 line 26 fully excludes qualifying New York State, New York local government and federal government pensions. Line 29 excludes up to $20,000 per person of other qualifying pension and annuity income, including qualifying IRA distributions, received at or after age 59½.",
+        "OH": f"Check the retirement income credit on Schedule of Credits line 2. Supply retirement_income for it. Qualifying uniformed services retirement income is deductible on Schedule of Adjustments line {33 if year == 2024 else 34}.",
+        "OR": "Oregon Publication OR-17 allows a subtraction for the part of a federal pension earned for service before October 1, 1991.",
+        "VA": f"Virginia Schedule ADJ code 60 allows a subtraction for qualifying military benefits of up to ${30_000 if year == 2024 else 40_000:,} per eligible recipient.",
+    }.get(state, "")
+
+
 def _state_retirement_text(
-    state: str, engine: str, taxed: list[str], untaxed_gross: list[str]
+    state: str, year: int, engine: str, taxed: list[str], untaxed_gross: list[str]
 ) -> tuple[str, str]:
     """Return the record's value and text for one state return."""
     parts: list[str] = []
     builds_own = engine == "graph" and state in _STATE_BUILDS_OWN_INCOME
+    retirement = bool(
+        {"taxable_pensions", "taxable_ira_distributions"}.intersection(taxed)
+    )
+    relief = _retirement_relief(state, year) if retirement and engine == "graph" else ""
     if taxed and builds_own and state == "MS":
         parts.append(
             f"{', '.join(taxed)} not included in MS income: Form 80-105 builds "
@@ -2897,11 +2999,16 @@ def _state_retirement_text(
             "distribution is taxable, so Mississippi tax can be understated if "
             "any of it was early."
         )
+    elif builds_own and state == "PA" and retirement:
+        parts.append(
+            f"{', '.join(taxed)} not included in PA income. Pennsylvania generally exempts eligible retirement benefits. "
+            "Early distributions above recovered contributions can be taxable, so the estimate may be too low. Check PA-40 line 1a."
+        )
     elif taxed and builds_own:
         parts.append(
             f"{', '.join(taxed)} not included in {state} income: the {state} "
             "return builds income from its own lines, and no input carries this "
-            f"income to them. {state}'s treatment of it was not researched, so "
+            "income to them. Without a state adjustment, "
             "state tax may be understated or overstated."
         )
     elif taxed and engine == "graph" and state == "MA":
@@ -2909,10 +3016,13 @@ def _state_retirement_text(
             f"{', '.join(taxed)} reach MA income at their federal taxable "
             "amounts: pensions on Form 1 line 4, IRA distributions on Schedule X "
             "line 2 (Form 1 line 9) and unemployment compensation on line 8a. "
-            "Massachusetts's own treatment "
-            "(contributory and Massachusetts public pensions, and a different "
-            "taxable amount or basis) was not applied or researched, so "
-            "Massachusetts tax may be overstated or understated."
+            "Check Massachusetts treatment of taxable amounts and basis."
+        )
+    elif (relief and state != "CA") or (
+        state == "ME" and retirement and engine == "graph"
+    ):
+        parts.append(
+            f"{', '.join(taxed)} reach {state} income at their federal taxable amounts."
         )
     elif taxed and engine == "graph" and state in _BENEFIT_SUBTRACTIONS:
         parts.append(
@@ -2927,7 +3037,7 @@ def _state_retirement_text(
             f"amounts, through federal adjusted gross income. {state}'s own "
             "treatment of Social Security, pensions, IRA distributions and "
             "unemployment compensation (exclusions, subtractions, credits, or a "
-            "different taxable amount or basis) was not applied or researched, "
+            "different taxable amount or basis) was not applied, "
             "so state tax may be overstated or understated."
         )
     if (
@@ -2939,6 +3049,11 @@ def _state_retirement_text(
             "Maine taxes the taxable pension or IRA income here without the Schedule 1S "
             "line 4 deduction, so tax may be too high. All Social Security received, "
             "taxable or not, reduces each recipient's nonmilitary pension deduction cap."
+        )
+    if relief:
+        parts.append(
+            relief
+            + " The estimate leaves out this relief. Where it reduces tax, the state estimate is too high."
         )
     if untaxed_gross:
         parts.append(
@@ -3007,7 +3122,9 @@ def state_retirement_income_assumption(
                 value="supplied_adjustment",
                 text=f"The {row.state} estimate uses your {adjustment} total. Include any allowed state retirement subtraction there. The estimate does not determine it separately.",
             )
-    value, text = _state_retirement_text(row.state, row.engine, taxed, untaxed_gross)
+    value, text = _state_retirement_text(
+        row.state, row.year, row.engine, taxed, untaxed_gross
+    )
     return Assumption(
         id=STATE_RETIREMENT_INCOME_ID,
         state=row.state,
