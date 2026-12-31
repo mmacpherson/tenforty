@@ -19,7 +19,7 @@ refundableInputs = "refunds_L18a" : ["refunds_" <> k | (k, _, _, _) <- payroll T
 
 -- https://www.irs.gov/pub/irs-pdf/f1040s8.pdf p. 2. The scope excludes
 -- Puerto Rico, combat pay, railroad and Additional Medicare withholding.
--- L18a is provisional pending final instructions. Arithmetic after a stop
+-- See the 2026 Schedule 8812 instructions, pp. 7-8 for L18a. Arithmetic after a stop
 -- is internal: only the zero carry is meaningful. IIB marks lines 21-26.
 partII :: Expr Dollars -> Expr Dollars -> Expr Dollars -> Expr Dollars -> Expr Dollars -> Expr Dollars -> FormBuilder (Expr Dollars)
 partII cap available earned withheld other eic = do
@@ -73,7 +73,7 @@ refundable = form "refunds" 2026 $ do
   unused <- interior "L16a" "unused" (remaining `subtractNotBelowZero` used)
   cap <- interior "L16b" "cap" (children .*. rate 1700)
   available <- interior "L17" "available" (smallerOf unused cap)
-  wageInput <- keyInput "L18a" "earned" "Wage component of provisional Schedule 8812 earned income"
+  wageInput <- keyInput "L18a" "earned" "Wage component of Schedule 8812 earned income"
   earned <- interior "ACTCEarned" "combined" (max0 (earnedFrom wageInput))
   boxes <- mapM (\(k, owner, field, _) -> keyInput (LineId k) (owner <> "_" <> field) "W-2 withholding") (payroll True)
   held <- interior "L21" "withheld" (foldr (.+.) (dollars 0) boxes)
@@ -81,5 +81,5 @@ refundable = form "refunds" 2026 $ do
   other <- interior "L22" "other" (importForm (lineRef "us_schedule_1" "L15") .+. dollars 0)
   offset <- interior "L24" "offset" (credit .+. dollars 0)
   additional <- partII cap available earned held other offset
-  _ <- keyOutput "L28" "actc" "Provisional Form 1040 additional child tax credit" (additional .+. dollars 0)
+  _ <- keyOutput "L28" "actc" "Form 1040 additional child tax credit" (additional .+. dollars 0)
   outputs ["BeforeBar", "Apart", "L27a", "L28"]

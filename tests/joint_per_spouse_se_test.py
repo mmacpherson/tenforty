@@ -17,6 +17,7 @@ from tenforty import evaluate_return, evaluate_returns, marginal_rate, solve_for
 from tenforty.backends.graph import GraphBackend
 from tenforty.models import TaxReturnInput, UnsupportedInputError
 from tenforty.state_facts import JOINT_SCHEDULE_SE_ID, QBI_LOSS_CARRYFORWARD_ID
+from tests.fixtures import ots_reference
 
 pytestmark = pytest.mark.requires_graph
 
@@ -437,7 +438,7 @@ def test_no_wages_reads_omitted_covered_wages_as_zero():
 def test_ots_refuses_the_split(year):
     """OTS figures one Schedule SE."""
     with pytest.raises(UnsupportedInputError) as refused:
-        evaluate_return(**{**SPLIT, "year": year}, backend="ots")
+        ots_reference.evaluate_return(**{**SPLIT, "year": year}, backend="ots")
     assert refused.value.details["engine"] == "ots"
     assert str(year) in str(refused.value)
 

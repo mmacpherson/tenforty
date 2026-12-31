@@ -28,6 +28,8 @@ from pathlib import Path
 
 import pytest
 
+from tests.fixtures.ots_reference import OTS_REFERENCE_FROM_YEAR, reference
+
 REPO = Path(__file__).resolve().parent.parent
 OTS_DIR = REPO / "ots"
 TARBALLS = sorted((OTS_DIR / "ots-releases").glob("OpenTaxSolver*.tgz"))
@@ -37,6 +39,12 @@ sys.path.insert(0, str(OTS_DIR))
 import amalgamate  # noqa: E402
 
 OUTPUTS = amalgamate.OTS_OUTPUTS
+COMPILED_OUTPUTS = [
+    pytest.param(output, marks=pytest.mark.requires_ots_reference)
+    if output.holds(OTS_REFERENCE_FROM_YEAR)
+    else output
+    for output in OUTPUTS
+]
 
 
 @cache
@@ -326,13 +334,14 @@ def test_the_generated_code_ignores_an_index_outside_its_tables(tmp_path):
 
 
 @pytest.mark.requires_ots
-@pytest.mark.parametrize("output", OUTPUTS, ids=lambda output: output.package)
+@pytest.mark.parametrize("output", COMPILED_OUTPUTS, ids=lambda output: output.package)
 def test_the_compiled_module_keeps_its_index_maps_private(output):
     """Python cannot reach or rebind the maps, and an unknown key raises."""
     from tenforty import _ots_extension
 
     year = next(year for year in _years() if output.holds(year))
-    module = _ots_extension.load_ots_module(year)
+    with reference():
+        module = _ots_extension.load_ots_module(year)
     assert not hasattr(module, "_OTS_KEY_TO_INDEX")
     assert not hasattr(module, "_OTS_ROUTINES_INDEX")
     assert (year, "US_1040") in module._served_forms()
@@ -365,7 +374,7 @@ def _writable_ots_objects(extension: Path) -> set[str]:
 
 
 @pytest.mark.requires_ots
-@pytest.mark.parametrize("output", OUTPUTS, ids=lambda output: output.package)
+@pytest.mark.parametrize("output", COMPILED_OUTPUTS, ids=lambda output: output.package)
 def test_the_linker_places_no_writable_ots_object_outside_the_list(output):
     """The compiled module's symbol table has no OTS state the scan missed.
 
@@ -378,7 +387,8 @@ def test_the_linker_places_no_writable_ots_object_outside_the_list(output):
     from tenforty import _ots_extension
 
     year = next(year for year in _years() if output.holds(year))
-    extension = Path(_ots_extension.load_ots_module(year).__file__)
+    with reference():
+        extension = Path(_ots_extension.load_ots_module(year).__file__)
     placed = _writable_ots_objects(extension)
     if not placed:
         pytest.skip("nm lists no OTS object in the extension's symbol table")

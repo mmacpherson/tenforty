@@ -4,12 +4,12 @@ from dataclasses import replace
 from typing import NoReturn
 
 from tenforty import FederalItemized
+from tenforty.federal.projection import _checked_projection, _year
 from tests.development_runner import (
     DevelopmentRefusalError,
     _evaluate_prepared,
     _parse_amount,
 )
-from tests.fixtures.development_projection import _checked_projection, _year
 from tests.fixtures.ordinary_lines_2026 import STATUS
 
 FEDERAL = set(

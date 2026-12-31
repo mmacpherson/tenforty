@@ -128,7 +128,7 @@ def test_live_taxcalc_matches_the_fixture_pin():
 @pytest.mark.parametrize(
     "backend",
     [
-        "ots",
+        pytest.param("ots", marks=pytest.mark.requires_ots_reference),
         pytest.param(
             "graph",
             marks=pytest.mark.skipif(

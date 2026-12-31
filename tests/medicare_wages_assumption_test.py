@@ -55,6 +55,7 @@ def test_scalar_positive_wage_boundary(
 
 
 @pytest.mark.parametrize("backend", ["graph", "ots"])
+@pytest.mark.requires_ots_reference
 def test_form_8959_threshold_controls_2025(backend: str) -> None:
     """Equal-box 2025 controls match independent IRS Form 8959/8960 derivation with no numeric change."""
     # Evidence kind: Independent derivation (retrieved 2026-12-22).
@@ -92,6 +93,7 @@ def test_form_8959_threshold_controls_2025(backend: str) -> None:
 
 
 @pytest.mark.parametrize("backend", ["graph", "ots"])
+@pytest.mark.requires_ots_reference
 def test_form_8959_threshold_controls_2024(backend: str) -> None:
     """Equal-box 2024 controls match independent IRS Form 8959 derivation with no numeric change."""
     # Evidence kind: Independent derivation (retrieved 2026-12-22).
@@ -123,6 +125,7 @@ def test_form_8959_threshold_controls_2024(backend: str) -> None:
 
 
 @pytest.mark.requires_ots
+@pytest.mark.requires_ots_reference
 def test_ots_year_boundary_2023_vs_2024() -> None:
     """The Form 8959 box 5 assumption applies to 2024-2025, not 2023 or earlier."""
     r2023 = evaluate_return(

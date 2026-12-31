@@ -332,9 +332,9 @@ def test_ots_joint_regular_exemptions_zero_the_published_row_tax(year, taxable):
 def test_ots_spouse_regular_checkbox_follows_joint_status(year, status):
     """Only joint status automatically grants the ordinary spouse exemption."""
     from tenforty.core import map_natural_to_ots_input
-    from tenforty.models import NATURAL_FORM_CONFIG
+    from tests.fixtures.ots_reference import REFERENCE_OTS
 
-    mapping = NATURAL_FORM_CONFIG[(year, "OR_40")].input_map
+    mapping = REFERENCE_OTS.natural[(year, "OR_40")].input_map
     fields = map_natural_to_ots_input({"filing_status": status}, mapping)
     assert fields["CkL6bRegular"] == ("Yes" if status == "Married/Joint" else "No")
 

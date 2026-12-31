@@ -37,7 +37,7 @@ benefits, reimbursements, carryovers, prior-year expenses or other credits.
    Credit Limit Worksheet on p. 5 subtracts Schedule 3 lines 1 and 6l
    (both zero) from Form 1040 line 18. Line 11 is the smaller of line 9c
    and this limit. Schedule 3 lines 2 and 8 carry it to Form 1040 line 20.
-4. Schedule 8812 line 13 is a **provisional supplied input** equal to
+4. Schedule 8812 line 13 is a [supplied input](../credit-order-2026/evidence.md) equal to
    Form 1040 line 18 less Schedule 3 lines 2 and 4, floored at zero.
    Line 4 is zero here. The draft worksheet columns are excluded.
    Schedule 8812 lines 5–14 limit the $2,200 per eligible child to the

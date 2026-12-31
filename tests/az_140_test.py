@@ -247,6 +247,7 @@ def test_us_obligation_interest_is_reported(year, income, reported):
     "backend",
     ["graph", pytest.param("ots", marks=pytest.mark.requires_ots)],
 )
+@pytest.mark.requires_ots_reference
 def test_us_obligation_interest_is_reported_by_row(backend):
     """Each batch row carries its own record, on either engine."""
     frame = evaluate_returns(

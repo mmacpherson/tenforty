@@ -80,6 +80,7 @@ def test_failed_return_is_nan_in_every_field():
 
 @pytest.mark.parametrize("backend", ["ots", "graph"])
 @pytest.mark.parametrize("on_error", ["raise", "warn", "ignore"])
+@pytest.mark.requires_ots_reference
 def test_genuine_zero_return_is_zero_not_nan(backend, on_error):
     """A return with no income is a real zero, distinct from a failure."""
     result = ots_reference.evaluate_return(
@@ -99,6 +100,7 @@ def test_genuine_zero_return_is_zero_not_nan(backend, on_error):
 class TestScalarExecutionFailure:
     """Each policy on a scalar evaluation the engine fails."""
 
+    @pytest.mark.requires_ots_reference
     def test_raise_preserves_the_exception(self, request, backend, failing):
         """Raise surfaces the engine's own exception."""
         request.getfixturevalue(failing)
@@ -107,6 +109,7 @@ class TestScalarExecutionFailure:
                 year=2024, w2_income=FAILING_W2, backend=backend
             )
 
+    @pytest.mark.requires_ots_reference
     def test_warn_logs_context_and_returns_nan(self, request, caplog, backend, failing):
         """Warn reports the failure with its context and returns all NaN."""
         request.getfixturevalue(failing)
@@ -123,6 +126,7 @@ class TestScalarExecutionFailure:
         assert _all_nan(result)
         assert any("Boom" in record.getMessage() for record in caplog.records)
 
+    @pytest.mark.requires_ots_reference
     def test_ignore_returns_nan_silently(self, request, caplog, backend, failing):
         """Ignore returns all NaN and reports nothing."""
         request.getfixturevalue(failing)
@@ -162,6 +166,7 @@ def ots_nonzero_exit(monkeypatch):
 
 
 @pytest.mark.requires_ots
+@pytest.mark.requires_ots_reference
 def test_ots_nonzero_exit_raises_under_raise(ots_nonzero_exit):
     """A non-zero OTS exit is an error under raise."""
     with pytest.raises(OTSError):
@@ -170,6 +175,7 @@ def test_ots_nonzero_exit_raises_under_raise(ots_nonzero_exit):
 
 @pytest.mark.parametrize("on_error", ["warn", "ignore"])
 @pytest.mark.requires_ots
+@pytest.mark.requires_ots_reference
 def test_ots_nonzero_exit_invalidates_the_return(ots_nonzero_exit, on_error):
     """OTS output after a non-zero exit is not passed off as a result."""
     with warnings.catch_warnings():
@@ -208,6 +214,7 @@ def subordinate_fails(monkeypatch):
 
 
 @pytest.mark.requires_ots
+@pytest.mark.requires_ots_reference
 def test_self_employment_return_runs_a_subordinate_form(subordinate_calls):
     """Guard: the subordinate-failure tests below really exercise a form."""
     ots_reference.evaluate_return(**SE_RETURN, backend="ots")
@@ -270,6 +277,7 @@ def test_unknown_on_error_is_rejected(policy):
 
 
 @pytest.mark.requires_ots
+@pytest.mark.requires_ots_reference
 def test_on_error_accepts_the_policy_enum():
     """The documented enum values remain valid policies."""
     result = ots_reference.evaluate_return(

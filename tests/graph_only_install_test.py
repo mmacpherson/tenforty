@@ -18,7 +18,7 @@ import pytest
 import tenforty
 from tenforty import BackendUnavailableError, _ots_extension, core
 from tenforty.backends import OTSBackend, available_backends, get_backend
-from tenforty.models import TaxReturnInput
+from tenforty.models import TaxReturnInput, UnsupportedReturnError
 
 from .fixtures.helpers import out_of_scope_ots_state
 
@@ -89,9 +89,10 @@ def test_historical_year_refuses_whatever_on_error_says(
 def test_explicit_ots_names_the_graph_remedy(
     graph_only_install, no_evaluation, on_error
 ):
-    """backend='ots' for a graph year points at backend='graph'."""
-    with pytest.raises(BackendUnavailableError, match="backend='graph' or"):
+    """backend='ots' for a graph-only year is refused as on every install."""
+    with pytest.raises(UnsupportedReturnError, match="backend='graph'") as raised:
         tenforty.evaluate_return(year=2025, backend="ots", on_error=on_error, **RETURN)
+    assert raised.value.code == "graph_only_year"
 
 
 @pytest.mark.requires_graph
@@ -102,28 +103,31 @@ def test_explicit_ots_for_a_state_auto_keeps_off_graph_offers_graph_alone(
 
     Auto would refuse the return too, since it keeps the state off graph.
     """
-    with pytest.raises(BackendUnavailableError) as raised:
+    with pytest.raises(UnsupportedReturnError) as raised:
         tenforty.evaluate_return(
             year=2025, state=OUT_OF_SCOPE_2025, backend="ots", **RETURN
         )
     message = str(raised.value)
+    assert raised.value.code == "graph_only_year"
     assert "only backend='graph' with allow_unvalidated=True computes it" in message
-    assert "backend='auto' computes" not in message
-    assert "or backend='auto'" not in message
+    assert "backend='auto'" not in message
 
 
 @pytest.mark.requires_graph
 def test_auto_state_off_graph_names_why_and_the_remedy(
     graph_only_install, no_evaluation
 ):
-    """An auto route kept on OTS says why, and how graph would compute it."""
-    with pytest.raises(BackendUnavailableError) as raised:
+    """Auto keeps an unvalidated state off graph and says how graph computes it.
+
+    No OTS exists for 2025 on any install, so the refusal is the same here.
+    """
+    with pytest.raises(UnsupportedReturnError) as raised:
         tenforty.evaluate_return(
             year=2025, state=OUT_OF_SCOPE_2025, backend="auto", **RETURN
         )
     message = str(raised.value)
-    assert f"keeps the 2025/{OUT_OF_SCOPE_2025}" in message
-    assert "backend='graph' with allow_unvalidated=True computes it" in message
+    assert f"keeps the {OUT_OF_SCOPE_2025} 2025 return off the graph" in message
+    assert "backend='graph' with allow_unvalidated=True" in message
 
 
 @pytest.mark.requires_graph
@@ -152,6 +156,8 @@ def test_mixed_batch_refuses_before_any_row(
 def test_evaluate_form_refuses(graph_only_install, on_error):
     """The raw OTS entry point refuses before validating anything."""
     with pytest.raises(BackendUnavailableError, match="OTS backend is not available"):
+        core.evaluate_form(year=2023, federal_form_values={"L1a": 1}, on_error=on_error)
+    with pytest.raises(UnsupportedReturnError, match="graph-only"):
         core.evaluate_form(year=2024, federal_form_values={"L1a": 1}, on_error=on_error)
 
 

@@ -1,5 +1,5 @@
--- | Schedule 8812 Part I only. The caller establishes dependent eligibility. Worksheet A remains provisional pending the final
--- instructions. This never computes ACTC or any payment or refund.
+-- | Schedule 8812 Part I only. The caller establishes dependent eligibility. See the 2026 instructions p. 4, Worksheet A.
+-- This never computes ACTC or any payment or refund.
 -- https://www.irs.gov/pub/irs-pdf/f1040s8.pdf (2026, p. 1)
 module USForm8812_2026 (partI, wageCredits) where
 
@@ -26,7 +26,7 @@ withLimit choose = do
   rounded <- interior "L10" "excess" (full .+. ifPos (excess .-. full) (dollars 1000) zero)
   reduction <- interior "L11" "reduction" (rounded .*. rate 0.05)
   remaining <- interior "L12" "remaining" (total `subtractNotBelowZero` reduction)
-  supplied <- keyInput "L13" "supplied_limit" "Provisional Credit Limit Worksheet A result"
+  supplied <- keyInput "L13" "supplied_limit" "Credit Limit Worksheet A result"
   limit <- interior "Limit" "worksheet_a" (choose supplied)
   -- At the line 12 stop only the zero carry to Form 1040 is meaningful.
   _ <- keyOutput "L14" "credit" "Form 1040 line 19" (smallerOf remaining limit)
@@ -38,10 +38,10 @@ wageCredits = form "us_form_8812" 2026 $ do
   -- it equals line 18. Cent wages times two-decimal rates can have four
   -- decimal places. Recover that exact decimal before comparing the input.
   tax <- keyInput "Tax18" "before_credits" "Form 1040 line 18"
-  -- With no other offsets the provisional limit uses the remaining
+  -- With no other offsets the credit limit uses the remaining
   -- tax after the supported Schedule 3 credits.
   credits <- keyInput "Credits" "prior_credits" "Schedule 3 line 8"
-  automatic <- keyInput "AutoLimit" "compute" "Compute provisional Worksheet A on the supported credit set"
+  automatic <- keyInput "AutoLimit" "compute" "Compute Worksheet A on the supported credit set"
   let available = tax `subtractNotBelowZero` credits
   (count, limit) <- withLimit (ifPos automatic available)
   let difference = (limit `subtractNotBelowZero` available) .+. (available `subtractNotBelowZero` limit)

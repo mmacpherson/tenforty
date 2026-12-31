@@ -38,6 +38,7 @@ def test_the_official_line_62_cases_are_present():
 
 
 @pytest.mark.parametrize("case", LINE_62_CASES, ids=lambda case: case.case_id)
+@pytest.mark.requires_ots_reference
 def test_ots_line_64_includes_line_62_official(case):
     """OTS line 64 is one of the record's permitted outcomes for scenario 10."""
     result = evaluate_return(

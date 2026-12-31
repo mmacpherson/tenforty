@@ -15,9 +15,6 @@ tax amount.
 
 from __future__ import annotations
 
-import functools
-import warnings
-
 import pytest
 from hypothesis import given
 from hypothesis import strategies as st
@@ -172,7 +169,7 @@ def test_ots_computes_where_the_worksheet_gives_the_basic_amount(year):
 
 @pytest.mark.requires_ots
 @pytest.mark.parametrize("year", [2024, 2025])
-def test_ots_reference_refuses_as_the_public_route(year):
+def test_ots_reference_refuses_limited_deduction(year):
     """The test-only OTS years refuse on the same rule."""
     with pytest.raises(UnsupportedInputError, match="Standard Deduction Worksheet"):
         ots_reference.evaluate_return(
@@ -196,9 +193,29 @@ def test_ots_spouse_flag_counts_only_on_a_joint_return():
         )
 
 
+@pytest.mark.parametrize(
+    ("year", "wages", "profit"),
+    [(2025, 15_000, 300), (2025, 14_000, 1_200), (2024, 16_384.03, -2_234.03)],
+)
+def test_public_ots_refuses_the_year_before_the_dependent_worksheet(
+    year, wages, profit
+):
+    """Explicit OTS stops even where the reference computes a full deduction."""
+    with pytest.raises(tenforty.UnsupportedReturnError) as exc:
+        tenforty.evaluate_return(
+            year=year,
+            backend="ots",
+            allow_unvalidated=True,
+            w2_income=wages,
+            self_employment_income=profit,
+            filer_claimable_as_dependent=True,
+        )
+    assert exc.value.code == "graph_only_year"
+
+
 @pytest.mark.requires_ots
-@pytest.mark.parametrize("route", ["public", "reference"])
-def test_ots_takes_a_profit_under_the_schedule_se_stop_in_full(route):
+@pytest.mark.requires_ots_reference
+def test_ots_takes_a_profit_under_the_schedule_se_stop_in_full():
     """2025 Single, wages $15,000 and profit $300: computed, not refused.
 
     Net earnings are $277.05, under the $400 of Schedule SE line 4c, so there
@@ -206,38 +223,25 @@ def test_ots_takes_a_profit_under_the_schedule_se_stop_in_full(route):
     is $15,300, and with the $450 add-on it reaches the $15,750 basic amount.
     """
     kwargs = dict(year=2025, w2_income=15_000, self_employment_income=300)
-    evaluate = (
-        ots_reference.evaluate_return
-        if route == "reference"
-        else functools.partial(tenforty.evaluate_return, allow_unvalidated=True)
+    claimable = ots_reference.evaluate_return(
+        backend="ots", filer_claimable_as_dependent=True, **kwargs
     )
-    with warnings.catch_warnings():
-        warnings.simplefilter("ignore")
-        claimable = evaluate(backend="ots", filer_claimable_as_dependent=True, **kwargs)
-        plain = evaluate(backend="ots", **kwargs)
+    plain = ots_reference.evaluate_return(backend="ots", **kwargs)
     assert claimable.federal_taxable_income == plain.federal_taxable_income
     assert claimable.federal_total_tax == plain.federal_total_tax
 
 
 @pytest.mark.requires_ots
-@pytest.mark.parametrize("route", ["public", "reference"])
-def test_ots_refusal_above_the_stop_says_only_what_it_can_establish(route):
+def test_ots_refusal_above_the_stop_says_only_what_it_can_establish():
     """2025 Single, wages $14,000 and profit $1,200: the bound, not a finding."""
-    evaluate = (
-        ots_reference.evaluate_return
-        if route == "reference"
-        else functools.partial(tenforty.evaluate_return, allow_unvalidated=True)
-    )
-    with warnings.catch_warnings():
-        warnings.simplefilter("ignore")
-        with pytest.raises(UnsupportedInputError) as refused:
-            evaluate(
-                year=2025,
-                backend="ots",
-                w2_income=14_000,
-                self_employment_income=1_200,
-                filer_claimable_as_dependent=True,
-            )
+    with pytest.raises(UnsupportedInputError) as refused:
+        ots_reference.evaluate_return(
+            year=2025,
+            backend="ots",
+            w2_income=14_000,
+            self_employment_income=1_200,
+            filer_claimable_as_dependent=True,
+        )
     message = str(refused.value)
     assert "cannot establish that the worksheet allows the full basic amount" in message
     assert "limits the standard deduction" not in message
@@ -245,14 +249,13 @@ def test_ots_refusal_above_the_stop_says_only_what_it_can_establish(route):
 
 
 @pytest.mark.requires_ots
-@pytest.mark.parametrize("route", ["public", "reference"])
 @pytest.mark.parametrize(
     ("year", "wages", "loss"),
     [(2025, 16_384.01, -1_084.01), (2024, 16_384.03, -2_234.03)],
 )
 @pytest.mark.parametrize(("cents", "computed"), [(-1, False), (0, True), (1, True)])
 def test_ots_compares_earned_income_with_the_cap_exactly(
-    route, year, wages, loss, cents, computed
+    year, wages, loss, cents, computed
 ):
     """Wages less a whole-cent loss that equal the cap exactly reach the basic amount.
 
@@ -261,25 +264,20 @@ def test_ots_compares_earned_income_with_the_cap_exactly(
     addition gives 15,299.999999999998 for the first; the guard sums the
     decimals as written. One cent less wages is limited and refused.
     """
-    evaluate = (
-        ots_reference.evaluate_return
-        if route == "reference"
-        else functools.partial(tenforty.evaluate_return, allow_unvalidated=True)
-    )
     kwargs = dict(
         year=year,
         backend="ots",
         w2_income=round(wages + cents / 100, 2),
         self_employment_income=loss,
     )
-    with warnings.catch_warnings():
-        warnings.simplefilter("ignore")
-        if not computed:
-            with pytest.raises(UnsupportedInputError, match="limits the standard"):
-                evaluate(filer_claimable_as_dependent=True, **kwargs)
-            return
-        claimable = evaluate(filer_claimable_as_dependent=True, **kwargs)
-        plain = evaluate(**kwargs)
+    if not computed:
+        with pytest.raises(UnsupportedInputError, match="limits the standard"):
+            ots_reference.evaluate_return(filer_claimable_as_dependent=True, **kwargs)
+        return
+    claimable = ots_reference.evaluate_return(
+        filer_claimable_as_dependent=True, **kwargs
+    )
+    plain = ots_reference.evaluate_return(**kwargs)
     assert claimable.federal_taxable_income == plain.federal_taxable_income
     assert claimable.federal_total_tax == plain.federal_total_tax
 

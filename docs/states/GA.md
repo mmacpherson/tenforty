@@ -6,7 +6,7 @@ Georgia remains outside the validated set. To try the full-year resident calcula
 
 [IT-511](https://dor.georgia.gov/document/document/2025-it-511-individual-income-tax-booklet/download), pages 21, 24 and 48, gives each eligible adult a retirement exclusion. Up to $5,000 of that person's earnings can qualify. On earned income alone, the estimate treats an adult without an eligibility answer as under 62 and without permanent disability. The tax effect per adult is at most $259.50 at 5.19% before rounding. When this matters, look for `ga.retirement.filer_earned` or `ga.retirement.spouse_earned` in `result.assumptions`.
 
-- A true federal `filer_65_or_older` gives the $65,000 tier. For a January 1, 2026 birthday, use `filer_turns_65_january_1=True` to apply the birthday reading for Georgia while keeping the federal age box.
+- A true federal `filer_65_or_older` gives the $65,000 tier. For someone turning 65 on January 1, 2026, pass `filer_turns_65_january_1=True` to identify that birthday. Georgia counts age on the preceding day. For someone turning 62 that day, use `filer_turns_62_january_1=True`.
 - For the $35,000 tier, give `filer_62_or_older=True` or, under 62, `filer_disabled=True` for permanent and total disability preventing any gainful work throughout the year. Under 62, earnings alongside disability trigger a record. The estimate applies the exclusion (DIS_WAGES_EXCLUDED). Set `disabled_wages_gainful=True` to treat those earnings as gainful work and deny that person the exclusion (DIS_WAGES_NOT_EXCLUDED). Supply the corresponding `spouse_` fields on joint returns.
 - Pensions, IRA distributions, bank interest, dividends, gains and rent can use the larger exclusion. Give the age tier and, under 62, the disability answer. Supply direct federal interest in `treasury_interest`, and the Georgia-taxable part of federally exempt interest in `taxable_exempt_interest`. Taxable Social Security is subtracted separately.
 - On joint returns assign earnings and eligible nonwage income with `filer_earned_income` and `filer_investment_income` when allocation affects the exclusion. Split jointly held items equally. Unused exclusion stays with its owner.
@@ -23,7 +23,7 @@ Under IT-511 pages 17 and 35, when federal AGI is below $20,000 an omitted claim
 
 ## Reading the result
 
-- `ga.retirement.anniversary` uses the birthday for the January 1 age test. On joint returns use `spouse_turns_65_january_1`, `spouse_62_or_older` and `spouse_disabled` for the second adult.
+- `ga.retirement.day_before` follows general Georgia law for a January 1 birthday. O.C.G.A. § 48-7-27 uses age during any part of the year. See *Thomas v. Couch*, 171 Ga. 602, 606 and *In re A.P.S.*, 304 Ga. App. 513. We found no tax ruling. To compare the birthday reading (`ga.retirement.anniversary`), use `use_anniversary=True` with the applicable January 1 flag for either age. On joint returns use `spouse_turns_62_january_1`, `spouse_turns_65_january_1`, `spouse_62_or_older` and `spouse_disabled` for the second adult.
 - `ga.retirement.disabled_excluded` accepts the disability claim despite earnings. `ga.retirement.disabled_gainful` treats the earnings as gainful work.
 - `ga.schedule_a.salt` reports the line 12b tax limit and `ga.itemizer_credit_claimed_in_full` the line 19 claim up to the tax limit.
 - `ga.tax.half_dollar` identifies an exact half dollar on line 16.

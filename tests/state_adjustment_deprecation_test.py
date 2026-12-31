@@ -16,6 +16,7 @@ from tests.fixtures.ots_reference import evaluate_return, evaluate_returns
 
 
 @pytest.mark.requires_ots
+@pytest.mark.requires_ots_reference
 def test_nonzero_state_adjustment_warns_deprecated():
     """A nonzero state_adjustment emits a DeprecationWarning."""
     with pytest.warns(DeprecationWarning, match="state_adjustment"):
@@ -29,6 +30,7 @@ def test_nonzero_state_adjustment_warns_deprecated():
 
 
 @pytest.mark.requires_ots
+@pytest.mark.requires_ots_reference
 def test_batch_with_nonzero_state_adjustment_warns_deprecated():
     """The batch API warns too."""
     with pytest.warns(DeprecationWarning, match="state_adjustment"):
@@ -42,6 +44,7 @@ def test_batch_with_nonzero_state_adjustment_warns_deprecated():
 
 
 @pytest.mark.requires_ots
+@pytest.mark.requires_ots_reference
 def test_zero_state_adjustment_does_not_warn():
     """The default never warns."""
     with warnings.catch_warnings():

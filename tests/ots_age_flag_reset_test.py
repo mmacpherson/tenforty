@@ -81,6 +81,7 @@ def _fresh_taxable_income(inputs):
 
 
 @pytest.mark.requires_ots
+@pytest.mark.requires_ots_reference
 def test_filer_flag_does_not_leak_old_young_old():
     """Old, young, old filer: each return gets only its own age answer."""
     first_old = _taxable_income(E1_OLD)
@@ -94,6 +95,7 @@ def test_filer_flag_does_not_leak_old_young_old():
 
 
 @pytest.mark.requires_ots
+@pytest.mark.requires_ots_reference
 def test_spouse_flag_does_not_leak_into_a_young_joint_return():
     """Spouse-only 65+ MFJ, then a young MFJ return."""
     spouse_old = _taxable_income(MFJ_SPOUSE_OLD)
@@ -156,7 +158,10 @@ _SEQUENCES = {
 
 def _ots_input(path: Path, inputs: dict) -> Path:
     from tenforty.core import generate_ots_return, map_natural_to_ots_input
-    from tenforty.models import NATURAL_FORM_CONFIG, OTS_FORM_CONFIG, TaxReturnInput
+    from tenforty.models import TaxReturnInput
+    from tests.fixtures.ots_reference import REFERENCE_OTS
+
+    NATURAL_FORM_CONFIG, OTS_FORM_CONFIG = REFERENCE_OTS.natural, REFERENCE_OTS.forms
 
     natural = TaxReturnInput(**inputs).model_dump(exclude={"year", "state"})
     values = map_natural_to_ots_input(

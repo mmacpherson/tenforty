@@ -1,4 +1,4 @@
-"""Private routing must not grant the released entry points a new year."""
+"""Exercise federal dispatch and additional explicit household scenarios."""
 
 import csv
 from dataclasses import replace
@@ -94,19 +94,26 @@ def test_year_specific_forms(routes, backend, opt_in):
 
 
 @pytest.mark.parametrize("backend", ["auto", "graph", "ots"])
-def test_public_discovery_stays_closed(routes, backend):
-    """Private dispatch never changes the enum, manifests or public selection."""
+def test_public_discovery(routes, backend):
+    """The annual projection and resolved-year inventories are distinct."""
     assert routes.select(2026) == "graph"
     assert 2026 not in {year.value for year in OTSYear}
     assert 2026 not in manifest_years()
-    assert 2026 not in routing.AUTO_GRAPH_YEARS
-    assert not routing.graph_covers(2026, None)
-    with pytest.raises(UnsupportedReturnError):
-        get_backend(backend, 2026)
-    with pytest.raises(ValidationError):
-        evaluate_return(2026, backend=backend)
-    with pytest.raises(UnsupportedReturnError):
-        evaluate_returns([2025, 2026], backend=backend)
+    assert 2026 in routing.AUTO_GRAPH_YEARS
+    assert routing.graph_covers(2026, None)
+    if backend == "ots":
+        with pytest.raises(UnsupportedReturnError):
+            get_backend(backend, 2026)
+        return
+    assert get_backend(backend, 2026).name == "graph"
+    frame = evaluate_returns([2025, 2026], backend=backend, mode="zip", **BASE)
+    assert frame["year"].to_list() == [2025, 2026]
+    for i, year in enumerate((2025, 2026)):
+        result = evaluate_return(year, backend=backend, **BASE)
+        assert frame["total_tax"][i] == result.total_tax
+        assert frame["assumptions"][i].to_list() == [
+            a.to_json() for a in result.assumptions
+        ]
 
 
 @pytest.mark.parametrize("policy", ["raise", "warn", "ignore"])
@@ -133,7 +140,12 @@ def test_route_refusal_before_installation_and_evaluation(
         routes.scalar(_facts(routes), 2026, **BASE, on_error=policy, **options)
     with pytest.raises(UnsupportedReturnError, match="2026"):
         routes.batch(
-            _facts(routes), [2025, 2026], mode="zip", **BASE, on_error=policy, **options
+            _facts(routes),
+            [2023 if options["backend"] == "ots" else 2025, 2026],
+            mode="zip",
+            **BASE,
+            on_error=policy,
+            **options,
         )
 
 
@@ -403,3 +415,52 @@ def test_control_validation(routes, options, error):
     for year in (2025, 2026):
         with pytest.raises(error):
             routes.select(year, **options)
+
+
+@pytest.mark.parametrize("year", [2030, None, "2025", 2024.5])
+def test_invalid_year_gives_one_public_choice_list(year):
+    """A caller sees one year field with all the supported choices."""
+    with pytest.raises(ValidationError) as error:
+        evaluate_return(year=year)
+    (issue,) = error.value.errors()
+    assert issue["loc"] == ("year",)
+    assert issue["type"] == "enum"
+    assert issue["msg"] == (
+        "Input should be 2018, 2019, 2020, 2021, 2022, 2023, 2024, 2025 or 2026"
+    )
+
+
+def test_integral_float_year_in_calculations():
+    """Annual columns with integral floats use the same routes and records."""
+    args = dict(w2_income=60_000)
+    annual = evaluate_return(year=2026, **args)
+    assert evaluate_return(year=2026.0, **args) == annual
+    assert evaluate_returns(year=[2025.0, 2026.0], **args).equals(
+        evaluate_returns(year=[2025, 2026], **args)
+    )
+    for fn in (core.marginal_rate, core.marginal_rates):
+        assert fn(year=2026.0, with_assumptions=True, **args) == fn(
+            year=2026, with_assumptions=True, **args
+        )
+    assert core.solve_for_income(
+        annual.total_tax, year=2026.0, with_assumptions=True
+    ) == core.solve_for_income(annual.total_tax, year=2026, with_assumptions=True)
+
+
+@pytest.mark.parametrize("year", [2026.5, True, "2026"])
+@pytest.mark.parametrize(
+    "fn",
+    [
+        evaluate_return,
+        evaluate_returns,
+        core.marginal_rate,
+        core.marginal_rates,
+        core.solve_for_income,
+    ],
+)
+def test_no_coercion_to_2026(fn, year):
+    """A fractional or nonnumeric year cannot select the 2026 calculation."""
+    args = {"target_tax": 1000} if fn is core.solve_for_income else {}
+    error = UnsupportedReturnError if fn is evaluate_returns else ValidationError
+    with pytest.raises(error):
+        fn(year=year, **args)

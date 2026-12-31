@@ -1,23 +1,22 @@
-"""Private line 27a. See fixtures/separated-parent-eic/evidence.md."""
+"""Public line 27a and private state transfers. See fixtures/separated-parent-eic/evidence.md."""
 
 import csv
 from dataclasses import replace
 from itertools import product
 
 import pytest
-from pydantic import ValidationError
 
 import tenforty as tf
+from tenforty import evaluate_return as project_2026
+from tenforty.federal.projection import (
+    _prepare_projection,
+    _year,
+    projected_marginal_rate,
+)
+from tenforty.federal.runtime import _evaluate_prepared
 from tests import in_resident_2026_test as indiana
 from tests import nj_2026_test as jersey
 from tests.development_runner import DevelopmentRefusalError
-from tests.fixtures.development_projection import (
-    _evaluate_prepared,
-    _prepare_projection,
-    _year,
-    project_2026,
-    projected_marginal_rate,
-)
 from tests.separated_parent_eic_test import CASES, DOCUMENT, NOTICE, PARENT, _request
 
 pytestmark = pytest.mark.requires_graph
@@ -80,8 +79,6 @@ def test_limits_and_rates():
     assert projected_marginal_rate(
         **PARENT26, **DOCUMENT, output=line
     ) == projected_marginal_rate(**PARENT26, apart_last_six_months=True, output=line)
-    with pytest.raises(ValidationError, match="2026"):
-        tf.evaluate_return(**PARENT26, **DOCUMENT, allow_unvalidated=True)
 
 
 @pytest.mark.parametrize(

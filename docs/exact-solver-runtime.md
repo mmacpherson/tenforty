@@ -1,5 +1,16 @@
 # Exact evaluation and the private exact solver
 
+
+## Flat outputs
+
+After finding a hit, the Python solver checks whether the same output
+holds at the previous input. If so it searches left for the start of
+that plateau, even when the initial guess was a hit. The 2024 and 2025
+grid uses adjacent floating-point inputs. For 2026 the grid uses cents
+and the search shares the 128-evaluation budget with replay. The first
+edge found on that branch can be above another solution because a credit
+can make tax fall as income rises. A skipped target still has two neighbours.
+
 ## What is exact
 
 Since yxun.6 PR2 the graph backend evaluates returns on the exact engine.

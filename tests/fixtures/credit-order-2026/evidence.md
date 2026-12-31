@@ -39,7 +39,22 @@ line 13. [Draft Publication 503](https://www.irs.gov/pub/irs-dft/p503--dft.pdf)
 p. 12 includes profit below the Schedule SE filing threshold. Form 2441
 instructions p. 4 refer to Schedule SE line 3. On the $300 controls the
 two readings give $105 or zero care credit. The fixture uses inclusion.
-Check again at final publication.
+The final editions confirm the calculation. On 2026-12-31 UTC we
+compared the IRS files against the original drafts with pdftotext,
+ignoring the draft cover and watermarks, line wraps and punctuation.
+
+- [Schedule 8812 instructions](https://www.irs.gov/pub/irs-pdf/i1040s8.pdf),
+  December 23 footer, SHA-256 `8be36c33bc2a1607e5cbf6665d41e6cba1e83927b4c903490c31725166009105`.
+  All 2,822 tokens from the line 13 instructions through the end agree,
+  including Worksheet A on page 4 and the earned income instructions
+  on pages 7–8. Page 1 describes the Schedule 3-A claim and election.
+- [Publication 503](https://www.irs.gov/pub/irs-pdf/p503.pdf), December 10
+  footer, SHA-256 `1e2252fc12aa405358ba49a84aa66214ce3fab7738c3363fc1ab3bca73d608f3`.
+  All 78 tokens of the self-employment earnings paragraph on page 12 agree,
+  including the treatment below $400.
+
+The historical draft flags document the derivation. EIC Worksheet B
+still depends on Form 1040 instructions.
 
 [Draft 1040 instructions](https://www.irs.gov/pub/irs-dft/i1040gi--dft.pdf)
 supply Worksheet B for EIC. [Pub 596](https://www.irs.gov/pub/irs-pdf/p596.pdf)

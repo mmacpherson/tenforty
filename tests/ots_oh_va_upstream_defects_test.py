@@ -40,6 +40,7 @@ def test_ots_ohio_2025_allows_no_exemption_at_750000():
     assert abs(result.state_total_tax - 22_706.82) <= WHOLE_DOLLAR_HALF
 
 
+@pytest.mark.requires_ots_reference
 def test_ots_ohio_2025_exemption_below_750000_is_unchanged():
     """$749,999 is in the $80,001 - $749,999 row: $1,900, so line 5 = $748,099."""
     result = evaluate_return(

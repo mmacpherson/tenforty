@@ -111,6 +111,7 @@ def test_ots_public_route_matches_the_derivation(row):
     _check(tenforty.evaluate_return(**_kwargs(row), backend="ots"), row)
 
 
+@pytest.mark.requires_ots_reference
 @pytest.mark.requires_ots
 @pytest.mark.parametrize("row", GRAPH_ROWS, ids=_ids(GRAPH_ROWS))
 def test_ots_reference_matches_the_derivation(row):

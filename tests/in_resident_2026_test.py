@@ -8,13 +8,13 @@ from pathlib import Path
 
 import pytest
 
+from tenforty.federal.projection import _year
 from tests.development_runner import DevelopmentRefusalError, _evaluate_prepared
-from tests.fixtures.development_projection import (
+from tests.fixtures.ordinary_lines_2026 import STATUS
+from tests.fixtures.state_credit_projection import (
     SEPARATION_FIELDS,
-    _year,
     state_credit_projection,
 )
-from tests.fixtures.ordinary_lines_2026 import STATUS
 
 pytestmark = pytest.mark.requires_graph
 FILE = Path(__file__).parent / "fixtures/states/in-2026/cases.csv"
@@ -125,7 +125,7 @@ filer_social_security_wages spouse_social_security_wages rental_income schedule_
 )
 ADDITIONAL = set(
     """business_expenses rental_owner rental_loss_allowed prize_owner
-prize_non_earned allocation dependent_placement indiana_dependents parent_income""".split()
+prize_non_earned allocation dependent_placement indiana_dependents parent_income parent_limit""".split()
 )
 
 
@@ -289,6 +289,9 @@ def _family_count(federal, state):
     count = state.get("indiana_dependents")
     if type(count) is not int or not 0 <= count <= 5:
         _refuse("indiana_dependents")
+    limit = state.get("parent_limit", 5300)
+    if limit not in (4400, 5300):
+        _refuse("parent_limit")
     income = state.get("parent_income")
     if income is not None:
         if type(income) is not int or income < 0:
@@ -297,7 +300,7 @@ def _family_count(federal, state):
             if (
                 federal["num_dependents"] != 1
                 or federal["num_ctc_dependents"]
-                or count > 1
+                or count != int(income < limit)
             ):
                 _refuse("indiana_dependents")
         elif count != federal["num_dependents"]:
@@ -321,6 +324,7 @@ def _dependent_count(federal, state):
     if (
         "indiana_dependents" in state
         or "parent_income" in state
+        or "parent_limit" in state
         or kind not in (None, "child", "student", "relative")
     ):
         _refuse("dependent_kind")
@@ -477,6 +481,8 @@ def _evaluate(federal, state):
     readings = []
     if state["dependent_kind"] == "family":
         readings.append("in.schedule3.first_year_count_supplied")
+        if 4400 <= (state.get("parent_income") or 0) < 5300 and count:
+            readings.append("in.schedule3.indexed_5300_booklet_prints_4400")
         if 4400 <= (state.get("parent_income") or 0) < 5300:
             readings.append(
                 "in.schedule3.conformity_5300" if count else "in.schedule3.booklet_4400"

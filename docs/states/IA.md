@@ -32,7 +32,7 @@ When federal EIC is positive, `ia.ia_1040.line_25.earned_income_credit_refundabl
 
 ## Worksheet choices
 
-The [expanded instructions](https://revenue.iowa.gov/media/4435/download?inline) and the alternate worksheet leave two choices that can affect tax. The result records which was used. The estimate rounds Iowa entries to whole dollars. Set `round_once=True` to round the combined tax once instead. The income worksheets restore the full standard deduction by default. Select `cap_deduction=True` to limit the restored deduction to federal AGI. Use consistent choices for both spouses.
+The [expanded instructions](https://revenue.iowa.gov/media/4435/download?inline) and the alternate worksheet leave two choices that can affect tax. The result records which was used. The estimate rounds Iowa entries to whole dollars. Set `round_once=True` to round the combined tax once instead. Under Iowa rule 701-301.5 and the line 4 instructions, the income worksheets restore at most federal AGI, with zero restored if AGI is negative. Select `cap_deduction=False` for the full deduction printed on the worksheet. Use consistent choices for both spouses.
 
 Look for `ia.round.by_line` or `ia.round.once` for the rounding method and `ia.addback.full` or `ia.addback.capped` for the deduction restored.
 

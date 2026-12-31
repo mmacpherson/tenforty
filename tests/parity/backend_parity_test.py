@@ -1,13 +1,14 @@
 """Property-based parity testing between OTS and Graph backends."""
 
 import math
+from dataclasses import replace
 from pathlib import Path
 
 import pytest
 from hypothesis import assume, example, given, settings
 from hypothesis import strategies as st
 
-from tenforty import routing
+from tests.fixtures import ots_reference
 from tests.fixtures.ots_reference import evaluate_return
 from tests.fixtures.required_facts import credit_neutral_facts
 from tests.parity.state_parity_policy import (
@@ -79,6 +80,7 @@ def assert_state_parity(state, year, filing_status, w2_income):
 )
 @settings(max_examples=200)
 @pytest.mark.requires_graph
+@pytest.mark.requires_ots_reference
 def test_basic_w2_parity(w2_income, filing_status):
     """Compare basic W2 income scenarios across all filing statuses.
 
@@ -114,6 +116,7 @@ def test_basic_w2_parity(w2_income, filing_status):
 )
 @settings(max_examples=100)
 @pytest.mark.requires_graph
+@pytest.mark.requires_ots_reference
 def test_capital_gains_parity(w2_income, cap_gains, gains_type):
     """Compare capital gains scenarios - AGI should match after fix."""
     kwargs = {
@@ -142,6 +145,7 @@ def test_capital_gains_parity(w2_income, cap_gains, gains_type):
 )
 @settings(max_examples=100)
 @pytest.mark.requires_graph
+@pytest.mark.requires_ots_reference
 def test_multi_income_parity(w2_income, taxable_interest, ordinary_dividends):
     """Compare scenarios with multiple income types."""
     ots = evaluate_return(
@@ -176,6 +180,7 @@ def test_multi_income_parity(w2_income, taxable_interest, ordinary_dividends):
 )
 @settings(max_examples=100)
 @pytest.mark.requires_graph
+@pytest.mark.requires_ots_reference
 def test_combined_capital_gains_parity(w2_income, short_term, long_term):
     """Compare scenarios with both short and long term capital gains."""
     ots = evaluate_return(
@@ -222,6 +227,7 @@ def test_combined_capital_gains_parity(w2_income, short_term, long_term):
 )
 @settings(max_examples=200)
 @pytest.mark.requires_graph
+@pytest.mark.requires_ots_reference
 def test_amt_preferential_rates_parity(
     w2_income, qualified_dividends, long_term_cap_gains, filing_status
 ):
@@ -266,6 +272,7 @@ def test_amt_preferential_rates_parity(
 
 @pytest.mark.requires_ots
 @pytest.mark.requires_graph
+@pytest.mark.requires_ots_reference
 def test_amt_regression_mfj_466k():
     """Pinned regression: MFJ ~$466K AGI should have $0 AMT (not $10,095)."""
     ots = evaluate_return(
@@ -306,6 +313,7 @@ def test_amt_regression_mfj_466k():
 )
 @settings(max_examples=200)
 @pytest.mark.requires_graph
+@pytest.mark.requires_ots_reference
 def test_subordinate_tax_parity(
     w2_income, self_employment_income, ordinary_dividends, filing_status
 ):
@@ -372,6 +380,7 @@ def test_subordinate_tax_parity(
 # Two-backend oracle: bounded, it does not scale with the deep profile.
 @settings(max_examples=200, deadline=None)
 @pytest.mark.requires_graph
+@pytest.mark.requires_ots_reference
 def test_child_tax_credit_parity(year, w2_income, num_dependents, filing_status):
     """Schedule 8812 on both backends: the credit limit, phase-out and amount.
 
@@ -643,6 +652,7 @@ def _graph_elderly_credit(common: dict) -> float:
 # Two-backend oracle: bounded, it does not scale with the deep profile.
 @settings(max_examples=200, deadline=None)
 @pytest.mark.requires_graph
+@pytest.mark.requires_ots_reference
 def test_obbba_inputs_parity(
     year,
     w2_income,
@@ -750,6 +760,7 @@ def test_federal_only_can_use_graph():
 )
 @settings(max_examples=100)
 @pytest.mark.requires_graph
+@pytest.mark.requires_ots_reference
 def test_qualified_dividends_parity(w2_income, qualified_dividends, ordinary_dividends):
     """Test qualified dividends handling (preferential rates)."""
     ordinary_dividends = max(ordinary_dividends, qualified_dividends)
@@ -785,6 +796,7 @@ def test_qualified_dividends_parity(w2_income, qualified_dividends, ordinary_div
 )
 @settings(max_examples=100)
 @pytest.mark.requires_graph
+@pytest.mark.requires_ots_reference
 def test_schedule_1_income_parity(w2_income, schedule_1_income):
     """Test Schedule 1 additional income."""
     ots = evaluate_return(
@@ -819,6 +831,7 @@ def test_schedule_1_income_parity(w2_income, schedule_1_income):
 )
 @settings(max_examples=100)
 @pytest.mark.requires_graph
+@pytest.mark.requires_ots_reference
 def test_itemized_deductions_parity(w2_income, itemized_deductions):
     """Test itemized vs standard deduction choice."""
     ots = evaluate_return(
@@ -851,6 +864,7 @@ def test_itemized_deductions_parity(w2_income, itemized_deductions):
 )
 @settings(max_examples=200)
 @pytest.mark.requires_graph
+@pytest.mark.requires_ots_reference
 def test_mfj_deduction_selection_parity(w2_income, itemized_deductions, filing_status):
     """Test deduction selection when itemized is below standard deduction.
 
@@ -925,6 +939,7 @@ def test_graph_se_income_produces_qbi_deduction(self_employment_income):
 )
 @settings(max_examples=100, deadline=None)
 @pytest.mark.requires_graph
+@pytest.mark.requires_ots_reference
 def test_qbi_form_8995a_parity(
     year,
     filing_status,
@@ -959,6 +974,7 @@ def test_qbi_form_8995a_parity(
 @given(w2_income=st.integers(50_000, 200_000))
 @settings(max_examples=50)
 @pytest.mark.requires_graph
+@pytest.mark.requires_ots_reference
 def test_all_federal_outputs_parity(w2_income):
     """Compare all federal output fields between backends."""
     ots = evaluate_return(year=2024, w2_income=w2_income, backend="ots")
@@ -997,6 +1013,7 @@ def test_all_federal_outputs_parity(w2_income):
 )
 @settings(max_examples=200)
 @pytest.mark.requires_graph
+@pytest.mark.requires_ots_reference
 def test_ca_state_agi_parity(w2_income, filing_status):
     """CA AGI matches exactly — rounding differences don't affect AGI."""
     ots = evaluate_return(
@@ -1028,6 +1045,7 @@ def test_ca_state_agi_parity(w2_income, filing_status):
 )
 @settings(max_examples=200)
 @pytest.mark.requires_graph
+@pytest.mark.requires_ots_reference
 def test_ca_state_tax_parity(w2_income, filing_status):
     """CA 2024 tax agrees up to the Tax Table tolerance and the stepped exemption phase-out."""
     assert_state_parity("CA", 2024, filing_status, w2_income)
@@ -1054,6 +1072,7 @@ def ca_2024_rate_schedule_return(draw):
 @given(case=ca_2024_rate_schedule_return())
 @settings(max_examples=200)  # two-backend oracle; bounded like the other parity tests
 @pytest.mark.requires_graph
+@pytest.mark.requires_ots_reference
 def test_ca_state_tax_parity_rate_schedule_region(case):
     """CA 2024 tax agrees to OTS's whole-dollar rounding above the Tax Table and below the exemption phase-out."""
     filing_status, w2_income = case
@@ -1086,6 +1105,7 @@ def test_ca_state_tax_parity_rate_schedule_region(case):
 )
 @settings(max_examples=200)
 @pytest.mark.requires_graph
+@pytest.mark.requires_ots_reference
 def test_ny_state_agi_parity(w2_income, filing_status):
     """NY AGI matches exactly — household credit and supplemental tax don't affect AGI."""
     ots = evaluate_return(
@@ -1124,6 +1144,7 @@ def test_ny_state_agi_parity(w2_income, filing_status):
 @example(w2_income=25_000, filing_status="Single")
 @example(w2_income=28_000, filing_status="Single")
 @example(w2_income=32_001, filing_status="Married/Joint")
+@pytest.mark.requires_ots_reference
 def test_ny_state_tax_parity(w2_income, filing_status):
     """NY 2024 tax agrees within the existing table/recapture policy.
 
@@ -1144,6 +1165,7 @@ def test_ny_state_tax_parity(w2_income, filing_status):
 )
 @settings(max_examples=200)
 @pytest.mark.requires_graph
+@pytest.mark.requires_ots_reference
 def test_ma_state_agi_parity(w2_income, filing_status):
     """MA AGI matches exactly — personal exemption doesn't affect AGI."""
     ots = evaluate_return(
@@ -1175,6 +1197,7 @@ def test_ma_state_agi_parity(w2_income, filing_status):
 )
 @settings(max_examples=200)
 @pytest.mark.requires_graph
+@pytest.mark.requires_ots_reference
 def test_ma_state_tax_parity(w2_income, filing_status):
     """MA 2024 tax agrees up to the Tax Table tolerance and No Tax Status."""
     assert_state_parity("MA", 2024, filing_status, w2_income)
@@ -1190,6 +1213,7 @@ def test_ma_state_tax_parity(w2_income, filing_status):
 )
 @settings(max_examples=100)
 @pytest.mark.requires_graph
+@pytest.mark.requires_ots_reference
 def test_nc_state_agi_parity_2024(w2_income, filing_status):
     """NC 2024 AGI matches exactly — child deduction doesn't affect AGI."""
     ots = evaluate_return(
@@ -1221,6 +1245,7 @@ def test_nc_state_agi_parity_2024(w2_income, filing_status):
 )
 @settings(max_examples=100)
 @pytest.mark.requires_graph
+@pytest.mark.requires_ots_reference
 def test_nc_state_tax_parity_2024(w2_income, filing_status):
     """NC 2024 tax agrees except where OTS lets taxable income go negative."""
     assert_state_parity("NC", 2024, filing_status, w2_income)
@@ -1233,6 +1258,7 @@ def test_nc_state_tax_parity_2024(w2_income, filing_status):
 )
 @settings(max_examples=100)
 @pytest.mark.requires_graph
+@pytest.mark.requires_ots_reference
 def test_nj_state_agi_parity_2024(w2_income, filing_status):
     """NJ 2024 AGI matches exactly — personal exemption doesn't affect AGI."""
     ots = evaluate_return(
@@ -1264,6 +1290,7 @@ def test_nj_state_agi_parity_2024(w2_income, filing_status):
 )
 @settings(max_examples=100)
 @pytest.mark.requires_graph
+@pytest.mark.requires_ots_reference
 def test_nj_state_tax_parity_2024(w2_income, filing_status):
     """NJ 2024 tax agrees up to the Tax Table, the regular exemption and the no-tax threshold."""
     assert_state_parity("NJ", 2024, filing_status, w2_income)
@@ -1283,6 +1310,7 @@ backends agree only where no forgiveness is possible."""
 )
 @settings(max_examples=100)
 @pytest.mark.requires_graph
+@pytest.mark.requires_ots_reference
 def test_pa_state_parity_2024(w2_income, filing_status):
     """PA 2024 uses a flat 3.07% tax with no deductions — exact parity expected."""
     ots = evaluate_return(
@@ -1319,6 +1347,7 @@ def test_pa_state_parity_2024(w2_income, filing_status):
 )
 @settings(max_examples=100)
 @pytest.mark.requires_graph
+@pytest.mark.requires_ots_reference
 def test_va_state_agi_parity_2024(w2_income, filing_status):
     """VA 2024 AGI matches exactly — exemptions don't affect AGI."""
     ots = evaluate_return(
@@ -1351,6 +1380,7 @@ def test_va_state_agi_parity_2024(w2_income, filing_status):
 )
 @settings(max_examples=100)
 @pytest.mark.requires_graph
+@pytest.mark.requires_ots_reference
 def test_va_state_tax_parity_2024(w2_income, filing_status):
     """VA 2024 tax agrees up to personal exemptions and OTS's unfloored taxable income."""
     assert_state_parity("VA", 2024, filing_status, w2_income)
@@ -1360,6 +1390,7 @@ def test_va_state_tax_parity_2024(w2_income, filing_status):
 @given(w2_income=st.integers(0, 500_000))
 @settings(max_examples=100)
 @pytest.mark.requires_graph
+@pytest.mark.requires_ots_reference
 def test_oh_state_parity_2024(w2_income):
     """OH 2024: compare AGI everywhere and tax outside the OTS count defect."""
     ots = evaluate_return(year=2024, state="OH", w2_income=w2_income, backend="ots")
@@ -1394,6 +1425,7 @@ def test_oh_state_parity_2024(w2_income):
 )
 @settings(max_examples=100)
 @pytest.mark.requires_graph
+@pytest.mark.requires_ots_reference
 def test_mi_state_parity_2024(w2_income, filing_status):
     """MI 2024: graph differs from OTS by the line 9a exemptions, and only those.
 
@@ -1402,7 +1434,11 @@ def test_mi_state_parity_2024(w2_income, filing_status):
     spouse, line 17 is 4.25% in whole dollars (book pages 5 and 10).
     """
     with pytest.MonkeyPatch.context() as patch:
-        patch.setattr(routing, "OTS_REFUSED_RETURNS", {})
+        patch.setattr(
+            ots_reference,
+            "REFERENCE_OTS",
+            replace(ots_reference.REFERENCE_OTS, refused_returns={}),
+        )
         ots = evaluate_return(
             year=2024,
             state="MI",
@@ -1709,6 +1745,7 @@ def test_oh_state_parity_2023(w2_income):
 )
 @settings(max_examples=100)
 @pytest.mark.requires_graph
+@pytest.mark.requires_ots_reference
 def test_pa_state_parity(w2_income, filing_status):
     """Compare PA state tax between OTS and Graph for 2025.
 
@@ -1749,6 +1786,7 @@ def test_pa_state_parity(w2_income, filing_status):
 )
 @settings(max_examples=100)
 @pytest.mark.requires_graph
+@pytest.mark.requires_ots_reference
 def test_mi_state_parity(w2_income, filing_status):
     """MI 2025: graph differs from OTS by the line 9a exemptions, and only those.
 
@@ -1757,7 +1795,11 @@ def test_mi_state_parity(w2_income, filing_status):
     spouse, line 17 is 4.25% in whole dollars (book pages 5 and 10).
     """
     with pytest.MonkeyPatch.context() as patch:
-        patch.setattr(routing, "OTS_REFUSED_RETURNS", {})
+        patch.setattr(
+            ots_reference,
+            "REFERENCE_OTS",
+            replace(ots_reference.REFERENCE_OTS, refused_returns={}),
+        )
         ots = evaluate_return(
             year=2025,
             state="MI",
@@ -1791,6 +1833,7 @@ def test_mi_state_parity(w2_income, filing_status):
 @given(w2_income=st.integers(0, 500_000))
 @settings(max_examples=100)
 @pytest.mark.requires_graph
+@pytest.mark.requires_ots_reference
 def test_oh_state_parity(w2_income):
     """OH 2025: compare AGI everywhere and tax outside the OTS count defect."""
     ots = evaluate_return(year=2025, state="OH", w2_income=w2_income, backend="ots")
@@ -1824,6 +1867,7 @@ def test_oh_state_parity(w2_income):
 )
 @settings(max_examples=100)
 @pytest.mark.requires_graph
+@pytest.mark.requires_ots_reference
 def test_nc_state_agi_parity(w2_income, filing_status):
     """NC AGI matches exactly — child deduction doesn't affect AGI."""
     ots = evaluate_return(
@@ -1855,6 +1899,7 @@ def test_nc_state_agi_parity(w2_income, filing_status):
 )
 @settings(max_examples=100)
 @pytest.mark.requires_graph
+@pytest.mark.requires_ots_reference
 def test_nc_state_tax_parity(w2_income, filing_status):
     """NC 2025 tax agrees except where OTS lets taxable income go negative."""
     assert_state_parity("NC", 2025, filing_status, w2_income)
@@ -1867,6 +1912,7 @@ def test_nc_state_tax_parity(w2_income, filing_status):
 )
 @settings(max_examples=100)
 @pytest.mark.requires_graph
+@pytest.mark.requires_ots_reference
 def test_nj_state_agi_parity(w2_income, filing_status):
     """NJ AGI matches exactly — personal exemption doesn't affect AGI."""
     ots = evaluate_return(
@@ -1898,6 +1944,7 @@ def test_nj_state_agi_parity(w2_income, filing_status):
 )
 @settings(max_examples=100)
 @pytest.mark.requires_graph
+@pytest.mark.requires_ots_reference
 def test_nj_state_tax_parity(w2_income, filing_status):
     """NJ 2025 tax agrees up to the Tax Table, the regular exemption and the no-tax threshold."""
     assert_state_parity("NJ", 2025, filing_status, w2_income)
@@ -1910,6 +1957,7 @@ def test_nj_state_tax_parity(w2_income, filing_status):
 )
 @settings(max_examples=100)
 @pytest.mark.requires_graph
+@pytest.mark.requires_ots_reference
 def test_va_state_agi_parity(w2_income, filing_status):
     """VA AGI matches exactly — exemptions don't affect AGI."""
     ots = evaluate_return(
@@ -1942,6 +1990,7 @@ def test_va_state_agi_parity(w2_income, filing_status):
 )
 @settings(max_examples=100)
 @pytest.mark.requires_graph
+@pytest.mark.requires_ots_reference
 def test_va_state_tax_parity(w2_income, filing_status):
     """VA 2025 tax agrees up to personal exemptions and OTS's unfloored taxable income."""
     assert_state_parity("VA", 2025, filing_status, w2_income)
@@ -1957,6 +2006,7 @@ def test_va_state_tax_parity(w2_income, filing_status):
 )
 @settings(max_examples=100)
 @pytest.mark.requires_graph
+@pytest.mark.requires_ots_reference
 def test_or_state_agi_parity_2024(w2_income, filing_status):
     """OR 2024 AGI matches exactly — exemption credits don't affect AGI."""
     ots = evaluate_return(
@@ -1987,6 +2037,7 @@ def test_or_state_agi_parity_2024(w2_income, filing_status):
 )
 @settings(max_examples=100)
 @pytest.mark.requires_graph
+@pytest.mark.requires_ots_reference
 def test_or_state_tax_parity_2024(w2_income, filing_status):
     """OR 2024 tax agrees within the existing table and rounding tolerance."""
     assert_state_parity("OR", 2024, filing_status, w2_income)
@@ -2002,6 +2053,7 @@ def test_or_state_tax_parity_2024(w2_income, filing_status):
 )
 @settings(max_examples=100)
 @pytest.mark.requires_graph
+@pytest.mark.requires_ots_reference
 def test_or_state_agi_parity(w2_income, filing_status):
     """OR 2025 AGI matches exactly — exemption credits don't affect AGI."""
     ots = evaluate_return(
@@ -2032,6 +2084,7 @@ def test_or_state_agi_parity(w2_income, filing_status):
 )
 @settings(max_examples=100)
 @pytest.mark.requires_graph
+@pytest.mark.requires_ots_reference
 def test_or_state_tax_parity(w2_income, filing_status):
     """OR 2025 tax agrees within the existing table and rounding tolerance."""
     assert_state_parity("OR", 2025, filing_status, w2_income)
@@ -2067,6 +2120,7 @@ def test_known_parity_defect_still_present(defect):
 @pytest.mark.requires_ots
 @pytest.mark.parametrize("defect", SIGNATURES, ids=lambda defect: defect.finding_id)
 @pytest.mark.requires_graph
+@pytest.mark.requires_ots_reference
 def test_parity_witness_is_explained_by_its_signatures(defect):
     """Each witness activates its own signature and is fully explained with it."""
     assert defect.signature(defect.witness)
@@ -2292,7 +2346,7 @@ def _ots_ny_state(year, status, wages, household_size):
     $2,000 of dependent exemptions. A wrong line 19 fails outright, so a strict
     xfail cannot absorb it.
     """
-    from tenforty.core import evaluate_form
+    from tests.fixtures.ots_reference import evaluate_form
 
     wage_line = "L1" if year < 2022 else "L1a"
     state = evaluate_form(
@@ -2541,6 +2595,7 @@ def test_ots_ny_separate_line_46_uses_the_printed_table_3_amount(
 
 
 @pytest.mark.requires_ots
+@pytest.mark.requires_ots_reference
 def test_ots_ma_married_joint_gets_joint_exemption():
     """MA 2024 MFJ, $20,000 wages: Form 1 line 2a allows $8,800.
 
@@ -2561,6 +2616,7 @@ def test_ots_ma_married_joint_gets_joint_exemption():
 
 
 @pytest.mark.requires_ots
+@pytest.mark.requires_ots_reference
 def test_ots_nj_married_joint_gets_two_exemptions():
     """NJ 2024 MFJ, $50,000 wages: two $1,000 regular exemptions leave $48,000.
 
@@ -2578,6 +2634,7 @@ def test_ots_nj_married_joint_gets_two_exemptions():
 
 
 @pytest.mark.requires_ots
+@pytest.mark.requires_ots_reference
 def test_ots_va_single_gets_single_deduction():
     """VA 2024 Single, $50,000 wages: $8,500 deduction and one $930 exemption leave $40,570.
 
@@ -2596,6 +2653,7 @@ def test_ots_va_single_gets_single_deduction():
 
 
 @pytest.mark.requires_ots
+@pytest.mark.requires_ots_reference
 def test_ots_ma_married_separate_reports_state_agi():
     """MA 2024 Married/Sep, $60,000 wages: state AGI is the $60,000 of wages.
 
@@ -2637,6 +2695,7 @@ def test_ots_ny_married_joint_household_credit_counts_both_spouses():
 
 
 @pytest.mark.requires_ots
+@pytest.mark.requires_ots_reference
 def test_ots_or_married_joint_gets_two_exemption_credits():
     """OR 2024 MFJ, $13,000 wages: two $249 credits exceed the tax, so none is due.
 
@@ -2665,6 +2724,7 @@ def test_ots_or_married_joint_gets_two_exemption_credits():
 )
 @settings(max_examples=100)
 @pytest.mark.requires_graph
+@pytest.mark.requires_ots_reference
 def test_az_state_agi_parity_2024(w2_income, filing_status):
     """AZ 2024 AGI matches exactly — exemptions don't affect AGI."""
     ots = evaluate_return(
@@ -2696,6 +2756,7 @@ def test_az_state_agi_parity_2024(w2_income, filing_status):
 )
 @settings(max_examples=100)
 @pytest.mark.requires_graph
+@pytest.mark.requires_ots_reference
 def test_az_state_tax_parity_2024(w2_income, filing_status):
     """AZ 2024 total tax matches — flat 2.5% rate, no exemption divergence."""
     ots = evaluate_return(
@@ -2730,6 +2791,7 @@ def test_az_state_tax_parity_2024(w2_income, filing_status):
 )
 @settings(max_examples=100)
 @pytest.mark.requires_graph
+@pytest.mark.requires_ots_reference
 def test_az_state_agi_parity(w2_income, filing_status):
     """AZ 2025 AGI matches exactly — exemptions don't affect AGI."""
     ots = evaluate_return(
@@ -2761,6 +2823,7 @@ def test_az_state_agi_parity(w2_income, filing_status):
 )
 @settings(max_examples=100)
 @pytest.mark.requires_graph
+@pytest.mark.requires_ots_reference
 def test_az_state_tax_parity(w2_income, filing_status):
     """AZ 2025 total tax matches — flat 2.5% rate, no exemption divergence."""
     ots = evaluate_return(
@@ -2871,6 +2934,7 @@ def test_ca_2025_sanity():
 )
 @settings(max_examples=200, deadline=None)
 @pytest.mark.requires_graph
+@pytest.mark.requires_ots_reference
 def test_federal_itemized_parity(
     year, filing_status, w2_income, iso, salt, regular_tax, amt_share
 ):

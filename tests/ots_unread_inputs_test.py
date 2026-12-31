@@ -21,23 +21,20 @@ from pathlib import Path
 import pytest
 
 import tenforty
-from tenforty import UnsupportedInputError, core
+from tenforty import UnsupportedInputError, UnsupportedReturnError, core
+from tenforty._ots_catalog import use_ots_catalog
 from tenforty.core import ots_reads_input
-from tenforty.models import (
-    NATURAL_FORM_CONFIG,
-    OTS_UNREAD_INPUT_KEYS,
-    STATE_TO_FORM,
-    SUBORDINATE_FORM_CONFIG,
-    OTSState,
-)
-from tenforty.routing import OTS_REFUSED_RETURNS, ots_covers
+from tenforty.models import OTS_UNREAD_INPUT_KEYS, STATE_TO_FORM, OTSState
 from tests.fixtures import ots_reference
+from tests.fixtures.ots_reference import REFERENCE_OTS
 
-from .fixtures.helpers import out_of_scope_ots_state
-from .fixtures.ots_deprecation import explicit_ots_warning
+from .fixtures.helpers import ots_covers, out_of_scope_ots_state
+
+NATURAL_FORM_CONFIG = REFERENCE_OTS.natural
+SUBORDINATE_FORM_CONFIG = REFERENCE_OTS.subordinate
+OTS_REFUSED_RETURNS = REFERENCE_OTS.refused_returns
 
 ON_ERROR_POLICIES = ("raise", "warn", "ignore")
-OUT_OF_SCOPE_2024 = OTSState(out_of_scope_ots_state(2024)[0])
 OUT_OF_SCOPE_2025 = OTSState(out_of_scope_ots_state(2025)[0])
 
 # Every OTS-served 2024-2025 state is in graph scope, so the out-of-scope OTS
@@ -78,9 +75,10 @@ def test_no_ots_program_maps_dependent_exemptions():
 def test_ots_reads_input_matches_the_maps(case):
     """The support check sees direct, carried and unmapped inputs correctly."""
     year, state = case
-    assert not ots_reads_input("dependent_exemptions", year, state)
-    assert ots_reads_input("w2_income", year, state)
-    assert ots_reads_input("itemized_deductions", year, state)
+    with use_ots_catalog(REFERENCE_OTS):
+        assert not ots_reads_input("dependent_exemptions", year, state)
+        assert ots_reads_input("w2_income", year, state)
+        assert ots_reads_input("itemized_deductions", year, state)
 
 
 @pytest.fixture
@@ -123,7 +121,7 @@ def test_explicit_ots_refuses_nonzero_dependent_exemptions(case, on_error, ots_c
 
 @pytest.mark.parametrize(
     "case",
-    [(2025, OUT_OF_SCOPE_2025), (2024, OUT_OF_SCOPE_2024), (2023, OTSState.NONE)],
+    [(2023, OTSState.CA), (2022, OTSState.NY), (2023, OTSState.NONE)],
     ids=_ots_return_id,
 )
 @pytest.mark.requires_ots
@@ -137,8 +135,7 @@ def test_auto_routed_to_ots_refuses_exactly_as_explicit_ots(case):
         "dependent_exemptions": 4_000,
     }
     with pytest.raises(UnsupportedInputError) as explicit:
-        with explicit_ots_warning("ots", year):
-            tenforty.evaluate_return(**kwargs, backend="ots")
+        tenforty.evaluate_return(**kwargs, backend="ots")
     with pytest.raises(UnsupportedInputError) as auto:
         tenforty.evaluate_return(**kwargs, backend="auto")
     assert str(auto.value) == str(explicit.value)
@@ -150,11 +147,15 @@ def test_auto_routed_to_ots_refuses_exactly_as_explicit_ots(case):
 def test_batch_preflight_refuses_before_any_ots_return_runs(
     backend, on_error, ots_calls
 ):
-    """A later refused row stops the batch before the earlier rows compute."""
-    with pytest.raises(UnsupportedInputError, match=f"{OUT_OF_SCOPE_2025.value} 2025"):
+    """A later refused row stops the batch before the earlier rows compute.
+
+    Auto reaches OTS only before 2024, so its refused row is a 2023 one.
+    """
+    year, state = (2025, OUT_OF_SCOPE_2025) if backend == "ots" else (2023, OTSState.CA)
+    with pytest.raises(UnsupportedInputError, match=f"{state.value} {year}"):
         ots_reference.evaluate_returns(
-            year=[2022, 2025],
-            state=["NY", OUT_OF_SCOPE_2025.value],
+            year=[2022, year],
+            state=["NY", state.value],
             w2_income=[60_000.0, 60_000.0],
             dependent_exemptions=[0.0, 4_000.0],
             mode="zip",
@@ -165,11 +166,18 @@ def test_batch_preflight_refuses_before_any_ots_return_runs(
     assert ots_calls == []
 
 
-@pytest.mark.parametrize("backend", ("ots", "auto"))
 @pytest.mark.parametrize(
-    "case",
-    [(2025, OUT_OF_SCOPE_2025), (2021, OTSState.MA), (2023, OTSState.NONE)],
-    ids=_ots_return_id,
+    ("case", "backend"),
+    [
+        pytest.param(case, backend, id=f"{_ots_return_id(case)}-{backend}")
+        for case in (
+            (2025, OUT_OF_SCOPE_2025),
+            (2021, OTSState.MA),
+            (2023, OTSState.NONE),
+        )
+        for backend in ("ots", "auto")
+        if not (backend == "auto" and case[0] >= 2024)
+    ],
 )
 @pytest.mark.requires_ots
 def test_zero_dependent_exemptions_is_accepted(case, backend):
@@ -190,6 +198,49 @@ def test_zero_dependent_exemptions_is_accepted(case, backend):
         allow_unvalidated=True,
     )
     assert frame.height == 1
+
+
+@pytest.mark.parametrize(
+    "dependent_exemptions",
+    [
+        pytest.param({}, id="omitted"),
+        pytest.param({"dependent_exemptions": 0}, id="zero"),
+    ],
+)
+def test_held_out_auto_refuses_a_graph_only_year_with_or_without_zero(
+    dependent_exemptions,
+):
+    """Auto keeps a held-out 2025 state off graph and OTS cannot run 2025: refused.
+
+    The refusal is the routing's, so it is the same for an omitted field and an
+    explicit zero, scalar and batch, and ``allow_unvalidated=True`` does not lift
+    it on ``backend="auto"``. The 2025 return computes, the same either way,
+    where the state is in graph scope: tests/ots_dependent_exemptions_auto_test.py.
+    """
+    refusal = (
+        rf"backend='auto' keeps the {OUT_OF_SCOPE_2025.value} 2025 return off the "
+        r"graph backend"
+    )
+    kwargs = {"state": OUT_OF_SCOPE_2025.value, "backend": "auto"}
+    with pytest.raises(UnsupportedReturnError, match=refusal) as scalar:
+        tenforty.evaluate_return(
+            year=2025,
+            w2_income=60_000,
+            allow_unvalidated=True,
+            **kwargs,
+            **dependent_exemptions,
+        )
+    assert type(scalar.value) is UnsupportedReturnError
+    batch_columns = {key: [value] for key, value in dependent_exemptions.items()}
+    with pytest.raises(UnsupportedReturnError, match=refusal) as batch:
+        tenforty.evaluate_returns(
+            year=[2025],
+            w2_income=[60_000.0],
+            allow_unvalidated=True,
+            **kwargs,
+            **batch_columns,
+        )
+    assert type(batch.value) is UnsupportedReturnError
 
 
 @pytest.mark.requires_graph
@@ -334,9 +385,7 @@ TEMPLATE_ABSENT_CASES = [
 
 
 def _template_keys(year, form_id):
-    from tenforty.models import OTS_FORM_CONFIG
-
-    return {field.key for field in OTS_FORM_CONFIG[(year, form_id)].fields}
+    return {field.key for field in REFERENCE_OTS.forms[(year, form_id)].fields}
 
 
 def test_every_mapping_onto_a_missing_template_line_is_refused():

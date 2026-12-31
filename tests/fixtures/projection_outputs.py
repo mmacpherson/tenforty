@@ -4,6 +4,7 @@ from bisect import bisect_left
 from fractions import Fraction
 from math import isfinite
 
+from tenforty import evaluate_return
 from tenforty.models import Assumption
 
 # Rev. Proc. 2025-32 sec. 4.01, Tables 1-4. The published upper endpoint
@@ -122,8 +123,31 @@ def check_outputs(result, cells, inputs):
         a.state is None and Assumption.from_json(a.to_json()) == a for a in records
     )
     missing = {a.id for a in records if a.value == "undetermined"}
-    assert ("preview.eic" in missing) == (result.federal_earned_income_credit is None)
-    assert ("preview.effective" in missing) == (
+    absent = result.federal_earned_income_credit is None
+    requested = inputs.get("eitc_eligible") is not None
+    # Exercise the public claim for each possible count, including zero.
+    if absent and not requested and not inputs.get("filer_claimable_as_dependent"):
+        claim = dict(inputs, eitc_eligible=True)
+        separate = inputs.get("filing_status") == "Married/Sep"
+        if separate:
+            claim["apart_last_six_months"] = True
+        stated = claim.pop("num_eitc_children", None)
+        counts = (
+            (stated,)
+            if stated is not None
+            else range(int(separate), min(inputs.get("num_dependents", 0), 3) + 1)
+        )
+        requested = any(
+            evaluate_return(**claim, num_eitc_children=n).federal_earned_income_credit
+            for n in counts
+        )
+    assert sum(
+        key.startswith("federal.form_1040.line_27a.")
+        or key == "federal.schedule_eic.separate_parent"
+        for key in missing
+    ) == int(requested and absent)
+    assert all(key.startswith("federal.") for key in ids)
+    assert ("federal.form_1040.line_15.effective_rate" in missing) == (
         result.federal_effective_tax_rate is None
     )
     return compared

@@ -78,6 +78,7 @@ def test_each_choice_selects_its_deduction(backend, year):
 
 
 @pytest.mark.parametrize("backend", BACKENDS)
+@pytest.mark.requires_ots_reference
 def test_forced_standard_ignores_state_and_local_taxes(backend):
     """The capped SALT deduction only counts when Schedule A is used."""
     common = dict(
@@ -121,6 +122,7 @@ def test_forced_standard_drives_form_6251_line_2a():
 
 
 @pytest.mark.parametrize("backend", BACKENDS)
+@pytest.mark.requires_ots_reference
 def test_each_choice_survives_zip_batches(backend):
     """Zip rows may make different elections in one batch."""
     results = evaluate_returns(
@@ -138,6 +140,7 @@ def test_each_choice_survives_zip_batches(backend):
 
 
 @pytest.mark.parametrize("backend", BACKENDS)
+@pytest.mark.requires_ots_reference
 def test_each_choice_is_a_cross_axis(backend):
     """Cross mode keeps all three choices as rows."""
     results = evaluate_returns(
@@ -278,6 +281,7 @@ def test_ots_batch_refuses_forced_standard_before_computing():
 
 
 @pytest.mark.parametrize("backend", BACKENDS)
+@pytest.mark.requires_ots_reference
 def test_forced_standard_in_a_state_without_schedule_a_import(backend):
     """Other states take the federal result; Oregon is computed on both backends."""
     result = evaluate_return(

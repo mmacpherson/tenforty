@@ -177,7 +177,7 @@ compileCoverage forms resolved WageHouseholds = do
                     "benefits" .= show SocialSecurityWorksheet,
                     "benefit_confirmations" .= (["NetSSA1099NoRepaymentOrLumpSumElection", "NoWorksheetExclusionsOrSpecialAdjustments", "AgeRouteOnlyNoDisabilityCredit"] :: [T.Text]),
                     "child_inputs" .= (["us_form_8812_L4", "us_form_8812_AutoLimit", "refunds_Barred", "refunds_L18a"] :: [T.Text]),
-                    "child_confirmations" .= (["OnlyVerifiedCTCChildren", "NoCreditsBeyondAgeAndChildOrOtherTaxes", "AcceptProvisional8812", "OtherLine9NonEarned", "NoPuertoRicoResidency", "NoDisallowanceOrForm8862", "OrdinaryWagesOnlyNoCombatClergyOrExcludedPay", "USMainHomeAllYear"] :: [T.Text]),
+                    "child_confirmations" .= (["OnlyVerifiedCTCChildren", "NoCreditsBeyondAgeAndChildOrOtherTaxes", "OtherLine9NonEarned", "NoPuertoRicoResidency", "NoDisallowanceOrForm8862", "OrdinaryWagesOnlyNoCombatClergyOrExcludedPay", "USMainHomeAllYear"] :: [T.Text]),
                     "niit" .= show InvestmentNIIT,
                     "confirmations" .= (["UntaxedIRAIsRolloverOrBasis", "UntaxedPensionIsCodeCostRecovery", "QualifiedPlansOnly", "NoEarlyDistributionTax", "NoMissedDistributionTax", "NoPreRetirementDisabilityPension", "NoOtherScheduleRExclusions"] :: [T.Text])
                   ],
@@ -186,21 +186,18 @@ compileCoverage forms resolved WageHouseholds = do
                   [ "eic_worksheet" .= show EICLookup,
                     "payroll_confirmation" .= ("Box5EqualsBox1CoveredWagesCappedAnnualFICA" :: T.Text),
                     "inputs" .= (["us_form_8812_L6", "refunds_SeparateEIC", "refunds_EICChildren"] :: [T.Text]),
-                    "confirmations" .= (["VerifiedChildAndOtherDependentCounts", "CustodyAllocationsVerified", "VerifiedEICChildCount", "NoOtherEarningsOrAdjustments", "OtherLine9NonEarned", "NoPassiveQBI", "AcceptProvisionalCreditEarnings"] :: [T.Text])
+                    "confirmations" .= (["VerifiedChildAndOtherDependentCounts", "CustodyAllocationsVerified", "VerifiedEICChildCount", "NoOtherEarningsOrAdjustments", "OtherLine9NonEarned", "NoPassiveQBI"] :: [T.Text])
                   ],
               "credit_chain"
                 .= object
-                  [ "earned" .= show CreditEarnings,
-                    "inputs" .= (["us_form_2441_Persons", "us_form_2441_L2d", "us_form_8880_L2a", "us_form_8880_L2b"] :: [T.Text]),
-                    "confirmations" .= (["AllCTCChildrenAlsoEIC", "CarePaidForWorkNoBenefits", "EligibleSaversNoDistributions", "DeferralsExcludedFromBox1Only", "NoOtherCreditsOrTaxes", "AcceptProvisionalCreditEarnings"] :: [T.Text])
+                  [ "inputs" .= (["us_form_2441_Persons", "us_form_2441_L2d", "us_form_8880_L2a", "us_form_8880_L2b"] :: [T.Text]),
+                    "confirmations" .= (["AllCTCChildrenAlsoEIC", "CarePaidForWorkNoBenefits", "EligibleSaversNoDistributions", "DeferralsExcludedFromBox1Only", "NoOtherCreditsOrTaxes"] :: [T.Text])
                   ],
               "investment_eic"
                 .= object
                   [ "eic_worksheet" .= show EICLookup,
-                    "limit" .= show ChildCreditLimit,
-                    "earned" .= show EarnedIncome8812,
                     "credit_outputs" .= object ["L27a" .= eic, "L28" .= actc],
-                    "confirmations" .= (["EmploymentSSNsAndUSHomeAllYear", "NotAnEICChild", "NoPuertoRicoResidency", "ClaimApplicableRefundableCredits", "NoAdditionalMedicareOrRailroadWithholding", "NoDisallowanceOrForm8862", "OrdinaryWagesOnlyNoCombatClergyOrExcludedPay", "NoOtherCreditsOrTaxes", "OnlySameEligibleChildrenForCTCAndEIC", "ChildrenInUSHomeAllYear", "EachW2Boxes1And3And5Equal", "AcceptProvisional8812"] :: [T.Text]),
+                    "confirmations" .= (["EmploymentSSNsAndUSHomeAllYear", "NotAnEICChild", "NoPuertoRicoResidency", "ClaimApplicableRefundableCredits", "NoAdditionalMedicareOrRailroadWithholding", "NoDisallowanceOrForm8862", "OrdinaryWagesOnlyNoCombatClergyOrExcludedPay", "NoOtherCreditsOrTaxes", "OnlySameEligibleChildrenForCTCAndEIC", "ChildrenInUSHomeAllYear", "EachW2Boxes1And3And5Equal"] :: [T.Text]),
                     "inputs" .= (["us_form_8812_AutoLimit", "us_form_8812_L4", "refunds_Barred"] ++ refundableInputs)
                   ],
               "business_extension"
@@ -277,7 +274,7 @@ compileCoverage forms resolved (OrdinaryTaxLookup owner supplied result) = do
       resolved
     )
 
-data Provisional = CreditEarnings | OrdinaryRoute | ChildCreditLimit | EarnedIncome8812 | BusinessDeduction | BusinessPhaseIn | ItemizedWorksheet | ScheduleDWorksheet | InvestmentNIIT | EICLookup | DistributionLines | DependentDeduction | SocialSecurityWorksheet | GainNIIT deriving (Bounded, Enum, Show)
+data Provisional = OrdinaryRoute | BusinessDeduction | BusinessPhaseIn | ItemizedWorksheet | ScheduleDWorksheet | InvestmentNIIT | EICLookup | DistributionLines | DependentDeduction | SocialSecurityWorksheet | GainNIIT deriving (Bounded, Enum, Show)
 
 -- JSON pointers into the manifest distinguish a condition shared by all
 -- households from a supplied amount specific to a variant.
@@ -302,9 +299,6 @@ describeProvisional households item =
       ItemizedWorksheet -> ["/coverage/itemized/provisional_item", "/coverage/ordinary_itemized/provisional_item", "/coverage/preferential_itemized/provisional_item"]
       BusinessDeduction -> ["/coverage/active_business/provisional_item", "/coverage/business_extension/provisional_item"]
       BusinessPhaseIn -> ["/coverage/business_extension/phase_in"]
-      CreditEarnings -> ["/coverage/credit_chain/earned"]
-      ChildCreditLimit -> ["/coverage/investment_eic/limit"]
-      EarnedIncome8812 -> ["/coverage/investment_eic/earned"]
     (source, condition) = case item of
       OrdinaryRoute -> ("i1040gi.pdf", "Verify line 16 method selection and the Qualified Dividends and Capital Gain Tax Worksheet against final 2026 instructions.")
       ScheduleDWorksheet -> ("i1040sd.pdf", "Verify the Schedule D Tax Worksheet including lines 21, 28 and 47.")
@@ -314,18 +308,11 @@ describeProvisional households item =
       InvestmentNIIT -> ("i8960.pdf", "Check plan and unemployment exclusions. Verify MAGI and passive rental losses against final instructions. Check that active Schedule C income enters line 4a and is excluded on line 4b.")
       EICLookup -> ("i1040gi.pdf", "Check Step 5 and the second lookup on AGI, plus Worksheet B treatment of each business above and below the Schedule SE stop. Use the EIC Table in Publication 1040 (2026), pp. 16–27.")
       GainNIIT -> ("i8960.pdf", "Check the allowed capital loss transferred from Form 1040 line 7a to Form 8960 line 5a.")
-      CreditEarnings -> ("p503.pdf", "Check final Pub 503 against Form 2441 instructions p. 4 for a Schedule C profit below the Schedule SE filing floor. Include it per draft Pub 503 p. 12. Verify earned income against final 1040 Worksheet B and Schedule 8812 instructions.")
-      ChildCreditLimit -> ("i1040s8.pdf", "Compute line 13 from the applicable credit limit worksheets in final 2026 Schedule 8812 instructions.")
-      EarnedIncome8812 -> ("i1040s8.pdf", "Verify Schedule 8812 line 18a from the final instructions before relying on line 28.")
       ItemizedWorksheet -> ("i1040sca.pdf", "Recheck final Schedule A lines 5e and 18, the SALT worksheet and overall deduction limitation.")
       BusinessPhaseIn -> ("i8995a.pdf", "Verify Schedule A scaling of QBI, wages and UBIA before the Part II limits and Part III phase-in. Confirm the surviving-spouse threshold of $201,750 versus the joint $403,500. Resolve whether 199A(i) tests SSTB income after the 199A(d)(3) reduction or full QBI for the $400 minimum on lines 40 and 41. Currently use reduced QBI.")
       BusinessDeduction -> ("i8995.pdf", "Verify the surviving-spouse threshold of $201,750 versus the joint $403,500. Compute line 13b using final 2026 Form 8995 and instructions. Verify the draft line 11 calculation, aggregation before applying 20% and a single return-level minimum. Reconcile Rev. Proc. 2025-32 section 2.12 with 26 USC 199A(i). Verify that $1,000 of aggregate active QBI gates only the $400 minimum and that the minimum can exceed pre-QBI taxable income. Confirm each spouse uses only their own covered wages, both half-tax deductions sum on Schedule 1 line 15 and each reduces its own business basis.")
     paths h = case item of
       OrdinaryRoute -> ["required_route"]
-      ChildCreditLimit | h == Separate -> []
-      ChildCreditLimit -> [variant <> "/required_amounts/us_form_8812_L13" | variant <- dependentVariants h ++ refundChildren h]
-      EarnedIncome8812 -> [variant <> "/required_amounts/refunds_L18a" | variant <- refundChildren h]
-      CreditEarnings -> []
       ScheduleDWorksheet -> []
       DependentDeduction -> []
       SocialSecurityWorksheet -> []
@@ -454,13 +441,13 @@ describeDependents h path =
       "exclude_true" .= map show dependentExclusions,
       "box1" .= box1Bounds h True,
       "whole_cents" .= True,
-      "required_amounts" .= Map.fromList [(key, object (["owner" .= owner, "field" .= field] ++ ["provisional_item" .= show ChildCreditLimit | key == "us_form_8812_L13"] ++ constraints key)) | (key, owner, field) <- amounts],
+      "required_amounts" .= Map.fromList [(key, object (["owner" .= owner, "field" .= field] ++ constraints key)) | (key, owner, field) <- amounts],
       "count_total" .= object ["keys" .= dependentCountKeys, "min" .= (1 :: Int), "max" .= maxDependents],
       "inactive_dependents_zero" .= ([] :: [T.Text]),
       "amounts_nonnegative" .= True,
       "amounts_whole_cents" .= withSaver,
       "source" .= ("https://www.irs.gov/pub/irs-pdf/f1040s8.pdf Part I" :: T.Text),
-      "provisional" .= ("Supply line 13 equal to Form 1040 line 18" <> offset <> ". Worksheet A pending final instructions. No ACTC." :: T.Text)
+      "credit_limit" .= ("Supply line 13 equal to Form 1040 line 18" <> offset <> ". See Worksheet A. No ACTC." :: T.Text)
     ]
       ++ ( if withCare
              then
@@ -599,7 +586,7 @@ confirmationDescriptions =
     describeFlag NoOtherEICChildren "There are no other qualifying children for the earned income credit.",
     describeFlag NoExcludedPuertoRicoIncome "No income from Puerto Rico is excluded.",
     describeFlag NoForm4563 "No income is excluded under Form 4563.",
-    describeFlag ProvisionalLimitConfirmed "The supplied Schedule 8812 line 13 limit equals Form 1040 line 18 less all applicable prior Schedule 3 credits, including care on line 2 and savings on line 4, floored at zero.",
+    describeFlag CreditLimitConfirmed "The supplied Schedule 8812 line 13 limit equals Form 1040 line 18 less all applicable prior Schedule 3 credits, including care on line 2 and savings on line 4, floored at zero.",
     "EmploymentSSNByDueDate" .= ("This filer has an SSN valid for employment issued by the return due date, including extensions." :: T.Text),
     "USMainHomeAllYear" .= ("This filer's main home was in the United States all year." :: T.Text),
     "NotAnEICChild" .= ("This filer is not another taxpayer's qualifying child for the earned income credit." :: T.Text),
@@ -618,7 +605,7 @@ confirmationDescriptions =
     "ChildrenInUSHomeAllYear" .= ("Each child lived with the filer in the United States all year, counting qualifying temporary absences." :: T.Text),
     "ChildrenDidNotProvideHalfSupport" .= ("No child provided half or more of their own support." :: T.Text),
     "NoChildJointReturnOrCompetingClaim" .= ("No child filed a joint return and nobody else has a competing claim to a child." :: T.Text),
-    "ProvisionalEarnedIncomeConfirmed" .= ("The supplied Schedule 8812 line 18a earned income equals the sum of all W-2 box 1 wages." :: T.Text),
+    "EarnedIncomeConfirmed" .= ("The supplied Schedule 8812 line 18a earned income equals the sum of all W-2 box 1 wages." :: T.Text),
     describeFlag NoDependents "The return has no dependents.",
     "AtLeastOneFilerAge25Through64" .= ("The filer or, on a joint return, at least one spouse is age 25 through 64 at year end." :: T.Text),
     describeFlag NoQualifyingChildForEIC "There is no qualifying child for the earned income credit.",
@@ -636,8 +623,6 @@ confirmationDescriptions =
     describeText "AcceptDraft8995A" "The filer accepts provisional Form 8995-A lines 2–41 and Schedule A, including service business scaling and the minimum.",
     describeText "AcceptDraftGainWorksheets" "The filer accepts the provisional Form 1040 line 16 gain worksheets and their transfers to Form 6251 Part III.",
     describeText "AcceptDraftScheduleA" "The filer accepts provisional Schedule A lines 5e and 18 pending final instructions on the tax cap and overall limit.",
-    describeText "AcceptProvisional8812" "The filer accepts the draft Schedule 8812 line 13 credit limit and line 18a earnings instructions.",
-    describeText "AcceptProvisionalCreditEarnings" "The filer accepts provisional earnings rules for Schedule 8812 line 18a, EIC Worksheet B and, when applicable, Form 2441 lines 4–5.",
     describeText "ActiveNonfarmNonSSTB" "The active Schedule C business is nonfarm and is not a specified service trade or business for Form 8995.",
     describeText "ActualWagesOnlyNoDeemedIncome" "Form 2441 lines 4 and 5 use actual wages with no deemed income for a student or disabled spouse.",
     describeText "AgeRouteOnlyNoDisabilityCredit" "Schedule R eligibility rests only on age. No disability claim or disability income enters line 11.",
@@ -789,7 +774,7 @@ describeRefund h floorGuard eic actc variant =
              then
                [ "inactive_dependents_zero" .= ["us_form_8812_L6" :: T.Text],
                  "count_total" .= object ["keys" .= ["us_form_8812_L4" :: T.Text], "min" .= (if three then 3 else 1 :: Int), "max" .= (if three then 3 else 2 :: Int)],
-                 "provisional" .= ("Schedule 8812 line 13 must equal line 18 tax. Stipulate line 18a equal to ordinary wages pending final instructions. Line 28 is provisional." :: T.Text)
+                 "credit_limit" .= ("Schedule 8812 line 13 must equal line 18 tax. Stipulate line 18a equal to ordinary wages." :: T.Text)
                ]
              else []
          )
@@ -807,7 +792,7 @@ describeRefund h floorGuard eic actc variant =
         ++ ( if kids
                then
                  map show (filter (`notElem` [NoOtherCreditsClaimed, FilingStatusConfirmed]) (dependentFactsFor h))
-                   ++ ["OnlyClaimedOwnChildrenUnder17", "SameChildrenForCTCAndEIC", "ChildrenYoungerUnmarriedUSCitizens", "ChildrenEmploymentSSNsByDueDate", "ChildrenInUSHomeAllYear", "ChildrenDidNotProvideHalfSupport", "NoChildJointReturnOrCompetingClaim", "ProvisionalEarnedIncomeConfirmed"]
+                   ++ ["OnlyClaimedOwnChildrenUnder17", "SameChildrenForCTCAndEIC", "ChildrenYoungerUnmarriedUSCitizens", "ChildrenEmploymentSSNsByDueDate", "ChildrenInUSHomeAllYear", "ChildrenDidNotProvideHalfSupport", "NoChildJointReturnOrCompetingClaim", "EarnedIncomeConfirmed"]
                else ["NoDependents", "AtLeastOneFilerAge25Through64"]
            )
     descriptor owner field extra = object (["owner" .= (owner :: T.Text), "field" .= (field :: T.Text)] ++ extra)
@@ -815,8 +800,8 @@ describeRefund h floorGuard eic actc variant =
       if kids
         then
           [ ("us_form_8812_L4", descriptor "return" "qualifying_children" []),
-            ("us_form_8812_L13", descriptor "return" "supplied_limit" ["whole_cents" .= False, "provisional_item" .= show ChildCreditLimit]),
-            ("refunds_L18a", descriptor "return" "provisional_earned_income" ["equals_box1_total" .= True, "provisional_item" .= show EarnedIncome8812])
+            ("us_form_8812_L13", descriptor "return" "supplied_limit" ["whole_cents" .= False]),
+            ("refunds_L18a", descriptor "return" "earned_income" ["equals_box1_total" .= True])
           ]
             ++ [("refunds_" <> key, descriptor owner field ["equal_wage_boxes_rate_bps" .= bps, "source" .= ("https://www.irs.gov/pub/irs-prior/p15--2026.pdf pp. 1-2, stipulated annual half-up cents" :: T.Text)]) | three, (key, owner, field, bps) <- payroll joint]
         else []

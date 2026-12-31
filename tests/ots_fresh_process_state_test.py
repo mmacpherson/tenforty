@@ -33,8 +33,8 @@ from pathlib import Path
 
 import pytest
 
-from tenforty.core import OTS_FORM_CONFIG
 from tenforty.models import STATE_TO_FORM, OTSFieldKind
+from tests.fixtures.ots_reference import REFERENCE_OTS
 
 pytestmark = pytest.mark.requires_ots
 
@@ -44,13 +44,14 @@ YEARS = tuple(range(2018, 2026))
 _CHILD = """\
 import json, sys, warnings
 warnings.simplefilter("ignore")
-from tests.fixtures.ots_reference import evaluate_return
+from tests.fixtures.ots_reference import evaluate_return, evaluate_form, reference
 from tenforty import _ots_extension
-from tenforty.core import evaluate_form
+
 
 def run(step):
     if step["kind"] == "changed":
-        module = _ots_extension.load_ots_module(step["year"])
+        with reference():
+            module = _ots_extension.load_ots_module(step["year"])
         return sorted(module._changed_file_scope_state(step["year"], step["form"]))
     if step["kind"] == "form":
         return evaluate_form(
@@ -151,6 +152,7 @@ def test_a_wage_only_return_is_unchanged_by_a_raw_collectibles_form():
     _assert_each_step_matches_a_fresh_process([wages, _raw_collectibles(2019), wages])
 
 
+@pytest.mark.requires_ots_reference
 @pytest.mark.parametrize("line", ["Collectibles", "D19"])
 def test_a_2025_raw_form_is_unchanged_by_a_raw_special_rate_gain(line):
     """2025 reads both lines; either moved a later raw form's Form 6251 lines."""
@@ -218,7 +220,7 @@ def _perturbing_calls(year):
     base = {"Status": "Single", wages: 90000, "D13": 50000}
     fields = [
         field
-        for field in OTS_FORM_CONFIG[(year, "US_1040")].fields
+        for field in REFERENCE_OTS.forms[(year, "US_1040")].fields
         if field.kind in _LOUD
     ]
     calls = []
@@ -243,7 +245,7 @@ def _perturbing_calls(year):
             num_dependents=1,
         )
         for state, form in STATE_TO_FORM.items()
-        if (year, form) in OTS_FORM_CONFIG
+        if (year, form) in REFERENCE_OTS.forms
     ]
     return calls
 

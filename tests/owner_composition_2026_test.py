@@ -8,6 +8,8 @@ from pathlib import Path
 
 import pytest
 
+from tenforty import UnsupportedReturnError
+from tenforty import evaluate_return as project_2026
 from tests import qbi_property_2026_test as property_cases
 from tests.development_runner import (
     DevelopmentRefusalError,
@@ -26,7 +28,6 @@ from tests.fixtures.development_preparation import (
     evaluate_returns_2026,
     result_2026,
 )
-from tests.fixtures.development_projection import project_2026
 from tests.fixtures.development_rates import marginal_rates_2026
 from tests.fixtures.ordinary_lines_2026 import STATUS
 
@@ -314,9 +315,9 @@ def test_sole_spouse_property(loaded, service):
         == after_rates["spouse_self_employment_income"]
     )
     del reverse["qbi_is_sstb"]
-    with pytest.raises(DevelopmentRefusalError) as error:
+    with pytest.raises(UnsupportedReturnError) as error:
         project_2026(**reverse)
-    assert error.value.field == "qbi_is_sstb"
+    assert error.value.identifier == "qbi_is_sstb"
 
 
 def test_owner_declarations(loaded):

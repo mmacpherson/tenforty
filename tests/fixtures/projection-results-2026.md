@@ -1,27 +1,27 @@
 # Federal scalar projection checks
 
-The private projection uses the released `InterpretedTaxReturn` schema.
-The denominator is the 3,912 reached scalar estimates in the projection
+The 2026 projection uses the released `InterpretedTaxReturn` schema.
+The denominator is the 3,933 reached scalar estimates in the projection
 replay. Counts describe availability of independent checks, including
 explicit zeros. A blank worksheet line is skipped. Other replay outcomes,
 including partial returns with unclassified earnings, keep their own labels.
 
 | Field | Federal result and independent check | Rows checked |
 | --- | --- | ---: |
-| total_tax | Form 1040 line 24a | 3,912 |
-| federal_total_tax | Form 1040 line 24a | 3,912 |
-| federal_adjusted_gross_income | Form 1040 line 11a | 3,912 |
-| federal_taxable_income | Form 1040 line 15 | 3,912 |
-| federal_tax_bracket | Ordinary schedule percentage at line 15 | 3,912 |
-| federal_effective_tax_rate | 100 × 24a / 15, undetermined at zero taxable income with `preview.effective` | 3,912 |
-| federal_income_tax | Form 1040 line 22 directly, including AMT after credits | 3,871 |
-| federal_amt | Schedule 2 line 2 or Form 6251 line 11 | 3,871 |
-| federal_additional_medicare_tax | Schedule 2 lines 17b + 11 or Form 8959 lines 12 + 18 | 3,485 |
-| federal_child_tax_credit | Form 1040 line 19 including other dependents | 3,034 |
-| federal_qbi_deduction | Form 1040 line 13b | 2,712 |
-| federal_se_tax | Schedule 2 line 4 | 2,481 |
-| federal_niit | Schedule 2 line 6 or Form 8960 line 17 | 2,357 |
-| federal_earned_income_credit | Form 1040 line 27a when determined, otherwise undetermined with `preview.eic` | 1,280 |
+| total_tax | Form 1040 line 24a | 3,933 |
+| federal_total_tax | Form 1040 line 24a | 3,933 |
+| federal_adjusted_gross_income | Form 1040 line 11a | 3,933 |
+| federal_taxable_income | Form 1040 line 15 | 3,933 |
+| federal_tax_bracket | Ordinary schedule percentage at line 15 | 3,933 |
+| federal_effective_tax_rate | 100 × 24a / 15, undetermined at zero taxable income with `federal.form_1040.line_15.effective_rate` | 3,933 |
+| federal_income_tax | Form 1040 line 22 directly, including AMT after credits | 3,892 |
+| federal_amt | Schedule 2 line 2 or Form 6251 line 11 | 3,892 |
+| federal_additional_medicare_tax | Schedule 2 lines 17b + 11 or Form 8959 lines 12 + 18 | 3,491 |
+| federal_child_tax_credit | Form 1040 line 19 including other dependents | 3,055 |
+| federal_qbi_deduction | Form 1040 line 13b | 2,733 |
+| federal_se_tax | Schedule 2 line 4 | 2,502 |
+| federal_niit | Schedule 2 line 6 or Form 8960 line 17 | 2,363 |
+| federal_earned_income_credit | Form 1040 line 27a when determined, otherwise undetermined with `federal.form_1040.line_27a.missing_eligibility_or_count` or `federal.schedule_eic.separate_parent` | 1,301 |
 | state_adjusted_gross_income | Federal-only schema default 0 | structural |
 | state_taxable_income | Federal-only schema default 0 | structural |
 | state_total_tax | Federal-only schema default 0 | structural |
@@ -30,9 +30,7 @@ including partial returns with unclassified earnings, keep their own labels.
 | assumptions | Ordered tuple of unique Assumption records, checked through JSON | structural |
 
 State computations refuse at `state`, `state_facts` or `state_adjustment`.
-The state defaults represent no state selected. Missing EIC eligibility or
-child count is identified by input path. Unclassified other earnings have
-the additional record `preview.other_earnings`. A known exclusion gives zero.
+The state defaults represent no state selected. Supplying either EIC argument requests a determination. A missing answer is identified by input path. When both are omitted the output stays undetermined without a record. Unclassified other earnings instead use `federal.form_1040.line_27a.unclassified_earnings`. A known exclusion gives zero.
 
 ## Evidence
 

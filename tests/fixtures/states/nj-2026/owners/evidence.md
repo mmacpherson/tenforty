@@ -26,4 +26,4 @@ cases, three invalid splits and two valid signed splits. Its completion
 column gives signed line 29 for each stated alternative. Tests replay both
 separate owners and equal joint ownership except for a jointly owned sole
 proprietorship. They also check invariant cells on each completion.
-The six alternative chains are contrasts to the selected reading.
+The main columns check S1. The s2 columns check the default household cap. The remaining chains are contrasts to S1.

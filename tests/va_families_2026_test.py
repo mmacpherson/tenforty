@@ -21,7 +21,7 @@ with CASES.open() as stream:
     ROWS = list(csv.DictReader(stream))
 
 
-def _request(row, *, age, credit):
+def _request(row, *, age, credit, spouse_age_claim=None, spouse_low_credit=None):
     """Use stated claims and member incomes. Elections are separate trial inputs."""
 
     def number(key):
@@ -77,7 +77,9 @@ def _request(row, *, age, credit):
         parent_claimed=parent,
         parent_pension=parent_pension,
         parent_files=False if row["parent_age_deduction_note"] else None,
-        age_or_blind_benefits_elsewhere=False,
+        age_or_blind_benefits_elsewhere=None if separate else False,
+        spouse_claims_age_deduction_or_age_or_blind_exemption=spouse_age_claim,
+        spouse_claims_low_income_credit=spouse_low_credit,
         apart_last_six_months=residence
         in ("apart all year", "shared home January only")
         if residence
@@ -166,7 +168,17 @@ def test_families(row):
         for option in ("none", "N", "R"):
             if not row[prefix + "L23_sch_" + option]:
                 continue
-            result = _evaluate(*_request(row, age=age, credit=option))
+            # Separate returns compare conditional on the other spouse
+            # claiming neither benefit. The CSV does not supply those facts.
+            result = _evaluate(
+                *_request(
+                    row,
+                    age=age,
+                    credit=option,
+                    spouse_age_claim=False,
+                    spouse_low_credit=False,
+                )
+            )
             if row["mfs_alt_reading_L16b_couple_share"]:
                 assert (
                     result["eic_reading"] == "va.schedule_adj.separate_federal_earnings"
@@ -227,3 +239,24 @@ def test_separate_residence_cannot_share_a_home_after_six_months_without_living_
             state | {"family": replace(state["family"], apart_last_six_months=False)},
         )
     assert exc.value.field == "lived_with_spouse"
+
+
+@pytest.mark.parametrize("answer", [None, True])
+def test_separate_household_credit_bars(answer):
+    """A positive EIC needs both answers and cannot be combined with either claim."""
+    row = next(r for r in ROWS if r["id"] == "G3-M-f14000-s0-apart")
+    for field, age, low in (
+        ("spouse_claims_age_deduction_or_age_or_blind_exemption", answer, False),
+        ("spouse_claims_low_income_credit", False, answer),
+    ):
+        with pytest.raises(DevelopmentRefusalError) as exc:
+            _evaluate(
+                *_request(
+                    row,
+                    age="E1",
+                    credit="R",
+                    spouse_age_claim=age,
+                    spouse_low_credit=low,
+                )
+            )
+        assert exc.value.field == field

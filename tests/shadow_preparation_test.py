@@ -1357,6 +1357,13 @@ def test_claimable_flags_lower_to_the_same_federal_nodes() -> None:
         d["case_id"]: (d["python_only"], d["rust_only"])
         for d in report["assumption_diffs"]
     }
+    # The explicit False probes can claim a childless credit, so Python
+    # also asks for eligibility where the native binding has no notice.
+    for year in (2024, 2025):
+        assert observed.pop(f"fed_claimable_explicit_false_{year}") == (
+            ["federal.schedule_eic.undetermined"],
+            [],
+        )
     assert {case_id for case_id in observed} == {
         case["case_id"] for case in cases if case["jurisdiction"] == "MA"
     }

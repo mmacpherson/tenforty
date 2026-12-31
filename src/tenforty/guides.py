@@ -162,7 +162,7 @@ class TaxGuide:
 
     def __str__(self) -> str:
         """Render this checklist as Markdown."""
-        place = _GUIDE_TITLES[self.state]
+        place = _GUIDE_TITLES.get(self.state, self.state)
         lines = [
             f"# {place} income tax for {self.year}",
             "",
@@ -228,7 +228,9 @@ def _joint_se_limitation(year: int) -> str:
 
 def _example(year: int, state: str | None) -> str:
     extra = ""
-    if state:
+    if state and year == 2026:
+        extra = f'\n    state="{state}",'
+    elif state:
         extra = """
     state="IN",
     state_facts=tf.state_facts.IN(county_code=49),  # Marion County"""
@@ -572,7 +574,7 @@ def _indiana(year: int) -> TaxGuide:
 
 
 def guide(*, year: int, state: str | None = None) -> TaxGuide:
-    """Print or inspect a federal or Indiana checklist for 2024 or 2025 offline.
+    """Print or inspect an offline preparation checklist.
 
     Use print(guide(year=2025, state="IN")) for Markdown. A missing guide
     raises ValueError for a supported return. An unsupported return raises
@@ -586,6 +588,75 @@ def guide(*, year: int, state: str | None = None) -> TaxGuide:
             message += f" Received year {year!r}."
         raise ValueError(message)
     select_backend("auto", year, state)
+    if year == 2026:
+        from .federal.policy import RULES
+        from .federal.solve import _AXES, _OUTPUTS, GUIDANCE
+        from .graph_scope import NO_INCOME_TAX_STATES
+
+        states = ", ".join(sorted(s.value for s in NO_INCOME_TAX_STATES))
+        summary = f"Federal estimate with optional state income tax for {states}. Every 2026 result is provisional until verified against final IRS guidance. Line 16 uses draft Form 1040 instructions dated November 24, 2026. The assumptions name each applicable draft and final check. For rates, pass with_assumptions=True for those records or expect one ProvisionalRateWarning per call."
+        if state:
+            from .federal.projection import _year
+            from .federal.states import _zero_routes
+
+            summary += " " + _zero_routes(_year())[state]["statement"]
+        unavailable = {"dependent_exemptions", "state_adjustment", "state_facts"}
+        questions = tuple(
+            Question(fields, rule.question)
+            for rule in RULES.values()
+            if (
+                fields := tuple(
+                    k for k in rule.parameters.split() if k not in unavailable
+                )
+            )
+        )
+        required = ("year", "filing_status")
+        conditional = (
+            "filer_self_employment_income",
+            "spouse_self_employment_income",
+            "filer_social_security_wages",
+            "spouse_social_security_wages",
+            "qbi_is_sstb",
+            "qbi_w2_wages",
+            "qbi_ubia",
+            "taxable_ira_distributions",
+            "taxable_pensions",
+            "lived_with_spouse",
+            "num_ctc_dependents",
+            "eitc_eligible",
+            "num_eitc_children",
+            "apart_last_six_months",
+            "separation_agreement_or_decree",
+            "separate_homes_at_year_end",
+        )
+        return TaxGuide(
+            year,
+            state,
+            summary,
+            questions,
+            required,
+            conditional,
+            tuple(
+                k
+                for q in questions
+                for k in q.inputs
+                if k not in required + conditional
+            ),
+            tuple(r.treatment for r in RULES.values()),
+            (
+                "federal_missing_fact — Missing fact the caller can supply. Pass the argument named by identifier.",
+                "federal_pending_guidance — Waiting on final official guidance. Changing the deduction election changes the return. Using Standard in place of itemizing can overstate tax.",
+                "federal_out_of_scope — Outside this estimate's scope. No additional fact resolves the refusal for the same return.",
+                "state_year_unavailable — The requested state estimate is not yet available. The identifier gives the state code.",
+                'A 2026 federal batch stops atomically. Each entry in error.details["refusals"] gives row_index, code and identifier in original order. In zip mode, fix or omit those positions across all input columns before retrying. Scalars and routing, validation and engine errors have no list.',
+                GUIDANCE,
+                "Solve inputs include " + ", ".join(_AXES) + ".",
+                "Solve outputs include " + ", ".join(_OUTPUTS) + ".",
+                "Refunds and balances due are unavailable for 2026.",
+            ),
+            _example(year, state),
+            (("Form 1040", "https://www.irs.gov/forms-pubs/about-form-1040"),),
+        )
     if year not in _GUIDE_YEARS or state not in _GUIDE_TITLES:
         raise ValueError(
             "Guides cover federal (state=None) and Indiana (state='IN') for 2024 and 2025."

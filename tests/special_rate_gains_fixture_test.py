@@ -468,6 +468,7 @@ _OTS_REFERENCE_KNOWN = {
 }
 
 
+@pytest.mark.requires_ots_reference
 @pytest.mark.requires_ots
 @pytest.mark.parametrize(
     "row", OTS_REFERENCE_COMPUTED, ids=_ids(OTS_REFERENCE_COMPUTED)
@@ -485,6 +486,7 @@ def test_ots_reference_matches_the_derivation(row):
     assert result == pytest.approx(expected, abs=TOLERANCE), row["case_id"]
 
 
+@pytest.mark.requires_ots_reference
 @pytest.mark.requires_ots
 @pytest.mark.parametrize("case_id", sorted(_OTS_REFERENCE_KNOWN))
 @pytest.mark.xfail(
@@ -503,7 +505,7 @@ def test_ots_reference_known_control_defect(case_id):
 @pytest.mark.requires_ots
 @pytest.mark.parametrize("row", OTS_REFERENCE_REFUSED, ids=_ids(OTS_REFERENCE_REFUSED))
 def test_ots_reference_refuses_special_rate_gains(row):
-    """The reference entry refuses as the public route does."""
+    """The reference entry applies the original special-gain refusal."""
     with pytest.raises(UnsupportedInputError, match=_refusal_pattern(row)):
         ots_reference.evaluate_return(**_kwargs(row), backend="ots")
 
@@ -577,11 +579,13 @@ _OTS_DEFECT_WITNESSES = [
         "2024-single-a_collectibles-high",
         {"regular_tax": -28_000.0, "total_tax": -28_000.0},
         id="2024-lines-33-43-guard-inverted",
+        marks=pytest.mark.requires_ots_reference,
     ),
     pytest.param(
         "2025-single-a_collectibles-high",
         {"regular_tax": -28_000.0, "total_tax": -28_000.0},
         id="2025-lines-33-43-guard-inverted",
+        marks=pytest.mark.requires_ots_reference,
     ),
     pytest.param(
         "2020-single-g_amt_b_unrecap1250-iso=250000",
@@ -597,6 +601,7 @@ _OTS_DEFECT_WITNESSES = [
         "2025-single-g_amt_b_unrecap1250-iso=250000",
         {"amt": -12_500.0, "total_tax": -12_500.0},
         id="2025-form-6251-lines-35-37-never-computed",
+        marks=pytest.mark.requires_ots_reference,
     ),
 ]
 

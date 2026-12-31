@@ -31,7 +31,7 @@ ZERO_VALUES: dict[str, tuple] = {name: (0,) for name in COUNT_INPUTS} | {
     "w2_income": (0, 0.0, -0.0)
 }
 
-OTS_YEARS = tuple(range(2018, 2026))
+OTS_YEARS = tuple(range(2018, 2024))
 GRAPH_YEARS = (2024, 2025)
 BASE = {"w2_income": 60_000.0}
 
@@ -136,7 +136,7 @@ def test_every_entry_point_refuses_a_negative_count_or_wage_on_graph(
     _negatives(),
     st.sampled_from(sorted(ANY_ENGINE)),
     st.sampled_from(["auto", "ots"]),
-    st.sampled_from(OTS_YEARS),
+    st.sampled_from(OTS_YEARS + GRAPH_YEARS),
 )
 def test_every_entry_point_refuses_a_negative_count_or_wage_on_ots(
     negative, entry, backend, year
@@ -147,6 +147,16 @@ def test_every_entry_point_refuses_a_negative_count_or_wage_on_ots(
     unavailable before its rows are validated, so --graph-only deselects this.
     """
     name, value = negative
+    if (
+        backend == "ots"
+        and year in GRAPH_YEARS
+        and entry.startswith("evaluate_returns")
+    ):
+        # A batch selects the engine before validating the row values.
+        with pytest.raises(tenforty.UnsupportedReturnError) as exc:
+            ANY_ENGINE[entry](year, backend, {name: value})
+        assert exc.value.code == "graph_only_year"
+        return
     _refuses(ANY_ENGINE[entry], year, backend, name, value)
 
 

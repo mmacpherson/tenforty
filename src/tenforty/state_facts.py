@@ -337,6 +337,8 @@ def available(state: str, year: int) -> tuple[FactDescriptor, ...]:
     the return inputs do; a known return without facts gives ().
     """
     state_value = _STATE.validate_python(state).value
+    if year == 2026:
+        return ()
     year_value = _YEAR.validate_python(year).value
     wired = wired_fact_lowerings()
     return tuple(
@@ -535,7 +537,7 @@ _SE_SPLIT_INPUTS_TEXT = (
 
 def _joint_schedule_se_remedy(row: FactRow) -> str:
     """Name the per-spouse inputs that figure a Schedule SE for each spouse."""
-    if row.year not in SE_SPLIT_YEARS:
+    if row.year not in SE_SPLIT_YEARS and row.year != 2026:
         return (
             " tenforty has no per-spouse inputs for this year: the graph backend "
             f"takes {_SE_SPLIT_INPUTS_TEXT}, for 2024-2025."
@@ -584,7 +586,8 @@ def joint_schedule_se_assumption(
         SCHEDULE_SE_MINIMUM_NET_EARNINGS
     ):
         return None
-    wage_base = social_security_wage_base(row.year)
+    # 2026 Schedule SE line 7. The projection ships the combined graph.
+    wage_base = 184_500 if row.year == 2026 else social_security_wage_base(row.year)
     if wage_base is None:
         return None
     wages = max(Fraction(0), _decimal_amount(inputs, "w2_income"))
@@ -2710,8 +2713,10 @@ def or_ots_assumptions(
 ) -> tuple[Assumption, ...]:
     """Return the Oregon rules an OTS return leaves out, where they apply.
 
-    OTS reaches Oregon only with backend='ots'; its map passes none of these
-    lines. Each is reported where the inputs show the return could have it.
+    OTS has an Oregon return only from 2024, which the package computes on the
+    graph backend; the tests run OTS Oregon as a reference. Its map passes none
+    of these lines. Each is reported where the inputs show the return could
+    have it.
     """
     if not (row.engine == "ots" and row.state == "OR"):
         return ()

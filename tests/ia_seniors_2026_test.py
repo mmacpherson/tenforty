@@ -59,8 +59,8 @@ def _request(r, second=False, capped=False):
             partner_taxable=partner_line4,
             worksheet_column="B" if second else "A",
         )
-    if capped:
-        s["addback"] = "IA_ADDBACK_CAPPED"
+    if not capped:
+        s["addback"] = "IA_ADDBACK_FULL"
     return f, s
 
 
@@ -112,3 +112,52 @@ def test_worksheet_remainder_preserves_joint_tax():
     a, b = (evaluate_iowa(*_request(request, second)) for second in (False, True))
     assert a["Alternate"] < a["Regular"] + b["Regular"]
     assert a["L5"] + b["L5"] == a["Alternate"]
+
+
+@pytest.mark.parametrize(
+    "year,municipal,paired", [(2025, 26950, 321), (2026, 27300, 298)]
+)
+def test_negative_agi_addback(year, municipal, paired):
+    """Independent worksheet 41-146 and 41-145 examples in ia-2026.md."""
+    federal = dict(
+        year=year,
+        filing_status="Single",
+        short_term_capital_gains=-2000,
+        tax_exempt_interest=municipal,
+        eitc_eligible=False,
+    )
+    separate = dict(
+        year=year, filing_status="Married/Sep", w2_income=35000, eitc_eligible=False
+    )
+    spouse = -17250 if year == 2025 else -17600
+    partner = dict(partner_senior=False, partner_income=spouse, partner_taxable=spouse)
+    if year == 2025:
+        from tests.ia_resident_2025_test import _run
+
+        facts = dict(county=77, district=1737)
+        single = _run(federal, facts | dict(municipal=municipal))
+        assert single.state_taxable_income == 9200
+        assert single.state_total_tax == 200
+        assert (
+            _run(separate, facts | partner | dict(column_b=False)).state_total_tax
+            == paired
+        )
+    else:
+        facts = dict(resident=True, county="77", district="1737")
+        single = evaluate_iowa(federal, facts | dict(municipal=municipal))
+        assert single["L4"] == single["Adjusted"] == 9200
+        assert single["L12"] == 200
+        assert evaluate_iowa(separate, facts | partner)["L12"] == paired
+        couple = dict(
+            partner_senior=False, partner_income=-10100, partner_taxable=-13100
+        )
+        assert (
+            evaluate_iowa(separate | dict(w2_income=25000), facts | couple)["L12"] == 61
+        )
+        assert (
+            evaluate_iowa(
+                separate | dict(w2_income=25000),
+                facts | couple | dict(partner_income=3000, addback="IA_ADDBACK_FULL"),
+            )["L12"]
+            == 298
+        )

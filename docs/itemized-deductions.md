@@ -16,6 +16,11 @@ tenforty.evaluate_return(
 
 ## What the two amounts mean
 
+For 2026, enter charitable gifts after the [0.5 percent floor](https://www.irs.gov/publications/p505) and any other
+applicable limits. For example, with a $100,000 contribution base, the
+first $500 of gifts does not count toward the itemized deduction. The
+estimate takes the deductible amount you supply.
+
 Both are amounts **you prepare**, already net of every federal floor, cap and
 limitation (the 7.5%-of-AGI medical floor, charitable percentage limits and so
 on). Both **exclude every tax** that `state_and_local_taxes` carries, the
@@ -72,7 +77,7 @@ OTS enters `amt` on Schedule A line 16 and `regular_tax - amt` on line 6.
 - Line 6 sits outside the line 5e cap. Form 6251 line 2a adds it back.
 - Line 16 is not added back.
 - So the regular tax deducts `regular_tax`, and the AMT allows `amt`. This
-  holds in every OTS federal year, 2018–2025.
+  holds in every OTS federal year, 2018–2023.
 
 It refuses, before anything is computed:
 

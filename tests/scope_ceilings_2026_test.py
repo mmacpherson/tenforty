@@ -8,6 +8,7 @@ from pathlib import Path
 
 import pytest
 
+from tenforty import evaluate_return as project_2026
 from tests.development_runner import (
     DevelopmentRefusalError,
     _evaluate_prepared,
@@ -22,7 +23,6 @@ from tests.fixtures.development_preparation import (
     _prepare,
     result_2026,
 )
-from tests.fixtures.development_projection import project_2026
 from tests.fixtures.projection_replay import range_inputs
 
 pytestmark = pytest.mark.requires_graph

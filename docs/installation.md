@@ -27,8 +27,10 @@ To build the legacy OTS-only package instead, without Rust, set
 TENFORTY_WITHOUT_GRAPH=1 pip install tenforty
 ```
 
-That package has no graph backend: `backend="ots"` works, and any return routed
-to the graph backend raises an error instead of falling back to OTS.
+That package has no graph backend, so it computes tax years 2018–2023 only, on
+OTS. A 2024 or later return needs the graph backend: routed to graph, it raises
+an error instead of falling back to OTS, and an explicit `backend="ots"` for it
+[raises](backends.md#tax-years-2024-and-later-are-graph-only).
 
 ## Windows
 
@@ -49,11 +51,11 @@ graph.
   `allow_unvalidated=True`.
 - **What refuses:** a valid route needing OTS raises `BackendUnavailableError`
   before computing, under every `on_error` policy. Examples include 2018–2023
-  returns, OTS-state returns that `auto` keeps on OTS, an explicit `backend="ots"`
-  for a supported OTS return, and `tenforty.core.evaluate_form`.
-  Routing refusals happen first: Michigan returns on OTS and an explicit
-  `backend="ots"` for Illinois raise `UnsupportedReturnError`, as does an
-  explicit graph request outside validated state scope without opt-in.
+  returns, an explicit `backend="ots"` for a supported 2018–2023 return, and
+  `tenforty.core.evaluate_form` for those years.
+  Routing refusals happen first: an explicit `backend="ots"` for 2024 or later
+  or for Illinois raises `UnsupportedReturnError`, as does an explicit graph
+  request outside validated state scope without opt-in.
   Required-fact and unsupported-input checks can raise `UnsupportedInputError`
   too.
 - **The README examples** all run on Windows, because they are 2025 returns
@@ -69,7 +71,9 @@ including Windows builds), a call that names no backend uses `"auto"`, as it
 does on a full install, so the same bare call gives the same result on both
 wherever it computes. A return `"auto"` routes to OTS raises
 `BackendUnavailableError` instead; routing and input refusals can occur first.
-Explicit backends keep their meaning, including an explicit `backend="ots"`.
+Explicit backends keep their meaning, including an explicit `backend="ots"`,
+which raises `BackendUnavailableError` for 2018–2023 and
+[refuses](backends.md#tax-years-2024-and-later-are-graph-only) 2024 and later.
 
 ## Developing tenforty
 

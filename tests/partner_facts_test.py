@@ -17,11 +17,16 @@ LOCATION = dict(county=77, district=1737)
 ERRORS = (tf.UnsupportedInputError, DevelopmentRefusalError)
 
 
-def _ia(year, wages, senior, once, **other):
+def _ia(year, wages, senior, once, *, capped=True, **other):
     federal = SEPARATE | dict(
         year=year, w2_income=wages, eitc_eligible=False, filer_65_or_older=senior
     )
     state = dict(senior_dec31=senior, **other)
+    if not capped:
+        if year == 2025:
+            state["cap_deduction"] = False
+        else:
+            state["addback"] = "IA_ADDBACK_FULL"
     if not senior:
         state["partner_senior"] = False
     if year == 2025:
@@ -67,12 +72,14 @@ def test_claimable_interest_needs_spouse_amounts():
 @pytest.mark.parametrize(
     "year,senior,once", list(product((2025, 2026), (False, True), (False, True)))
 )
-def test_spouse_income_sweep(year, senior, once):
+@pytest.mark.parametrize("capped", (True, False))
+def test_spouse_income_sweep(year, senior, once, capped):
     """Both worksheet columns, signed line 4, exemption and alternate thresholds."""
 
     def run(w, **kw):
-        return _ia(year, w, senior, once, **kw)
+        return _ia(year, w, senior, once, capped=capped, **kw)
 
+    deduction = 15750 + 1600 * senior if year == 2025 else 16100 + 1650 * senior
     for wages in (
         0,
         5000,
@@ -88,6 +95,8 @@ def test_spouse_income_sweep(year, senior, once):
         50000,
         150000,
     ):
+        # Worksheet 41-145 starts with signed line 4 plus the chosen add-back.
+        adjusted = wages - deduction + (min(wages, deduction) if capped else deduction)
         try:
             omitted, records = run(wages)
         except ERRORS as exc:
@@ -95,9 +104,12 @@ def test_spouse_income_sweep(year, senior, once):
                 getattr(exc, "field", None) == "partner_income"
                 or getattr(exc, "identifier", None) == "state_facts.IA.partner_income"
             )
-            assert 0 < wages < 13500 or (senior and 0 < wages < 150000)
+            # The private projection also reports the signed share.
+            assert (year == 2026 and adjusted < 0) or 0 < adjusted < (
+                150000 if senior else 13500
+            )
             continue
-        assert (LOSS in records) == (wages > (15750 if year == 2025 else 16100))
+        assert (LOSS in records) == (wages > deduction)
         for income in {
             -40000,
             -1,
@@ -106,13 +118,17 @@ def test_spouse_income_sweep(year, senior, once):
             10000,
             30000,
             150000,
-            *(t + d - wages for t in (9000, 13500, 24000, 32000) for d in (-1, 0, 1)),
+            *(
+                t + d - adjusted
+                for t in (9000, 13500, 24000, 32000)
+                for d in (-1, 0, 1)
+            ),
         }:
             for taxable, second in product((income, income - 20000), (False, True)):
                 pair = dict(
                     partner_income=income, partner_taxable=taxable, column_b=second
                 )
-                if year == 2026 and income < 0:
+                if year == 2026 and not capped and income < 0:
                     with pytest.raises(DevelopmentRefusalError) as error:
                         run(wages, **pair)
                     assert error.value.field == "partner_income"
@@ -163,17 +179,22 @@ def test_georgia_partner_limits(wages):
 
 
 @pytest.mark.parametrize("year", (2025, 2026))
-def test_small_addback_and_lost_exemption(year):
+@pytest.mark.parametrize("capped", (True, False))
+def test_small_addback_and_lost_exemption(year, capped):
     """A spouse's positive taxable income can give a share even on a loss."""
-    for wages, other in [(5000, 15000), (10000, 5000), (12000, 10000)]:
+    for adjusted, other in [(5000, 15000), (10000, 5000), (12000, 10000)]:
+        # Below the standard deduction D the capped worksheet starts at 2W - D.
+        deduction = 15750 if year == 2025 else 16100
+        wages = (adjusted + deduction) // 2 if capped else adjusted
         with pytest.raises(ERRORS, match="partner_income"):
-            _ia(year, wages, False, False)
+            _ia(year, wages, False, False, capped=capped)
         shares = [
             _ia(
                 year,
                 wages,
                 False,
                 False,
+                capped=capped,
                 partner_income=other,
                 partner_taxable=value,
                 column_b=False,

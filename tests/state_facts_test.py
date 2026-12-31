@@ -14,6 +14,7 @@ from pydantic import ValidationError
 
 import tenforty
 from tenforty import FederalItemized, core, state_facts
+from tenforty._ots_catalog import use_ots_catalog
 from tenforty.backends import graph as graph_backend
 from tenforty.backends.graph import GraphBackend
 from tenforty.models import (
@@ -21,9 +22,14 @@ from tenforty.models import (
     NUMERIC_OUTPUT_FIELDS,
     InterpretedTaxReturn,
     UnsupportedInputError,
+    UnsupportedReturnError,
 )
 from tenforty.state_facts import OH, Assumption
-from tests.fixtures.ots_reference import evaluate_return, evaluate_returns
+from tests.fixtures.ots_reference import (
+    REFERENCE_OTS,
+    evaluate_return,
+    evaluate_returns,
+)
 
 OH_FIELD = "spouses_both_have_qualifying_income"
 MA_ONE_EARNER = "ma.form_1.line_11.one_earner"
@@ -311,6 +317,7 @@ def test_late_row_missing_required_fact_refuses_the_whole_batch(engine_calls):
 
 @requires_graph
 @pytest.mark.requires_ots
+@pytest.mark.requires_ots_reference
 def test_ots_routed_oh_mfj_needs_no_fact():
     """The OTS path has no graph requirement; the default goes to graph and has it."""
     args = _oh()
@@ -323,12 +330,20 @@ def test_ots_routed_oh_mfj_needs_no_fact():
 @pytest.mark.parametrize("value", [True, False])
 @pytest.mark.without_ots
 def test_ots_routed_oh_with_a_fact_is_refused_not_rerouted(engine_calls, value):
-    """OTS cannot honour the OH fact: capability error, no fallback to graph."""
-    with pytest.raises(UnsupportedInputError, match="never change which backend"):
-        tenforty.evaluate_return(
-            **_oh(backend="ots"),
-            state_facts=OH(spouses_both_have_qualifying_income=value),
-        )
+    """OTS cannot honour the OH fact: capability error, no fallback to graph.
+
+    The public route refuses OTS for 2024 outright; the tests' OTS catalog,
+    where OTS maps 2024, gives the capability error.
+    """
+    facts = OH(spouses_both_have_qualifying_income=value)
+    with pytest.raises(UnsupportedReturnError) as refusal:
+        tenforty.evaluate_return(**_oh(backend="ots"), state_facts=facts)
+    assert refusal.value.code == "graph_only_year"
+    with (
+        use_ots_catalog(REFERENCE_OTS),
+        pytest.raises(UnsupportedInputError, match="never change which backend"),
+    ):
+        tenforty.evaluate_return(**_oh(backend="ots"), state_facts=facts)
     assert engine_calls == []
 
 
@@ -339,7 +354,10 @@ def test_ots_error_names_graph_for_both_computed_values(value):
 
     OH is in graph scope, so the remedy needs no opt-in.
     """
-    with pytest.raises(UnsupportedInputError) as refusal:
+    with (
+        use_ots_catalog(REFERENCE_OTS),
+        pytest.raises(UnsupportedInputError) as refusal,
+    ):
         tenforty.evaluate_return(
             **_oh(backend="ots"),
             state_facts=OH(spouses_both_have_qualifying_income=value),
@@ -576,6 +594,7 @@ def _ma_args(backend, status="Married/Joint"):
         pytest.param("graph", marks=requires_graph),
     ],
 )
+@pytest.mark.requires_ots_reference
 def test_ma_joint_return_reports_the_one_earner_convention(backend):
     """Each engine that makes the reading reports it, matching the inventory."""
     convention = _ma_convention()
@@ -602,6 +621,7 @@ MA_LINE_IDS = (
     ],
 )
 @pytest.mark.parametrize("status", ["Single", "Married/Sep", "Head_of_House"])
+@pytest.mark.requires_ots_reference
 def test_ma_non_joint_returns_report_only_wages_and_rent(backend, status):
     """No one-earner record off a joint return; wages and rent are reported."""
     records = evaluate_return(**_ma_args(backend, status)).assumptions
@@ -624,6 +644,7 @@ def test_ma_non_joint_returns_report_only_wages_and_rent(backend, status):
         pytest.param("graph", marks=requires_graph),
     ],
 )
+@pytest.mark.requires_ots_reference
 def test_ma_batch_rows_carry_the_full_record_as_json(backend):
     """The batch column holds the complete record, decodable to the scalar one."""
     frame = evaluate_returns(
@@ -666,6 +687,7 @@ def test_ma_graph_reports_nothing_once_the_facts_are_given():
         pytest.param("graph", marks=requires_graph),
     ],
 )
+@pytest.mark.requires_ots_reference
 def test_ma_federal_itemized_amount_reports_no_charitable_deduction(backend):
     """A federal itemized amount may hold contributions Schedule Y line 9c takes."""
     records = evaluate_return(
@@ -685,6 +707,7 @@ def test_ma_federal_itemized_amount_reports_no_charitable_deduction(backend):
         pytest.param("graph", marks=requires_graph),
     ],
 )
+@pytest.mark.requires_ots_reference
 def test_ma_interest_reports_us_obligation_interest_as_taxed(backend):
     """Schedule B line 6a excludes U.S. interest no input separates."""
     records = evaluate_return(
@@ -705,6 +728,7 @@ def test_ma_ots_reports_rent_even_when_graph_would_take_it():
 
 
 @pytest.mark.requires_ots
+@pytest.mark.requires_ots_reference
 def test_federal_and_other_states_report_nothing():
     """No records outside the inventory's scope.
 

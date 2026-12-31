@@ -49,6 +49,7 @@ BACKENDS = [
         ),
     ],
 )
+@pytest.mark.requires_ots_reference
 def test_salt_cap_2024(backend, filing_status, wages, salt_paid, taxable_income):
     """Forced itemizer, nothing else on Schedule A: line 12 = line 17 = line 5e."""
     result = evaluate_return(
@@ -65,6 +66,7 @@ def test_salt_cap_2024(backend, filing_status, wages, salt_paid, taxable_income)
 
 
 @pytest.mark.parametrize("backend", BACKENDS)
+@pytest.mark.requires_ots_reference
 def test_salt_reaches_the_automatic_itemizing_choice_2024(backend):
     """Single, wages 100,000, SALT 9,000, other itemized 7,000, no forced election.
 

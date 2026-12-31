@@ -1,10 +1,10 @@
-"""Return-specific disclosures for the 2024 and 2025 estimates."""
+"""Return-specific disclosures for the graph estimates."""
 
-from collections.abc import Iterator, Mapping
+from collections.abc import Iterable, Iterator, Mapping
 from functools import cached_property
 from math import ceil
 
-from .models import Assumption, TaxReturnInput, qbi_threshold
+from .models import Assumption, OTSState, TaxReturnInput, qbi_threshold
 
 
 class _Worksheets:
@@ -17,7 +17,11 @@ class _Worksheets:
     def evaluator(self):
         from .backends.graph import _input_runtime
 
-        return _input_runtime(self.tax_input)[0]
+        # Federal notice screens do not consume state facts. A second lowering
+        # can repeat side effects of state input preparation.
+        federal = self.tax_input.model_copy(update={"state": OTSState.NONE})
+        federal._state_facts = {}
+        return _input_runtime(federal)[0]
 
 
 def _federal(
@@ -28,20 +32,67 @@ def _federal(
     )
 
 
-def _household(
-    worksheets: _Worksheets,
-    t: TaxReturnInput,
-    itemizes: bool | None,
-    credit: float | None,
+DIVIDEND_TOTAL = _federal(
+    "form_1040.line_3b.includes_qualified",
+    "Ordinary dividends include qualified dividends. The estimate raised ordinary_dividends to qualified_dividends. Enter the full ordinary amount from Form 1099-DIV box 1a.",
+    "ordinary_dividends",
+)
+
+OTHER_LOSS = _federal(
+    "schedule_1.line_8z.allowed_loss",
+    "The other loss reduces income in full. Apply any net operating loss limit before entering schedule_1_income.",
+    "schedule_1_income",
+)
+
+NO_BOND_ADJUSTMENT = _federal(
+    "form_6251.line_2g.no_private_activity_bonds",
+    "The estimate assumes none of the tax-exempt interest is from private activity bonds subject to alternative minimum tax.",
+)
+
+QUALIFIED_PENSION = _federal(
+    "form_8960.line_3.qualified_pension",
+    "Pension payments are treated as qualified plan distributions. A taxable nonqualified annuity could increase net investment income tax.",
+)
+
+
+def wage_limit_notice(omitted: list[str]) -> Assumption:
+    """Name the missing business inputs when their zero defaults bind."""
+    return _federal(
+        "form_8995a.wages_or_property_omitted",
+        f"The business deduction uses zero for {' and '.join(omitted)}. Supply qualifying W-2 wages paid by the business and the unadjusted basis of qualified property if applicable.",
+        omitted[0],
+    )
+
+
+REFUNDABLE_CHILD = _federal(
+    "form_1040.line_28.refundable_credit_excluded",
+    "Part of the child tax credit may be refundable. Federal total tax excludes the additional child tax credit on Form 1040 line 28. Check Schedule 8812 before estimating a refund.",
+)
+
+
+def gross_rate_notices(axes: Iterable[str]) -> Iterator[Assumption]:
+    """Explain why moving gross alone leaves the taxable part fixed."""
+    axes = set(axes)
+    for gross in ("ira_distributions", "pensions"):
+        if gross in axes:
+            yield _federal(
+                f"rates.{gross}.gross_only",
+                f"The rate on {gross} moves only the gross amount. With the taxable amount fixed the federal tax change is zero. Use taxable_{gross} for an increase in taxable income.",
+                f"taxable_{gross}",
+            )
+
+
+def household_notices(
+    year: int, status: str, values: Mapping, credit: float | None
 ) -> Iterator[Assumption]:
-    status = t.filing_status
-    if status == "Married/Sep" and itemizes is False:
+    """Describe the status and January 1 rules shared by all three years."""
+    if values["schedule_1_income"] > 0:
         yield _federal(
-            "form_1040.line_12e.spouse_not_itemizing",
-            "The standard deduction assumes the other spouse does not itemize. If they do, use standard_or_itemized='Itemized' and supply your own deductions.",
-            "standard_or_itemized",
+            "schedule_1.line_8z.no_passthrough_deduction",
+            "If schedule_1_income includes S corporation or partnership income from Schedule K-1, no input applies the qualified business income deduction to it. Tax may be too high.",
+            "schedule_1_income",
         )
-    if not t.num_dependents:
+    if not values["num_dependents"]:
         if status == "Head_of_House":
             yield _federal(
                 "form_1040.filing_status.head_of_household",
@@ -57,21 +108,63 @@ def _household(
     if (
         credit
         and credit > 0
-        and t.num_eitc_children == 0
-        and t.filer_65_or_older
-        and (status != "Married/Joint" or t.spouse_65_or_older)
+        and values["num_eitc_children"] == 0
+        and values["filer_65_or_older"]
+        and (status != "Married/Joint" or values["spouse_65_or_older"])
     ):
         who = "at least one spouse" if status == "Married/Joint" else "the filer"
-        date = f"January 1, {t.year.value - 64}"
+        date = f"January 1, {year - 64}"
         yield _federal(
             "schedule_eic.rule_11.january_1_birth",
             f"The childless earned income credit assumes {who} was born on {date}. Anyone born earlier fails the credit's age test. Pass eitc_eligible=False if nobody meets it.",
             "eitc_eligible",
             date,
         )
+
+
+def _household(
+    worksheets: _Worksheets,
+    t: TaxReturnInput,
+    itemizes: bool | None,
+    credit: float | None,
+    *,
+    graph: bool,
+    agi: float,
+    child_credit: float,
+) -> Iterator[Assumption]:
+    status = t.filing_status
+    if status == "Married/Sep" and itemizes is False:
+        yield _federal(
+            "form_1040.line_12e.spouse_not_itemizing",
+            "The standard deduction assumes the other spouse does not itemize. If they do, use standard_or_itemized='Itemized' and supply your own deductions.",
+            "standard_or_itemized",
+        )
+    yield from household_notices(t.year.value, status, vars(t), credit)
+    # Only the graph exposes the credit worksheets and eligibility inputs.
+    if not graph:
+        return
+    if (
+        t.num_dependents
+        and t.num_ctc_dependents != 0
+        # Schedule 8812 line 14 already used the full credit at this ceiling.
+        and child_credit < t.num_dependents * (2200 if t.year.value == 2025 else 2000)
+        and worksheets.evaluator.eval("us_form_8812_L27_additional_ctc") > 0
+    ):
+        yield REFUNDABLE_CHILD
     if (
         credit is None
-        and t.num_dependents
+        and agi < 70_000  # Above every Pub. 596 Rule 1 column in both years.
+        and (
+            t.num_dependents
+            or t.num_eitc_children
+            # Pub. 596, Rule 1. Even the joint no-child limit is below
+            # $26,000 in both years. Leave exact cutoffs to the worksheet.
+            or (
+                agi < 26_000
+                and t.separate_eic_route is None
+                and not t.claimable_as_dependent
+            )
+        )
         and t.missing_eic_fact
         and (t.separate_eic_route is None or not t.eic_answers_supplied)
     ):
@@ -84,6 +177,14 @@ def _household(
             else range(int(status == "Married/Sep"), min(3, t.num_dependents) + 1)
         )
         if _possible_eic(worksheets.evaluator, t, counts):
+            if t.separate_eic_route is not None:
+                yield _federal(
+                    "schedule_eic.separate_parent",
+                    f"The separate filer's earned income credit is undetermined. Supply {t.missing_eic_fact} to continue the eligibility test.",
+                    t.missing_eic_fact,
+                    "undetermined",
+                )
+                return
             yield _federal(
                 "schedule_eic.undetermined",
                 "The earned income credit could be positive. Supply eitc_eligible and num_eitc_children to determine it.",
@@ -96,11 +197,7 @@ def _investment(
     worksheets: _Worksheets, t: TaxReturnInput, agi: float, taxable: float
 ) -> Iterator[Assumption]:
     if t._ordinary_raised:
-        yield _federal(
-            "form_1040.line_3b.includes_qualified",
-            "Ordinary dividends include qualified dividends. The estimate raised ordinary_dividends to qualified_dividends. Enter the full ordinary amount from Form 1099-DIV box 1a.",
-            "ordinary_dividends",
-        )
+        yield DIVIDEND_TOTAL
     elif (
         t.ordinary_dividends > 0
         and "qualified_dividends" not in t.model_fields_set
@@ -118,11 +215,7 @@ def _investment(
             "rental_income",
         )
     if t.schedule_1_income < 0:
-        yield _federal(
-            "schedule_1.line_8z.allowed_loss",
-            "The other loss reduces income in full. Apply any net operating loss limit before entering schedule_1_income.",
-            "schedule_1_income",
-        )
+        yield OTHER_LOSS
     if t.tax_exempt_interest > 0:
         from .backends.graph import _input_runtime
 
@@ -130,10 +223,7 @@ def _investment(
         # The graph calls this L2i. On both printed Forms 6251 it is line 2g.
         probe.set("us_form_6251_L2i_private_activity_bond", t.tax_exempt_interest)
         if probe.eval("us_form_6251_L11_amt") > 0:
-            yield _federal(
-                "form_6251.line_2g.no_private_activity_bonds",
-                "The estimate assumes none of the tax-exempt interest is from private activity bonds subject to alternative minimum tax.",
-            )
+            yield NO_BOND_ADJUSTMENT
     threshold = {
         "Married/Joint": 250000,
         "Widow(er)": 250000,
@@ -155,10 +245,7 @@ def _investment(
         )
 
     if t.taxable_pensions and changes_base(t.taxable_pensions):
-        yield _federal(
-            "form_8960.line_3.qualified_pension",
-            "Pension payments are treated as qualified plan distributions. A taxable nonqualified annuity could increase net investment income tax.",
-        )
+        yield QUALIFIED_PENSION
     if t.self_employment_income > 0 and changes_base(t.self_employment_income):
         yield _federal(
             "form_8960.line_4.active_business",
@@ -201,11 +288,7 @@ def _business(
         probe.eval("us_form_8995_L15_income_limitation"),
     )
     if probe.eval("us_form_8995_L16_qbi_deduction") < maximum:
-        yield _federal(
-            "form_8995a.wages_or_property_omitted",
-            f"The business deduction uses zero for {' and '.join(omitted)}. Supply qualifying W-2 wages paid by the business and the unadjusted basis of qualified property if applicable.",
-            omitted[0],
-        )
+        yield wage_limit_notice(omitted)
 
 
 def federal_notices(
@@ -213,12 +296,22 @@ def federal_notices(
     itemizes: bool | None,
     credit: float | None,
     figures: Mapping[str, float],
+    *,
+    graph: bool,
 ) -> Iterator[Assumption]:
     """Explain the assumptions used by the selected federal worksheets."""
     agi = figures["federal_adjusted_gross_income"]
     taxable = figures["federal_taxable_income"]
     worksheets = _Worksheets(t)
-    yield from _household(worksheets, t, itemizes, credit)
+    yield from _household(
+        worksheets,
+        t,
+        itemizes,
+        credit,
+        graph=graph,
+        agi=agi,
+        child_credit=figures["federal_child_tax_credit"],
+    )
     yield from _investment(worksheets, t, agi, taxable)
     yield from _business(worksheets, t, agi, figures["federal_se_tax"])
     if t.year.value == 2025:

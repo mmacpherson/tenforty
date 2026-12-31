@@ -171,6 +171,7 @@ def test_nc_dependent_child_deduction_omitted_vs_explicit_zero() -> None:
 
 
 @pytest.mark.parametrize("backend", ["graph", "ots"])
+@pytest.mark.requires_ots_reference
 def test_batch_distinguishes_omitted_and_explicit_ctc_dependents(backend: str) -> None:
     """Batch evaluation records the assumption only on rows where num_ctc_dependents is omitted."""
     df = evaluate_returns(
@@ -209,6 +210,7 @@ def test_batch_distinguishes_omitted_and_explicit_ctc_dependents(backend: str) -
 
 @pytest.mark.parametrize("backend", ["graph", "ots"])
 @pytest.mark.parametrize("dep_count", [1, 1.0, "1", True])
+@pytest.mark.requires_ots_reference
 def test_coerced_dependent_counts_record_assumption_in_scalar_and_batch(
     backend: str,
     dep_count: object,
@@ -241,6 +243,7 @@ def test_coerced_dependent_counts_record_assumption_in_scalar_and_batch(
 
 
 @pytest.mark.parametrize("backend", ["graph", "ots"])
+@pytest.mark.requires_ots_reference
 def test_numpy_integer_dependent_counts_record_assumption_in_batch(
     backend: str,
 ) -> None:
@@ -266,6 +269,7 @@ def test_numpy_integer_dependent_counts_record_assumption_in_batch(
 
 
 @pytest.mark.parametrize("backend", ["graph", "ots"])
+@pytest.mark.requires_ots_reference
 def test_explicit_ctc_split_and_nan_validation(backend: str) -> None:
     """Explicit 0 stays silent, None records the assumption, and NaN is rejected."""
     from pydantic import ValidationError

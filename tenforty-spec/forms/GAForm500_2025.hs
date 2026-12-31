@@ -48,19 +48,28 @@ gaForm500_2025 = form "ga_500" 2025 $ do
   earned <- cell "Earned" (roundE (max0 (federal us1040L1z .+. federal usSchedule1L3)))
   olderA <- factFor BoolUnit "OlderA" "filer_65_or_older" "filer-age-65" allFilingStatuses [Python, Raw] "Filer age 65 or older"
   olderB <- factFor BoolUnit "OlderB" "spouse_65_or_older" "spouse-age-65" [MarriedJoint, MarriedSeparate] [Python, Raw] "Spouse age 65 or older"
-  earlyA <- flag "EarlyA" "filer_62_or_older" "Filer aged 62 or older on the Georgia retirement worksheet. With earnings alone and no eligibility answer the estimate assumes under 62 and no permanent disability, forgoing up to $5,000 of exclusion ($259.50 at 5.19% before rounding)" allRows
-  earlyB <- flag "EarlyB" "spouse_62_or_older" "Spouse aged 62 or older on the Georgia retirement worksheet. With earnings alone and no eligibility answer the estimate assumes under 62 and no permanent disability, forgoing up to $5,000 of exclusion ($259.50 at 5.19% before rounding)" both
+  overA <- flag "EarlyA" "filer_62_or_older" "Filer aged 62 or older on the Georgia retirement worksheet. Include a January 1 birthday in the following year under the day-before rule. With earnings alone and no eligibility answer the estimate assumes under 62 and no permanent disability, forgoing up to $5,000 of exclusion ($259.50 at 5.19% before rounding)" allRows
+  overB <- flag "EarlyB" "spouse_62_or_older" "Spouse aged 62 or older on the Georgia retirement worksheet. Include a January 1 birthday in the following year under the day-before rule. With earnings alone and no eligibility answer the estimate assumes under 62 and no permanent disability, forgoing up to $5,000 of exclusion ($259.50 at 5.19% before rounding)" both
   disabledA <- flag "DisabledA" "filer_disabled" "Filer permanently and totally disabled throughout the year, unable to do any gainful work" allRows
   disabledB <- flag "DisabledB" "spouse_disabled" "Spouse permanently and totally disabled throughout the year, unable to do any gainful work" both
   statedA <- given "EarlyAGiven" "filer_62_or_older" "filer_age_supplied" allRows
   statedB <- given "EarlyBGiven" "spouse_62_or_older" "spouse_age_supplied" both
   answerA <- given "DisabledAGiven" "filer_disabled" "filer_disability_supplied" allRows
   answerB <- given "DisabledBGiven" "spouse_disabled" "spouse_disability_supplied" both
-  anniversaryA <- flag "AnniversaryA" "filer_turns_65_january_1" "Use Georgia anniversary age for a filer turning 65 on January 1, 2026" allRows
-  anniversaryB <- flag "AnniversaryB" "spouse_turns_65_january_1" "Use Georgia anniversary age for a spouse turning 65 on January 1, 2026" both
+  birthdayA <- flag "AnniversaryA" "filer_turns_65_january_1" "Filer turns 65 on January 1, 2026" allRows
+  birthdayB <- flag "AnniversaryB" "spouse_turns_65_january_1" "Spouse turns 65 on January 1, 2026" both
+  anniversary <- flag "BirthdayReading" "use_anniversary" "Use the birthday instead of the day before for the January 1 age test" allRows
+  janA <- flag "JanuaryA" "filer_turns_62_january_1" "Filer turns 62 on January 1, 2026" allRows
+  janB <- flag "JanuaryB" "spouse_turns_62_january_1" "Spouse turns 62 on January 1, 2026" both
+  let early jan over = ifTrue jan (ifTrue anniversary zero one) (ifTrue over one zero)
+      earlyA = early janA overA
+      earlyB = early janB overB
+      birthday = ifTrue janA one (ifTrue janB one (ifTrue birthdayA one (ifTrue birthdayB one zero)))
+      anniversaryA = ifTrue anniversary (ifTrue birthdayA one zero) zero
+      anniversaryB = ifTrue anniversary (ifTrue birthdayB one zero) zero
   hasPay <- given "PayGiven" "filer_earned_income" "filer_earned_supplied" both
   hasShare <- given "ShareGiven" "filer_investment_income" "filer_investment_supplied" both
-  let tier anniversary older early disabled = ifTrue older (ifTrue anniversary (dollars 35000) (dollars 65000)) (ifTrue early (dollars 35000) (ifTrue disabled (dollars 35000) zero))
+  let tier override older eligible disabled = ifTrue older (ifPos override (dollars 35000) (dollars 65000)) (ifPos eligible (dollars 35000) (ifTrue disabled (dollars 35000) zero))
       first = tier anniversaryA olderA earlyA disabledA
       second = joint (tier anniversaryB olderB earlyB disabledB)
       possible = first .+. second
@@ -73,13 +82,13 @@ gaForm500_2025 = form "ga_500" 2025 $ do
   let ownerA = ifPos hasShare share unearned
       ownerB = ifPos hasShare (unearned .-. share) unearned
       needAge older = ifTrue older zero
-      needDisability older early amount = ifTrue early zero (needAge older amount)
-  needed "filer_62_or_older" "ga.filer_age" allFilingStatuses "NeedAgeA" (needAge olderA ownerA) "The retirement exclusion on investment or retirement income depends on the filer's age."
-  needed "spouse_62_or_older" "ga.spouse_age" [MarriedJoint] "NeedAgeB" (needAge olderB ownerB) "The retirement exclusion depends on the spouse's age."
+      needDisability older eligible amount = ifPos eligible zero (needAge older amount)
+  needed "filer_62_or_older" "ga.filer_age" allFilingStatuses "NeedAgeA" (ifTrue janA zero (needAge olderA ownerA)) "The retirement exclusion on investment or retirement income depends on the filer's age."
+  needed "spouse_62_or_older" "ga.spouse_age" [MarriedJoint] "NeedAgeB" (ifTrue janB zero (needAge olderB ownerB)) "The retirement exclusion depends on the spouse's age."
   needed "filer_disabled" "ga.filer_disability" allFilingStatuses "NeedDisabilityA" (needDisability olderA earlyA ownerA) "A filer under 62 can qualify through permanent disability."
   needed "spouse_disabled" "ga.spouse_disability" [MarriedJoint] "NeedDisabilityB" (needDisability olderB earlyB ownerB) "A spouse under 62 can qualify through permanent disability."
   deny <- flag "Gainful" "disabled_wages_gainful" "Treat earnings before age 62 as evidence of gainful work despite a disability answer" allRows
-  let affected older early disabled wages = ifTrue older zero (ifTrue early zero (ifTrue disabled (yes wages) zero))
+  let affected older eligible disabled wages = ifTrue older zero (ifPos eligible zero (ifTrue disabled (yes wages) zero))
       restrict cap applies = ifTrue deny (ifPos applies zero cap) cap
       disputed = affected olderA earlyA disabledA earned .+. affected olderB earlyB disabledB earned
       needSplit = ifTrue deny disputed zero
@@ -133,7 +142,7 @@ gaForm500_2025 = form "ga_500" 2025 $ do
   let unit lower value = ifGte agi (dollars lower) (dollars value)
       lowRate = unit 20000 0 (unit 15000 5 (unit 10000 8 (unit 8000 14 (unit 6000 20 (dollars 26)))))
       active = ifTrue claim (smallerOf lowRate (tax .-. credit)) zero
-      senior older anniversary = ifTrue older (ifTrue anniversary zero one) zero
+      senior older override = ifTrue older (ifPos override zero one) zero
       adults = sumOf [one, joint one, senior olderA anniversaryA, joint (senior olderB anniversaryB)]
   _ <- cell "AvailableChildren" (roundE (floorE (exemptions .*. rate 0.00025)))
   bound "ga_children_bound" "Children" "AvailableChildren" "The line 17 child count cannot exceed the number of Georgia dependents."
@@ -151,8 +160,10 @@ gaForm500_2025 = form "ga_500" 2025 $ do
       report cap age disability payAmount = ifPos liability (ifPos payAmount (assumed cap age disability) zero) zero
   _ <- cell "ReportA" (report first statedA answerA (ifPos hasPay pay earned))
   _ <- cell "ReportB" (joint (report second statedB answerB (ifPos hasPay earnedB earned)))
-  _ <- cell "ReportAge" (ifPos possible (ifTrue anniversaryA one (ifTrue anniversaryB one zero)) zero)
-  reportedWhenLine "ga.retirement.anniversary" "" "ReportAge" False "The Georgia exclusion uses age on the birthday for a January 1 birthday, even when the federal age box is checked."
+  _ <- cell "ReportDayBefore" (ifTrue anniversary zero birthday)
+  reportedWhenLine "ga.retirement.day_before" "" "ReportDayBefore" False "AGE_DAYBEFORE counts age on the day before a January 1 birthday under general Georgia law. No Georgia income tax ruling addresses this test."
+  _ <- cell "ReportAge" (ifTrue anniversary birthday zero)
+  reportedWhenLine "ga.retirement.anniversary" "" "ReportAge" False "AGE_ANNIVERSARY uses age on the birthday for a January 1 birthday, even when the federal age box is checked."
   _ <- cell "ReportItem" (yes credit)
   _ <- cell "ReportTie" (ifPos (greaterOf (raw .-. whole .-. half) (whole .+. half .-. raw)) zero one)
   reportedWhenLine "ga.tax.half_dollar" "" "ReportTie" False "Line 16 rounds exact half dollars up unless drop_half_dollar is selected."

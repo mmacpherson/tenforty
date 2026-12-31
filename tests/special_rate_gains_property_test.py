@@ -391,7 +391,7 @@ def test_field_help_says_ots_refuses_every_year():
 
     for name in ("collectibles_gain", "unrecaptured_section_1250_gain"):
         help_text = TaxReturnInput.model_fields[name].description
-        assert "federal graph for 2024-2025 only" in help_text
+        assert "federal graph for 2024-2026 only" in help_text
         assert "OTS refuses a positive amount in every year" in help_text
         assert "OTS 2020-2021;" not in help_text
 

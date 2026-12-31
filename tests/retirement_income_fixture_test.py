@@ -208,6 +208,7 @@ MFSW_WITH_BENEFITS = [
 OTS_ROWS = [row for row in CASES if row not in MFSW_WITH_BENEFITS]
 
 
+@pytest.mark.requires_ots_reference
 @pytest.mark.requires_ots
 @pytest.mark.parametrize("row", OTS_ROWS, ids=_ids(OTS_ROWS))
 def test_ots_reference_matches_the_derivation(row):

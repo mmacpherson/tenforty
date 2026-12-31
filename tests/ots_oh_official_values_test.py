@@ -28,6 +28,7 @@ OTS_UNROUNDED_TAX = (
 
 @pytest.mark.requires_ots
 @pytest.mark.parametrize("case", OTS_EXPRESSIBLE, ids=lambda case: case.case_id)
+@pytest.mark.requires_ots_reference
 def test_ots_matches_official_values(case: OfficialCase):
     """Taxable income equals the official figure; tax equals it or is its unrounded form.
 

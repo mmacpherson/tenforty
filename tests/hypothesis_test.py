@@ -3,7 +3,6 @@ import pytest
 from hypothesis import assume, example, given, settings
 from hypothesis import strategies as st
 
-from tenforty.backends import OTSBackend
 from tenforty.backends.graph import GraphBackend
 from tenforty.core import ots_drops_input, ots_reads_input
 from tenforty.models import (
@@ -16,7 +15,7 @@ from tests.fixtures import ots_reference
 
 from .fixtures.helpers import is_state_supported
 
-SUPPORTED_YEARS = list(OTSBackend.supported_years)
+SUPPORTED_YEARS = list(ots_reference.REFERENCE_OTS.years)
 SUPPORTED_STATES = [e.value for e in OTSState]
 
 
@@ -44,6 +43,7 @@ SUPPORTED_STATES = [e.value for e in OTSState]
     filing_status=st.sampled_from([e.value for e in OTSFilingStatus]),
 )
 @pytest.mark.requires_ots
+@pytest.mark.requires_ots_reference
 def test_w2_monotonicity(
     w2_income,
     w2_increment,
@@ -139,6 +139,7 @@ def test_w2_monotonicity(
     ),
 )
 @pytest.mark.requires_ots
+@pytest.mark.requires_ots_reference
 def test_federal_tax_monotonicity(
     year,
     filing_status,
@@ -264,6 +265,7 @@ def test_federal_tax_monotonicity(
     ),
 )
 @pytest.mark.requires_ots
+@pytest.mark.requires_ots_reference
 def test_evaluate_return_properties(
     year,
     state,
@@ -386,6 +388,7 @@ def test_evaluate_return_properties(
 
 
 @pytest.mark.requires_ots
+@pytest.mark.requires_ots_reference
 def test_az_widow_standard_deduction():
     """Regression: AZ Widow(er) used out-of-bounds array for standard deduction.
 
@@ -427,6 +430,7 @@ def test_az_widow_standard_deduction():
     ),
 )
 @pytest.mark.requires_ots
+@pytest.mark.requires_ots_reference
 def test_qualified_dividends_properly_taxed(
     year,
     state,
@@ -485,6 +489,7 @@ def test_qualified_dividends_properly_taxed(
     ),
 )
 @pytest.mark.requires_ots
+@pytest.mark.requires_ots_reference
 def test_qualified_dividends_preferential_rates(year, filing_status, amount):
     """Verify qualified dividends are taxed at preferential rates vs ordinary income."""
     qualified_result = ots_reference.evaluate_return(
@@ -584,6 +589,7 @@ MONOTONE_INCOME_FIELDS = [
         min_value=150_000, max_value=2_000_000, allow_nan=False, allow_infinity=False
     ),
 )
+@pytest.mark.requires_ots_reference
 def test_federal_tax_continuity(
     backend, year, filing_status, income_field, base_income
 ):
@@ -633,6 +639,7 @@ def test_federal_tax_continuity(
         min_value=0, max_value=500_000, allow_nan=False, allow_infinity=False
     ),
 )
+@pytest.mark.requires_ots_reference
 def test_federal_tax_monotone_in_each_income(
     backend, year, filing_status, income_field, base, increment
 ):
@@ -685,6 +692,7 @@ def test_federal_tax_monotone_in_each_income(
         min_value=0, max_value=200_000, allow_nan=False, allow_infinity=False
     ),
 )
+@pytest.mark.requires_ots_reference
 def test_federal_tax_monotone_nonincreasing_in_deductions(
     backend, year, filing_status, income, deduction, increment
 ):
@@ -726,6 +734,7 @@ def test_federal_tax_monotone_nonincreasing_in_deductions(
         min_value=30_000, max_value=1_000_000, allow_nan=False, allow_infinity=False
     ),
 )
+@pytest.mark.requires_ots_reference
 def test_cross_status_tax_ordering(backend, year, income_field, income):
     def tax(filing_status):
         return ots_reference.evaluate_return(

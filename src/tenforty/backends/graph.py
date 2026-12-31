@@ -27,7 +27,6 @@ from ..form_manifest import (
     jurisdiction_form,
     limitation_reasons,
     manifest_for,
-    manifest_years,
     require_writable_node,
     verify_graph_artifact,
 )
@@ -45,7 +44,6 @@ from ..mappings import (
 )
 from ..models import (
     DEDUCTION_CHOICE_ENCODING,
-    NATURAL_FORM_CONFIG,
     OTS_INPUT_CARRIERS,
     SE_OWNER_INPUTS,
     SE_OWNER_WAGE_INPUTS,
@@ -65,7 +63,7 @@ from ..models import (
     require_modeled_special_rate_gains,
     with_fields_set,
 )
-from ..routing import select_backend
+from ..routing import GRAPH_YEARS, select_backend
 
 _STATE_PREFIXES = tuple(f"{name}_" for name in STATE_FORM_NAMES.values())
 _ALL_KNOWN_PREFIXES = ("us_", *_STATE_PREFIXES)
@@ -411,24 +409,6 @@ def _require_input_nodes(
         )
 
 
-def _ots_maps_inputs(names: list[str], state: OTSState | None, year: int) -> bool:
-    """Whether OTS computes this year's return for the state and reads every input."""
-    forms = ["US_1040"]
-    state_form = STATE_TO_FORM.get(state) if state is not None else None
-    if state_form is not None:
-        forms.append(state_form)
-    configs = [NATURAL_FORM_CONFIG.get((year, form)) for form in forms]
-    if any(config is None for config in configs):
-        return False
-    return all(
-        any(
-            name in config.input_map or OTS_INPUT_CARRIERS.get(name) in config.input_map
-            for config in configs
-        )
-        for name in names
-    )
-
-
 def _form_for(state: OTSState | None, year: int) -> dict | None:
     return jurisdiction_form(year, state.value if state else None)
 
@@ -471,13 +451,7 @@ def _raise_unsupported(
                 identifier=rejection["id"],
                 details=dict(unsupported),
             )
-    if _ots_maps_inputs([name for name, _ in unsupported], state, year):
-        remedy = "Provide these as 0 for now, or use backend='ots'."
-    else:
-        remedy = (
-            "Provide these as 0; the OTS backend does not compute them for this "
-            "return either."
-        )
+    remedy = "Provide these as 0; no tenforty backend computes them for this return."
     raise UnsupportedInputError(
         "Graph backend does not yet support some non-zero inputs.\n"
         f"{remedy}\n"
@@ -1848,6 +1822,16 @@ def _step_error(
     )
 
 
+def _federal_arguments(tax_input: TaxReturnInput) -> dict:
+    values = tax_input.model_dump(mode="json", include=set(TaxReturnInput.model_fields))
+    if tax_input._ordinary_before_lift is not None:
+        values["ordinary_dividends"] = tax_input._ordinary_before_lift
+    if "qbi_is_sstb" not in tax_input.model_fields_set:
+        values.pop("qbi_is_sstb", None)
+    values["year"] = tax_input.year.value
+    return values
+
+
 class GraphBackend:
     """Backend using tax computation graph with autodiff and solver support.
 
@@ -1857,7 +1841,7 @@ class GraphBackend:
     """
 
     name = "graph"
-    supported_years = manifest_years()
+    supported_years = GRAPH_YEARS
 
     def __init__(self) -> None:
         """Initialize the graph backend."""
@@ -1875,6 +1859,12 @@ class GraphBackend:
             self._available = False
         return self._available
 
+    def _federal_estimate(self, arguments: dict) -> InterpretedTaxReturn:
+        """Keep original decimal amounts and explicit keyword presence until preparation."""
+        from ..federal.projection import project_2026
+
+        return project_2026(**arguments)
+
     def _create_evaluator(self, tax_input: TaxReturnInput, *, exact: bool = True):
         """Create an exact evaluator unless the solver requests float arithmetic."""
         require_supported_inputs([tax_input])
@@ -1887,6 +1877,8 @@ class GraphBackend:
         if not self.is_available():
             raise RuntimeError("Graph backend is not available")
         _require_validated(tax_input.year, tax_input.state, allow_unvalidated)
+        if tax_input.year.value == 2026:
+            return self._federal_estimate(_federal_arguments(tax_input))
 
         if tax_input.state and tax_input.state != OTSState.NONE:
             if tax_input.state not in STATE_FORM_NAMES:
@@ -2008,6 +2000,12 @@ class GraphBackend:
             statuses = expanded_statuses
             mode = "zip"
 
+        if year == 2026:
+            from ..federal.projection import federal_batch
+
+            return federal_batch(
+                state, inputs, statuses, mode, facts, supplied, row_indices
+            )
         # Normalize each materialized row through TaxReturnInput so the batch
         # path applies the same validators (the qualified>ordinary dividend
         # lift) and computed fields (schedule_se_ss_wages, Schedule SE line 8a)
@@ -2399,8 +2397,17 @@ class GraphBackend:
         if not self.is_available():
             return None
         _require_validated(tax_input.year, tax_input.state, allow_unvalidated)
+        if tax_input.year.value == 2026:
+            from ..federal.projection import projected_marginal_rate
+
+            return projected_marginal_rate(
+                **_federal_arguments(tax_input), output=output, wrt=wrt
+            )
 
         evaluator, _ = self._create_evaluator(tax_input)
+        return self._gradient_at(tax_input, evaluator, output, wrt)
+
+    def _gradient_at(self, tax_input, evaluator, output, wrt):
         _require_schedule_r_planning_fact(tax_input, evaluator)
         output_nodes = self._output_nodes(tax_input, output)
         _require_federal_planning_output(tax_input, output, output_nodes)
@@ -2462,8 +2469,17 @@ class GraphBackend:
         if not self.is_available():
             return None
         _require_validated(tax_input.year, tax_input.state, allow_unvalidated)
+        if tax_input.year.value == 2026:
+            from ..federal.projection import projected_marginal_rates
+
+            return projected_marginal_rates(
+                **_federal_arguments(tax_input), output=output
+            )
 
         evaluator, _ = self._create_evaluator(tax_input)
+        return self._gradients_at(tax_input, evaluator, output)
+
+    def _gradients_at(self, tax_input, evaluator, output):
         _require_schedule_r_planning_fact(tax_input, evaluator)
         output_nodes = self._output_nodes(tax_input, output)
         _require_federal_planning_output(tax_input, output, output_nodes)
@@ -2556,6 +2572,13 @@ class GraphBackend:
                 details={"input": "on_step"},
             )
         _require_validated(tax_input.year, tax_input.state, allow_unvalidated)
+        if tax_input.year.value == 2026:
+            raise UnsupportedReturnError(
+                "Use tenforty.solve_for_income for 2026 so each trial retains the supplied facts",
+                code="federal_out_of_scope",
+                identifier="solve_for_income",
+            )
+
         if not math.isfinite(target):
             raise GraphInputError(
                 f"target_tax must be a finite number, not {target!r}.",
@@ -2878,6 +2901,18 @@ class GraphBackend:
             if not gives(tax_input, solution, chosen.output):
                 raise self._replay_mismatch(var, native=True)
         exact_output = public_target + residual
+        if step is None and solution > domain[0]:
+            # Narrow an exact plateau on this branch. Ordered positive
+            # binary64 encodings give adjacent endpoints even near zero.
+            def same_output(value):
+                try:
+                    return gives(tax_input, value, exact_output)
+                except GraphInputError as error:
+                    if error.code not in ("required_fact", "invariant_failed"):
+                        raise
+                    return False
+
+            solution = _plateau_start(solution, domain[0], same_output)
         if eic_open and step is None:
             require_eic_irrelevant(solution, exact_output, _about(solution))
         replay_input = rebuild(solution)
@@ -2992,9 +3027,51 @@ class GraphBackend:
     ) -> float:
         """Newton's method on float slopes, for axes the exact solve does not take."""
         evaluator, _ = self._create_evaluator(tax_input, exact=False)
-        return evaluator.solve_multi_output(
+        solution = evaluator.solve_multi_output(
             output_nodes, target, input_nodes, _float_guess(tax_input, var, target)
         )
+        if solution <= 0:
+            return solution
+
+        def amount(value):
+            for node in input_nodes:
+                evaluator.set(node, value)
+            return sum(evaluator.eval(node) for node in output_nodes)
+
+        found = amount(solution)
+        return _plateau_start(solution, 0.0, lambda value: amount(value) == found)
+
+
+def _plateau_start(hit: float, lower: float, matches: Callable[[float], bool]) -> float:
+    """Find the left edge of a sampled flat branch on the nonnegative float grid."""
+    previous = math.nextafter(hit, lower)
+    if not matches(previous):
+        return hit
+
+    def ordinal(value):
+        return struct.unpack(">Q", struct.pack(">d", value))[0]
+
+    def amount(bits):
+        return struct.unpack(">d", struct.pack(">Q", bits))[0]
+
+    # Expand locally before bisecting so a second solution across a trough
+    # is less likely to pull the search away from the branch we reached.
+    floor = ordinal(lower)
+    upper = ordinal(previous)
+    stride = 1
+    while upper > floor:
+        probe = max(floor, upper - stride)
+        if not matches(amount(probe)):
+            while upper - probe > 1:
+                mid = (probe + upper) // 2
+                if matches(amount(mid)):
+                    upper = mid
+                else:
+                    probe = mid
+            break
+        upper = probe
+        stride *= 4
+    return amount(upper)
 
 
 def _float_guess(tax_input: TaxReturnInput, var: str, target: float) -> float:

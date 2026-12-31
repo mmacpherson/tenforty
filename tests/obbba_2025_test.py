@@ -141,6 +141,7 @@ SALT_CASES = [
     ("filing_status", "wages", "salt_paid", "line_5e", "taxable_income", "ots_defect"),
     SALT_CASES,
 )
+@pytest.mark.requires_ots_reference
 def test_salt_cap_phase_down(
     request,
     backend,
@@ -171,6 +172,7 @@ def test_salt_cap_phase_down(
 
 
 @pytest.mark.parametrize("backend", BACKENDS)
+@pytest.mark.requires_ots_reference
 def test_other_itemized_deductions_sit_outside_the_salt_cap(backend):
     """`itemized_deductions` adds to Schedule A line 17 beside the capped line 5e.
 
@@ -338,6 +340,7 @@ SCHEDULE_1A_CASES = [
     ("filing_status", "wages", "inputs", "line_13b", "line_12e", "ots_defect"),
     SCHEDULE_1A_CASES,
 )
+@pytest.mark.requires_ots_reference
 def test_schedule_1a_deduction_reaches_line_15(
     request, backend, filing_status, wages, inputs, line_13b, line_12e, ots_defect
 ):
@@ -357,6 +360,7 @@ def test_schedule_1a_deduction_reaches_line_15(
 
 
 @pytest.mark.parametrize("backend", BACKENDS)
+@pytest.mark.requires_ots_reference
 def test_senior_deduction_single_whole_return(backend):
     """E-1: Single, born 1955, AGI 95,000, standard deduction, ordinary income only.
 
@@ -377,6 +381,7 @@ def test_senior_deduction_single_whole_return(backend):
 
 
 @pytest.mark.parametrize("backend", BACKENDS)
+@pytest.mark.requires_ots_reference
 def test_combined_schedule_1a_return_with_amt_add_back(backend):
     """F-1: Single, born 1959, $90,000 W-2 incl. $12,000 tips and $3,000 FLSA premium.
 
@@ -404,6 +409,7 @@ def test_combined_schedule_1a_return_with_amt_add_back(backend):
 
 
 @pytest.mark.parametrize("backend", BACKENDS)
+@pytest.mark.requires_ots_reference
 def test_batch_api_accepts_the_new_inputs(backend):
     """evaluate_returns carries the new inputs row by row (zip mode).
 
@@ -446,6 +452,7 @@ OTS_AMT_SENIOR_ADD_BACK = (
 
 
 @pytest.mark.parametrize("backend", BACKENDS)
+@pytest.mark.requires_ots_reference
 def test_married_filing_separately_claims_car_loan_interest(request, backend):
     """MFS, AGI 100,000, $5,000 of qualified car loan interest.
 
@@ -466,6 +473,7 @@ def test_married_filing_separately_claims_car_loan_interest(request, backend):
 
 
 @pytest.mark.parametrize("backend", BACKENDS)
+@pytest.mark.requires_ots_reference
 def test_amt_adds_back_the_senior_deduction(request, backend):
     """Single, born 1959, W-2 90,000, a $200,000 ISO exercise spread (AMT binds).
 
@@ -536,6 +544,7 @@ def test_schedule_1a_inputs_are_refused_before_2025(backend, name):
         ),
     ],
 )
+@pytest.mark.requires_ots_reference
 def test_age_65_flags_raise_the_2024_standard_deduction(
     backend, filing_status, wages, flags, taxable_income
 ):

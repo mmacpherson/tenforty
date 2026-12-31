@@ -34,7 +34,8 @@ VERIFY_IN_FRESH_PROCESS = dedent(
         return original(self)
     Path.read_bytes = read_bytes
 
-    from tenforty import evaluate_return, evaluate_returns, state_facts
+    from tenforty import state_facts
+    from tests.fixtures.ots_reference import evaluate_return, evaluate_returns
 
     assert state_facts.MS(taxpayer_adjusted_gross_income=1).supplied() == {
         "taxpayer_adjusted_gross_income": 1
@@ -43,6 +44,8 @@ VERIFY_IN_FRESH_PROCESS = dedent(
     args = dict(year=2024, w2_income=50_000, backend="ots")
     assert evaluate_return(**args).federal_total_tax > 0
     assert evaluate_returns(**args).height == 1
+    # A childless wage earner can fall inside the graph's EIC screen.
+    assert evaluate_returns(**(args | {"w2_income": 10000})).height == 1
     assert reads == [], reads
 
     assert evaluate_return(year=2025, w2_income=50_000, backend="graph").federal_total_tax > 0
@@ -61,6 +64,7 @@ VERIFY_IN_FRESH_PROCESS = dedent(
 
 @pytest.mark.requires_graph
 @pytest.mark.requires_ots
+@pytest.mark.requires_ots_reference
 @pytest.mark.parametrize(
     "scenario",
     ["missing", "malformed", "tampered_declaration", "wrong_year", "wrong_schema"],

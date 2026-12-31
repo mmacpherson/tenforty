@@ -76,6 +76,7 @@ def test_ots_form_8995_reaches_the_final_1040(case, expected_taxable_income):
         ),
     ],
 )
+@pytest.mark.requires_ots_reference
 def test_ots_business_inputs_apply_the_form_8995a_phase_in(
     extra, expected_taxable_income
 ):
@@ -103,6 +104,7 @@ def test_ots_business_inputs_apply_the_form_8995a_phase_in(
         ({"qbi_w2_wages": 40_000.0, "qbi_is_sstb": True}, 281_599.11),
     ],
 )
+@pytest.mark.requires_ots_reference
 def test_ots_above_range_uses_the_full_wage_limit_and_excludes_sstb(
     extra, expected_taxable_income
 ):
@@ -121,6 +123,7 @@ def test_ots_above_range_uses_the_full_wage_limit_and_excludes_sstb(
     )
 
 
+@pytest.mark.requires_ots_reference
 def test_ots_qbi_business_inputs_have_scalar_batch_parity():
     """OTS zip-mode evaluation preserves every QBI business input."""
     kwargs = {

@@ -31,7 +31,7 @@ in this calculation.
    6l from Form 1040 line 18. Only line 2 is nonzero here. The smaller of
    lines 10 and 11 goes to Schedule 3 line 4.
 4. Schedule 3 line 8 adds lines 2 and 4 and carries to Form 1040 line 20.
-   Schedule 8812 line 13 is a **provisional supplied input** equal to line 18
+   Schedule 8812 line 13 is a [supplied input](../credit-order-2026/evidence.md) equal to line 18
    less those two credits, floored at zero. Line 14 limits the child credit
    to that amount. Form 1040 lines 19–24a subtract the credits from tax,
    floor at zero and add no other taxes.

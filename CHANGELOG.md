@@ -1,5 +1,61 @@
 ## [Unreleased]
 
+### Added — provisional 2026 estimates and marginal rates in Python
+
+- Pass `year=2026` for a federal estimate. State estimates are available
+  for AK, FL, NV, SD, TN, TX, WA and WY. Washington's capital gains excise
+  tax is excluded. Other states raise `state_year_unavailable`, even with
+  `allow_unvalidated=True`. The browser calculator excludes 2026.
+- `solve_for_income(year=2026, ...)` searches whole cents and checks the
+  answer through public evaluation. Refused probes leave gaps. The search
+  checks each admissible side within 128 evaluations including replay. Pass `with_assumptions=True` for the
+  provisional sources and search details instead of a `ProvisionalSolveWarning`.
+- Every estimate depends on draft IRS instructions. Check `result.assumptions`
+  or each batch row's assumptions for the sources affecting that return.
+  See `tenforty.guide(year=2026)` and the [federal guide](docs/guides/federal-2026.md)
+  for coverage and limits.
+- A 2026 marginal rate call emits one `ProvisionalRateWarning`. Pass
+  `with_assumptions=True` to get `MarginalRateResult.rate` or
+  `MarginalRatesResult.rates` together with `.assumptions` and no warning.
+  This option also returns the existing conventions for 2024 and 2025.
+- For a 2026 federal refusal, check `UnsupportedReturnError.code`.
+  `federal_missing_fact` names the argument to supply in `identifier`.
+  `federal_pending_guidance` and `federal_out_of_scope` identify limits
+  that additional facts cannot resolve. A refused batch returns no rows.
+  Its error lists all refusing positions in `details["refusals"]`.
+
+### Breaking change for callers who select OpenTaxSolver
+
+**Remove `backend="ots"` for 2024 and later.** For example, use
+`tenforty.evaluate_return(year=2025, w2_income=60000)`. The default uses
+the graph engine, as do `backend="auto"` and `backend="graph"`.
+An explicit OTS request now raises `UnsupportedReturnError` with code
+`graph_only_year`, including in a batch and with any `on_error` policy.
+
+- The package ships OTS only for 2018–2023. An OTS-only installation
+  covers those years. Pass the year to `get_backend("ots", year)` because
+  its default year is 2024.
+- For California in 2024 and 2025, replace `state_adjustment` with
+  `state_facts.CA(itemized_deductions=...)` for state itemized deductions.
+  Check the [migration guide](docs/migrating-to-graph-default.md) for your state.
+
+### Other changes
+
+- For opt-in 2025 Iowa returns, the deduction added back for the income
+  tests is limited to federal AGI, with no add-back for negative AGI.
+  Use `cap_deduction=False` to restore the full amount. For opt-in Georgia
+  returns, count age 62 or 65 on the day before a January 1 birthday.
+  The Georgia page explains how to compare the birthday reading.
+
+- On a flat output such as a tax bracket, income solving now searches for
+  the lower edge on the branch it found. Credits can create other solutions.
+- For 2024 through 2026, check the assumptions for missing earned income
+  credit answers, a potential refundable child credit outside total tax,
+  and Schedule K-1 income without a business deduction. Detailed gross
+  IRA and pension rates name the taxable amounts to vary instead.
+- For 2026, row errors include a code and original batch position. Amounts
+  that differ from whole cents only by floating-point noise are accepted.
+
 - **Illinois 2024 and 2025.** A reminder to check the refundable state
   earned income credit can now appear even when the federal credit is
   zero or unknown. Illinois allows ITINs and covers childless filers

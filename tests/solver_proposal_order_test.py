@@ -323,14 +323,20 @@ def test_an_unknown_phase_on_a_seeded_search_is_invalid_config(monkeypatch):
 
 
 def test_each_native_reply_counts_its_own_trials(monkeypatch):
-    """Two native calls, two counts: the start, then the candidate.
+    """Each native call counts one trial, including the plateau check.
 
     From $60,000 of wages to the federal AGI observed at $90,000, the seed
     call tries the start (one trial, off target) and the second call tries
     the candidate (one trial, accepted). Neither reply sums both.
     """
     calls, _ = _captured_requests(monkeypatch, AGI_KW, 90_000.0, 60_000.0)
-    [(_, seed_request, seed_reply), (_, after_request, after_reply)] = calls
+    [
+        (_, seed_request, seed_reply),
+        (_, after_request, after_reply),
+        (_, edge, reply),
+    ] = calls
+    assert edge["phase"] == "seed"
+    assert reply == {"seed": "not_accepted", "trials": 1}
     assert seed_request["phase"] == "seed"
     assert seed_reply == {"seed": "not_accepted", "trials": 1}
     assert after_request["phase"] == "after_seed"

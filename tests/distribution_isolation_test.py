@@ -1,6 +1,7 @@
 """Run the release boundary tests against installed wheels and editable builds."""
 
 import importlib.util
+import json
 import zipfile
 from pathlib import Path
 
@@ -8,7 +9,7 @@ import pytest
 from pydantic import ValidationError
 
 import tenforty as tf
-from scripts.check_form_archives import check_archive, check_payloads
+from scripts.check_form_archives import FEDERAL_FILES, check_archive, check_payloads
 from scripts.forms_sync import SPEC, released_files
 from tenforty import core, form_manifest, routing
 from tenforty.backends import get_backend
@@ -21,28 +22,29 @@ DEVELOPMENT = Path(__file__).resolve().parents[1] / "tenforty-spec/development"
 GRAPH = DEVELOPMENT / "us_tax_graph_2026.json"
 
 
-@pytest.mark.parametrize("year", [2026, "2026", 2026.0])
+@pytest.mark.parametrize("year", [2027, "2027", 2027.0])
 @pytest.mark.parametrize("backend", ["auto", "graph", "ots"])
 def test_return_year_is_closed(year, backend):
     """Scalar validation and batch dispatch report the unavailable year."""
-    with pytest.raises(ValidationError, match="2026") as exc:
+    with pytest.raises(ValidationError, match="2027") as exc:
         tf.evaluate_return(year=year, backend=backend, allow_unvalidated=True)
-    assert exc.value.errors()[0]["loc"] == ("year",)
-    for years in (year, [2025, year], [year, 2025]):
-        with pytest.raises(tf.UnsupportedReturnError, match="2026"):
+    assert exc.value.errors()[0]["loc"][0] == "year"
+    supported = 2023 if backend == "ots" else 2025
+    for years in (year, [supported, year], [year, supported]):
+        with pytest.raises(tf.UnsupportedReturnError, match="2027"):
             tf.evaluate_returns(year=years, backend=backend, allow_unvalidated=True)
 
 
-@pytest.mark.parametrize("year", [2026, "2026", 2026.0])
+@pytest.mark.parametrize("year", [2027, "2027", 2027.0])
 @pytest.mark.parametrize(
     "operation", [tf.marginal_rate, tf.marginal_rates, tf.solve_for_income]
 )
 def test_analysis_year_is_closed(operation, year):
     """An opt-in to unvalidated states cannot activate an unreleased tax year."""
     args = {"target_tax": 1} if operation is tf.solve_for_income else {}
-    with pytest.raises(ValidationError, match="2026") as exc:
+    with pytest.raises(ValidationError, match="2027") as exc:
         operation(year=year, state="CA", allow_unvalidated=True, **args)
-    assert exc.value.errors()[0]["loc"] == ("year",)
+    assert exc.value.errors()[0]["loc"][0] == "year"
 
 
 @pytest.mark.parametrize("backend", ["auto", "graph", "ots"])
@@ -50,20 +52,20 @@ def test_analysis_year_is_closed(operation, year):
 def test_dispatch_and_guides(backend, state):
     """Selection, including direct backend requests, refuses before loading."""
     for select in (get_backend, routing.select_backend):
-        with pytest.raises(tf.UnsupportedReturnError, match="2026"):
-            select(backend, 2026, state, allow_unvalidated=True)
-    with pytest.raises(tf.UnsupportedReturnError, match="2026"):
-        tf.guide(year=2026, state=state)
+        with pytest.raises(tf.UnsupportedReturnError, match="2027"):
+            select(backend, 2027, state, allow_unvalidated=True)
+    with pytest.raises(tf.UnsupportedReturnError, match="2027"):
+        tf.guide(year=2027, state=state)
 
 
 @pytest.mark.parametrize("policy", ["raise", "warn", "ignore"])
 def test_batch_policy_cannot_suppress_an_unavailable_year(policy):
     """The batch error policy applies only to supported routes."""
-    with pytest.raises(tf.UnsupportedReturnError, match="2026"):
-        tf.evaluate_returns(year=[2025, 2026], mode="zip", on_error=policy)
+    with pytest.raises(tf.UnsupportedReturnError, match="2027"):
+        tf.evaluate_returns(year=[2025, 2027], mode="zip", on_error=policy)
 
 
-def test_discovery_has_no_2026():
+def test_discovery_has_no_2027():
     """Queries for inventories and availability use absence as their signal."""
     for inventory in (
         routing.GRAPH_YEARS,
@@ -74,19 +76,19 @@ def test_discovery_has_no_2026():
         OTSBackend.supported_years,
         form_manifest.manifest_years(),
     ):
-        assert 2026 not in inventory
+        assert 2027 not in inventory
     for state in (None, *OTSState):
-        assert not routing.graph_covers(2026, state)
-        assert not routing.ots_covers(2026, state)
-        assert not routing.ots_serves(2026, state)
-    assert form_manifest.manifest_for(2026) is None
-    assert not form_manifest.by_jurisdiction(2026)
-    assert not form_manifest.concept_fields(2026)
-    assert tf.state_facts.social_security_wage_base(2026) is None
-    with pytest.raises(ValidationError, match="2026"):
-        tf.state_facts.available("MS", 2026)
-    for year in ("2026", 2026.0):
-        with pytest.raises(ValueError, match=r"integer year.*2026"):
+        assert not routing.graph_covers(2027, state)
+        assert not routing.ots_covers(2027, state)
+        assert not routing.ots_serves(2027, state)
+    assert form_manifest.manifest_for(2027) is None
+    assert not form_manifest.by_jurisdiction(2027)
+    assert not form_manifest.concept_fields(2027)
+    assert tf.state_facts.social_security_wage_base(2027) is None
+    with pytest.raises(ValidationError, match="2027"):
+        tf.state_facts.available("MS", 2027)
+    for year in ("2027", 2027.0):
+        with pytest.raises(ValueError, match=r"integer year.*2027"):
             tf.guide(year=year)
     assert importlib.util.find_spec("tenforty.__main__") is None
 
@@ -94,8 +96,9 @@ def test_discovery_has_no_2026():
 @pytest.mark.requires_ots
 def test_raw_ots_year():
     """An installed OTS backend has no raw 2026 form."""
-    with pytest.raises(ValueError, match=r"No form available.*2026"):
+    with pytest.raises(tf.UnsupportedReturnError, match="2026") as caught:
         core.evaluate_form(2026)
+    assert caught.value.code == "graph_only_year"
 
 
 @pytest.mark.requires_graph
@@ -113,7 +116,7 @@ def test_private_native_inventory():
 
 
 @pytest.mark.requires_graph
-def test_development_pair_is_not_a_packaged_year(monkeypatch, tmp_path):
+def test_federal_projection_uses_only_packaged_identity(monkeypatch, tmp_path):
     """Try real assets as a directory, path, environment override and year alias."""
     from tenforty.graphlib import FilingStatus, Graph, ResolvedRuntime
 
@@ -128,8 +131,16 @@ def test_development_pair_is_not_a_packaged_year(monkeypatch, tmp_path):
     for year in (2026, "2026", str(GRAPH)):
         with pytest.raises(ValueError, match="2026"):
             ResolvedRuntime(year, FilingStatus.single)
-        with pytest.raises(ValidationError, match="year"):
-            tf.evaluate_return(year=year, backend="graph")
+        if year == 2026:
+            assert (
+                tf.evaluate_return(year=year, backend="graph").total_tax
+                == tf.evaluate_return(year=year).total_tax
+            )
+        else:
+            with pytest.raises(
+                (ValidationError, tf.UnsupportedReturnError), match="year"
+            ):
+                tf.evaluate_return(year=year, backend="graph")
     for suffix in (".json", ".manifest.json"):
         (tmp_path / f"us_tax_graph_2025{suffix}").write_bytes(
             (DEVELOPMENT / f"us_tax_graph_2026{suffix}").read_bytes()
@@ -144,6 +155,10 @@ def test_development_pair_is_not_a_packaged_year(monkeypatch, tmp_path):
     "member",
     [
         "tenforty/renamed.json",
+        "tenforty/otslib/ots_2024_US_1040.cpp",
+        "tenforty/otslib/ots_2025_US_1040_Sched_1_A.pxd",
+        "tenforty/otslib/ots_2030_US_1040.pxd",
+        "tenforty/otslib_from2024.so",
         "tenforty/tables/2026.bin",
         "tenforty/data/cases.csv",
         "tenforty/fixtures/rows.txt",
@@ -157,6 +172,8 @@ def test_extra_archive_member(tmp_path, member):
     with zipfile.ZipFile(archive, "w") as wheel:
         for name in released_files(SPEC / "generated/released.json"):
             wheel.writestr("tenforty/forms/" + name, b"")
+        for name in FEDERAL_FILES:
+            wheel.writestr("tenforty/federal/" + name, b"")
         wheel.writestr(member, b"")
     with pytest.raises(ValueError, match="Unexpected"):
         check_archive(archive)
@@ -186,9 +203,85 @@ def test_hidden_development_payload(tmp_path, payload):
         check_payloads(archive)
 
 
+def test_federal_graph_identity():
+    """Every embedded table and mapping matches the reviewed compiler output."""
+    from tenforty.federal import runtime
+
+    for name in FEDERAL_FILES:
+        assert (
+            Path(runtime.__file__).with_name(name).read_bytes()
+            == (DEVELOPMENT / name).read_bytes()
+        )
+
+
+@pytest.mark.parametrize("backend", ["auto", "graph", "ots"])
+def test_federal_scope(backend):
+    """Only declared no-income-tax states are available, even with opt-in."""
+    for state in OTSState:
+        if state is OTSState.NONE:
+            continue
+        if state.value in "AK FL NV SD TN TX WA WY".split() and backend != "ots":
+            assert routing.select_backend(backend, 2026, state) == "graph"
+            continue
+        assert backend == "ots" or not routing.graph_covers(2026, state)
+        with pytest.raises(tf.UnsupportedReturnError, match="2026") as caught:
+            routing.select_backend(backend, 2026, state, allow_unvalidated=True)
+        assert caught.value.code == (
+            "graph_only_year" if backend == "ots" else "state_year_unavailable"
+        )
+    if backend == "ots":
+        with pytest.raises(tf.UnsupportedReturnError, match="2026"):
+            tf.evaluate_return(2026, backend=backend)
+    else:
+        assert routing.select_backend(backend, 2026, None) == "graph"
+
+
+@pytest.mark.requires_graph
+def test_federal_batch_position():
+    """Preserve omitted service type and the position of a late refusal."""
+    args = dict(
+        year=[2025, 2026], mode="zip", w2_income=250000, self_employment_income=30000
+    )
+    with pytest.raises(tf.UnsupportedReturnError) as error:
+        tf.evaluate_returns(**args)
+    assert error.value.identifier == "qbi_is_sstb"
+    assert error.value.details["row_index"] == 1
+    assert tf.evaluate_returns(**args, qbi_is_sstb=False).height == 2
+    active = tf.evaluate_returns(
+        **(args | dict(w2_income=300000, self_employment_income=5000)),
+        qbi_is_sstb=False,
+    )
+    assert "federal.form_8995.line_16.material_participation" in {
+        json.loads(record)["id"] for record in active["assumptions"][1].to_list()
+    }
+
+
+@pytest.mark.requires_graph
+def test_backend_matches_public():
+    """Both direct and routed calls use the packaged map, including exact gradients."""
+    from tenforty.models import TaxReturnInput
+
+    args = dict(
+        year=2026,
+        w2_income=65550,
+        qualified_dividends=465.02,
+        long_term_capital_gains=42987.34,
+    )
+    backend = GraphBackend()
+    model = TaxReturnInput(**args)
+    result = tf.evaluate_return(**args)
+    assert backend.evaluate(model) == result
+    assert backend.gradient(model, "total_tax", "w2_income") == tf.marginal_rate(**args)
+    assert backend.gradients(model, "total_tax") == tf.marginal_rates(**args)
+    columns = {k: [value] for k, value in args.items() if k != "year"}
+    assert backend.evaluate_batch(2026, None, columns, ["Single"])["total_tax"] == [
+        result.total_tax
+    ]
+
+
 @pytest.mark.parametrize("code", "AK FL NV SD TN TX WA WY".split())
-def test_state_mapping_does_not_enable_2026(code):
-    """The year-independent output mapping alone cannot open a route."""
+def test_declared_state_mapping_2026(code):
+    """The declared state output and public route must agree."""
     from tenforty.graph_scope import graph_state_in_scope
     from tenforty.mappings import STATE_FORM_NAMES, state_output_lines
 
@@ -197,7 +290,21 @@ def test_state_mapping_does_not_enable_2026(code):
     assert state_output_lines(state, 2026) == {
         "state_total_tax": f"L1_{code.lower()}_tax"
     }
-    assert not routing.graph_covers(2026, state)
-    assert not graph_state_in_scope(state, 2026)
-    with pytest.raises(tf.UnsupportedReturnError, match="2026"):
-        routing.select_backend("graph", 2026, state, allow_unvalidated=True)
+    assert routing.graph_covers(2026, state)
+    assert graph_state_in_scope(state, 2026)
+    assert routing.select_backend("graph", 2026, state) == "graph"
+
+
+@pytest.mark.parametrize("operation", [tf.evaluate_return, tf.evaluate_returns])
+@pytest.mark.parametrize("policy", ["warn", "raise", "ignore"])
+def test_graph_only_precedes_state_limit(operation, policy):
+    """The caller must change backend before a state can be considered."""
+    facts = dict(
+        year=2026, state="CA", w2_income=75000, on_error=policy, allow_unvalidated=True
+    )
+    with pytest.raises(tf.UnsupportedReturnError) as error:
+        operation(backend="ots", **facts)
+    assert error.value.code == "graph_only_year"
+    with pytest.raises(tf.UnsupportedReturnError) as error:
+        operation(backend="graph", **facts)
+    assert error.value.code == "state_year_unavailable"

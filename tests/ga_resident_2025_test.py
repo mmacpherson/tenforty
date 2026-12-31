@@ -73,8 +73,12 @@ def _request(r):
         if dob:
             birth = date.fromisoformat(dob)
             f[form + "_65_or_older"] = birth <= date(y - 64, 1, 1)
+            if birth == date(y - 61, 1, 1):
+                s[form + "_turns_62_january_1"] = True
+                s["use_anniversary"] = True
             if birth == date(y - 64, 1, 1):
                 s[form + "_turns_65_january_1"] = True
+                s["use_anniversary"] = True
             s[form + "_62_or_older"] = birth.year <= y - 62
         disability = r["in_" + who + "_permanently_disabled_all_year"]
         if disability:
@@ -145,16 +149,15 @@ def test_ga_alternative(row, prefix):
     f, s = _request(row)
     for choice in row[prefix + "reading"].split("+"):
         if choice == "AGE_DAYBEFORE":
-            for tag, adult in (("tp", "filer"), ("sp", "spouse")):
-                if row[f"in_{tag}_dob"] == "1964-01-01":
-                    s[adult + "_62_or_older"] = True
-                s.pop(adult + "_turns_65_january_1", None)
+            del s["use_anniversary"]
         elif choice == "SALT_FEDERAL_AMOUNT":
             s["use_federal_salt"] = True
         else:
             assert choice == "CREDIT_PER_RETURN"
             s["one_itemizer_credit"] = True
     result = _run(f, s)
+    if "AGE_DAYBEFORE" in row[prefix + "reading"]:
+        assert "ga.retirement.day_before" in {a.id for a in result.assumptions}
     assert result.state_taxable_income == Decimal(row[prefix + "ga_L15c"])
     assert result.state_total_tax == Decimal(row[prefix + "ga_L23"])
 

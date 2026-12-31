@@ -9,7 +9,7 @@ subtraction.
 
 import pytest
 
-from tenforty.core import evaluate_form
+from tests.fixtures.ots_reference import evaluate_form
 
 
 @pytest.mark.requires_ots
@@ -22,6 +22,7 @@ class TestORFederalTaxSubtraction:
     value is the smaller computed federal tax (~$4K).
     """
 
+    @pytest.mark.requires_ots_reference
     def test_or40_l10_not_inflated(self):
         """OR_40 L10 should reflect actual federal tax, not the table limit."""
         result = evaluate_form(
@@ -43,6 +44,7 @@ class TestORFederalTaxSubtraction:
             f"got ${l10:,.0f} — likely still using ftw_L[11] instead of ftw_L[12]"
         )
 
+    @pytest.mark.requires_ots_reference
     def test_or40_l10_equals_federal_tax(self):
         """OR_40 L10 should match the federal tax when it's below the limit."""
         result = evaluate_form(

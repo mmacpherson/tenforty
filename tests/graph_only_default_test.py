@@ -92,9 +92,16 @@ def test_graph_only_default_refusal_matches_auto(
 
 @pytest.mark.parametrize("entry", ["get_backend", "scalar", "cross", "zip"])
 def test_explicit_ots_is_never_reinterpreted(graph_only_install, entry):
-    """An explicit OTS request stays unavailable, even for a graph year."""
+    """An explicit OTS request is never sent to graph.
+
+    An OTS year stays unavailable without the extension; a graph-only year is
+    refused as graph-only, the same refusal every install gives.
+    """
     with pytest.raises(BackendUnavailableError):
+        _request(entry, dict(year=2023, backend="ots"))
+    with pytest.raises(UnsupportedReturnError) as refusal:
         _request(entry, dict(year=2025, backend="ots"))
+    assert refusal.value.code == "graph_only_year"
 
 
 @pytest.mark.parametrize("entry", ["get_backend", "scalar", "cross", "zip"])

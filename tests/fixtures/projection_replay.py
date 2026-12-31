@@ -10,7 +10,9 @@ import csv
 from decimal import Decimal
 from pathlib import Path
 
-from tenforty import FederalItemized, evaluate_return
+from tenforty import FederalItemized, UnsupportedReturnError, evaluate_return
+from tenforty import evaluate_return as project_2026
+from tenforty.federal.projection import _year
 from tests import (
     active_business_2026_test as business,
 )
@@ -55,9 +57,7 @@ from tests import owner_composition_2026_test as composition
 from tests import (
     qbi_property_2026_test as prop,
 )
-from tests.development_runner import DevelopmentRefusalError
 from tests.fixtures.business_lines_2026 import phase_in_request
-from tests.fixtures.development_projection import _year, project_2026
 from tests.fixtures.ordinary_lines_2026 import ordinary_request
 from tests.fixtures.projection_outputs import check_outputs, form_cell, normalize
 from tests.fixtures.retirement_request_2026 import retirement_request
@@ -302,8 +302,8 @@ def _check(v, row, compared=None):
     expected = form_cell(cells, "24a")
     try:
         result = project_2026(**v)
-    except DevelopmentRefusalError as exc:
-        return exc.field
+    except UnsupportedReturnError as exc:
+        return exc.identifier
     if expected is None:
         return "no total"
     checked = check_outputs(result, cells, v)
@@ -317,7 +317,10 @@ def _check(v, row, compared=None):
         and v["filing_status"] != "Married/Sep"
     ):
         assert result.federal_earned_income_credit is None
-        assert any(a.id == "preview.other_earnings" for a in result.assumptions)
+        assert any(
+            a.id == "federal.form_1040.line_27a.unclassified_earnings"
+            for a in result.assumptions
+        )
         return "unclassified earnings"
     credit = _cell(row, "27a")
     if credit is not None:

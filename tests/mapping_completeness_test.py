@@ -29,6 +29,7 @@ from functools import cache
 
 import pytest
 
+from tenforty import UnsupportedReturnError
 from tenforty.backends.graph import GraphBackend, _forms_dir, _state_output_node
 from tenforty.core import map_natural_to_ots_input, parse_ots_return
 from tenforty.mappings import (
@@ -38,18 +39,24 @@ from tenforty.mappings import (
     state_output_lines,
 )
 from tenforty.models import (
-    NATURAL_FORM_CONFIG,
-    OTS_FORM_CONFIG,
     STATE_TO_FORM,
-    SUBORDINATE_FORM_CONFIG,
     NaturalFormMapping,
     OTSFilingStatus,
     OTSState,
     SubordinateFormConfig,
     UnsupportedInputError,
 )
+from tenforty.routing import graph_covers, select_backend
 from tenforty.state_facts import IN
-from tests.fixtures.ots_reference import evaluate_return, evaluate_returns
+from tests.fixtures.ots_reference import (
+    REFERENCE_OTS,
+    evaluate_return,
+    evaluate_returns,
+)
+
+NATURAL_FORM_CONFIG = REFERENCE_OTS.natural
+OTS_FORM_CONFIG = REFERENCE_OTS.forms
+SUBORDINATE_FORM_CONFIG = REFERENCE_OTS.subordinate
 
 OTS_FORM_IDS = {
     "schedule_se": "US_1040_Sched_SE",
@@ -210,6 +217,11 @@ def _graph_output_names(year: int) -> frozenset[str]:
 @pytest.mark.parametrize("state", INCOME_TAX_GRAPH_STATES, ids=lambda s: s.value)
 def test_graph_state_declares_every_result_field(state, year):
     """Each public state result field has a graph output node, or it reads 0.0."""
+    if not graph_covers(year, state):
+        assert year == 2026
+        with pytest.raises(UnsupportedReturnError, match=state.value):
+            select_backend("graph", year, state, allow_unvalidated=True)
+        return
     lines = state_output_lines(state, year)
     undeclared = [f for f in STATE_RESULT_FIELDS if f not in lines]
     assert not undeclared, (
@@ -340,6 +352,7 @@ def test_status_guard_fails_when_the_mapping_is_removed(monkeypatch, year, form_
 
 @pytest.mark.parametrize(("state", "status"), [("MA", "Widow(er)")])
 @pytest.mark.requires_ots
+@pytest.mark.requires_ots_reference
 def test_ots_refuses_a_filing_status_the_state_program_cannot_compute(state, status):
     """MA_1 has no Widow(er) case, and Form 1 no such status to lower it to.
 

@@ -5,12 +5,12 @@ from datetime import date
 from decimal import Decimal
 from typing import NoReturn
 
+from tenforty.federal.projection import _checked_projection, _year
 from tests.development_runner import (
     DevelopmentRefusalError,
     _evaluate_prepared,
     _parse_amount,
 )
-from tests.fixtures.development_projection import _checked_projection, _year
 from tests.fixtures.ordinary_lines_2026 import STATUS
 
 FEDERAL = set(
@@ -84,7 +84,10 @@ def _adult(owner, facts, values, income, *, earned_only, assumptions):
         if values[flag] != (birth <= date(1962, 1, 1)):
             _refuse(flag)
         age = 2026 - birth.year
-        if facts.get("age_reading") == "AGE_DAYBEFORE" and (birth.month, birth.day) == (
+        if facts.get("age_reading", "AGE_DAYBEFORE") == "AGE_DAYBEFORE" and (
+            birth.month,
+            birth.day,
+        ) == (
             1,
             1,
         ):
@@ -348,7 +351,7 @@ def evaluate_georgia(federal, facts):
         birth and (birth.month, birth.day) == (1, 1)
         for birth in (facts.get("filer_birth"), facts.get("spouse_birth"))
     ):
-        readings.append(facts.get("age_reading", "AGE_ANNIVERSARY"))
+        readings.append(facts.get("age_reading", "AGE_DAYBEFORE"))
     if fields["Itemizer"] and lines["L16"] > 0:
         readings.append("ga.itemizer_credit_claimed_in_full")
         if joint:
