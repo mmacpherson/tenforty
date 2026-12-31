@@ -7,7 +7,7 @@ ordinary tax amounts and the separate phaseout examples by hand.
 The 33 rows in `cases.csv` cover Single, Head of Household and Married Filing
 Jointly. The six REFUSE rows have inputs only. The remaining rows use a supplied
 Schedule 8812 line 13 equal to Form 1040 line 18, with no other credits.
-That equality is a provisional condition of this test. The 2026 Worksheet A
+The [final edition check](../credit-order-2026/evidence.md) confirms that equality. The 2026 Worksheet A
 instructions were still in draft at retrieval. No worksheet result is used
 as evidence. The caller establishes filing status, required identification,
 eligibility and distinct counts before entering the amounts.

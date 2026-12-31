@@ -62,10 +62,10 @@ def checks(result):
         (dict(state_and_local_taxes=1), {"ItemizedWorksheet"}),
         (dict(state_and_local_taxes=30000), {"ItemizedWorksheet"}),
         (dict(standard_or_itemized="Standard", state_and_local_taxes=1000), set()),
-        (dict(num_dependents=1), {"ChildCreditLimit"}),
+        (dict(num_dependents=1), set()),
         (
             dict(num_dependents=1, num_eitc_children=2, eitc_eligible=True),
-            {"ChildCreditLimit", "EICLookup"},
+            {"EICLookup"},
         ),
         (dict(num_eitc_children=2, eitc_eligible=False), set()),
         (
@@ -259,7 +259,7 @@ def test_record_editions_match_archived_irs_footers():
     """Check the dates printed on PDF page 2 after each draft cover.
 
     Forms print Created at lower right. The
-    instructions and Pub 503 print the edition at lower left. The source
+    instructions print the edition at lower left. The source
     inventory pins the downloaded bytes and the line in each retrieval log.
     """
     import csv
@@ -271,7 +271,7 @@ def test_record_editions_match_archived_irs_footers():
     editions = defaultdict(list)
     with inventory.open(encoding="utf-8", newline="") as stream:
         rows = list(csv.DictReader(stream))
-    assert len({r["sha256"] for r in rows}) == len(rows) == 11
+    assert len({r["sha256"] for r in rows}) == len(rows) == 9
     for row in rows:
         assert row["pdf_page"] == "2"
         assert row["url"].startswith("https://www.irs.gov/pub/irs-dft/")

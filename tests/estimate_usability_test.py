@@ -75,8 +75,9 @@ def test_noise_is_not_a_fractional_cent():
             assert a["federal_total_tax"].equals(b["federal_total_tax"])
         else:
             assert a == b
-        with pytest.raises(ValueError, match="whole cents"):
+        with pytest.raises(ValueError, match="whole cents") as exc:
             call(w2_income=noisy + 0.001, **kw)
+        assert exc.value.code == "invalid_input"
 
 
 @pytest.mark.parametrize("year", [2024, 2025, 2026])

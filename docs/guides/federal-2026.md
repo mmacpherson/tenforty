@@ -271,9 +271,12 @@ a decisive bar or the next answer needed. When eligibility is unanswered and the
 credit, a missing separation answer does not prevent a zero result.
 
 Supply the qualifying child counts separately for each credit. The estimate excludes the refundable additional child tax credit. The EIC calculation checks earned income,
-adjusted gross income (AGI) and investment income separately. The draft
-EIC worksheets and Schedule 8812 credit limit and earnings instructions
-can affect both credits.
+adjusted gross income (AGI) and investment income separately. The draft Form 1040 EIC Worksheet B still affects the earned income
+credit. The [final Schedule 8812 instructions](https://www.irs.gov/pub/irs-pdf/i1040s8.pdf)
+confirm the child credit limit and earned income worksheets. Page 1
+explains the Schedule 3-A election for the refundable credit.
+[Publication 503](https://www.irs.gov/pub/irs-pdf/p503.pdf) page 12
+confirms that self-employment earnings below $400 count for care expenses.
 
 ### Retirement and benefits
 
@@ -566,10 +569,7 @@ each document before relying on it.
 
 | Review item and IRS source | What to verify for 2026 |
 | --- | --- |
-| [CreditEarnings](https://www.irs.gov/pub/irs-pdf/p503.pdf) | Check final Pub 503 against Form 2441 instructions p. 4 for a Schedule C profit below the Schedule SE filing floor. Include it per draft Pub 503 p. 12. Verify earned income against final 1040 Worksheet B and Schedule 8812 instructions. |
 | [OrdinaryRoute](https://www.irs.gov/pub/irs-pdf/i1040gi.pdf) | Verify line 16 method selection and the Qualified Dividends and Capital Gain Tax Worksheet against final 2026 instructions. |
-| [ChildCreditLimit](https://www.irs.gov/pub/irs-pdf/i1040s8.pdf) | Compute line 13 from the applicable credit limit worksheets in final 2026 Schedule 8812 instructions. |
-| [EarnedIncome8812](https://www.irs.gov/pub/irs-pdf/i1040s8.pdf) | Verify Schedule 8812 line 18a from the final instructions before relying on line 28. |
 | [BusinessDeduction](https://www.irs.gov/pub/irs-pdf/i8995.pdf) | Verify the surviving-spouse threshold of $201,750 versus the joint $403,500. Compute line 13b using final 2026 Form 8995 and instructions. Verify the draft line 11 calculation, aggregation before applying 20% and a single return-level minimum. Reconcile Rev. Proc. 2025-32 section 2.12 with 26 USC 199A(i). Verify that $1,000 of aggregate active QBI gates only the $400 minimum and that the minimum can exceed pre-QBI taxable income. Confirm each spouse uses only their own covered wages, both half-tax deductions sum on Schedule 1 line 15 and each reduces its own business basis. |
 | [BusinessPhaseIn](https://www.irs.gov/pub/irs-pdf/i8995a.pdf) | Verify Schedule A scaling of QBI, wages and UBIA before the Part II limits and Part III phase-in. Confirm the surviving-spouse threshold of $201,750 versus the joint $403,500. Resolve whether 199A(i) tests SSTB income after the 199A(d)(3) reduction or full QBI for the $400 minimum on lines 40 and 41. Currently use reduced QBI. |
 | [ItemizedWorksheet](https://www.irs.gov/pub/irs-pdf/i1040sca.pdf) | Recheck final Schedule A lines 5e and 18, the SALT worksheet and overall deduction limitation. |
@@ -593,8 +593,6 @@ An unknown answer cannot establish a required fact.
 | `AcceptDraft8995A` | The filer accepts provisional Form 8995-A lines 2–41 and Schedule A, including service business scaling and the minimum. |
 | `AcceptDraftGainWorksheets` | The filer accepts the provisional Form 1040 line 16 gain worksheets and their transfers to Form 6251 Part III. |
 | `AcceptDraftScheduleA` | The filer accepts provisional Schedule A lines 5e and 18 pending final instructions on the tax cap and overall limit. |
-| `AcceptProvisional8812` | The filer accepts the draft Schedule 8812 line 13 credit limit and line 18a earnings instructions. |
-| `AcceptProvisionalCreditEarnings` | The filer accepts provisional earnings rules for Schedule 8812 line 18a, EIC Worksheet B and, when applicable, Form 2441 lines 4–5. |
 | `ActiveNonfarmNonSSTB` | The active Schedule C business is nonfarm and is not a specified service trade or business for Form 8995. |
 | `ActualWagesOnlyNoDeemedIncome` | Form 2441 lines 4 and 5 use actual wages with no deemed income for a student or disabled spouse. |
 | `AgeRouteOnlyNoDisabilityCredit` | Schedule R eligibility rests only on age. No disability claim or disability income enters line 11. |
@@ -619,12 +617,14 @@ An unknown answer cannot establish a required fact.
 | `CodeWForCurrentYearOnly` | Form 8889 line 9 uses only 2026 employer contributions reported under W-2 box 12 code W. |
 | `CountedPriorDistributionsOnly` | Form 8880 line 4 includes all and only countable distributions after 2023 through the filing deadline including extensions, shared across columns when the joint-year rule applies. |
 | `CoveredWagesEqualCappedBox1` | Schedule SE line 8a equals this owner's W-2 box 1 capped at the $184,500 Social Security wage base. |
+| `CreditLimitConfirmed` | The supplied Schedule 8812 line 13 limit equals Form 1040 line 18 less all applicable prior Schedule 3 credits, including care on line 2 and savings on line 4, floored at zero. |
 | `CustodyAllocationsVerified` | Schedule 8812 lines 4 and 6 reflect any valid Form 8332 release. Schedule EIC follows residence and competing claims independently of the release. |
 | `DeferralsAlreadyExcludedFromBox1` | W-2 box 1 already excludes eligible pretax deferrals. The supplied payroll boxes include their applicable payroll tax amounts. |
 | `DeferralsExcludedFromBox1Only` | Form 8880 line 2 deferrals reduce W-2 box 1 but remain in Medicare wages and in Social Security wages up to the wage base. |
 | `DomesticNonfarm` | The reported Schedule C activity is a domestic nonfarm business for Schedule SE line 2 and the section 199A deduction. |
 | `EICDisallowedOnly` | A current EIC disallowance under Pub 596 chapter 5 bars line 27a. Schedule 8812 credits remain available and no Form 8862 is required. |
 | `EachW2Boxes1And3And5Equal` | On each W-2, boxes 1, 3 and 5 are equal. Boxes 4 and 6 must equal 6.2% and 1.45% of that earner's wages respectively, each rounded half up once to cents for the year. |
+| `EarnedIncomeConfirmed` | The supplied Schedule 8812 line 18a earned income equals the sum of all W-2 box 1 wages. |
 | `EligibleDependentsOnly` | Every dependent claimed on the return meets the applicable dependent tests. |
 | `EligibleForBasicDeductionOnly` | The filer qualifies for the basic standard deduction with no additional amount for either spouse's age or blindness. |
 | `EligibleHeadOfHousehold` | The filer meets all head of household tests, including the home cost and qualifying person tests. |
@@ -746,8 +746,6 @@ An unknown answer cannot establish a required fact.
 | `PassiveRentAndNoInvestmentExpenses` | Schedule 1 line 5 is fully allowed passive rental income or loss on Form 8960 line 4a. No expenses or allocable taxes remain for Part II. |
 | `PrimaryHasHSA` | The primary filer owns the HSA reported on Form 8889 Part I. |
 | `ProviderNameAddressEINAndPaymentVerified` | The provider name, address, EIN and amount paid on Form 2441 line 1 have been verified. |
-| `ProvisionalEarnedIncomeConfirmed` | The supplied Schedule 8812 line 18a earned income equals the sum of all W-2 box 1 wages. |
-| `ProvisionalLimitConfirmed` | The supplied Schedule 8812 line 13 limit equals Form 1040 line 18 less all applicable prior Schedule 3 credits, including care on line 2 and savings on line 4, floored at zero. |
 | `ProvisionalLine13bConfirmed` | The supplied Form 1040 line 13b is the independently verified provisional QBI deduction for this return, including the taxable income limit. |
 | `QualifiedPlansOnly` | The supplied IRA and pension amounts are from qualifying plans excluded from Form 8960 line 3. |
 | `QualifyingChildrenUnder13DuringCare` | Each person on Form 2441 line 2 was a qualifying child under 13 when care was provided. |

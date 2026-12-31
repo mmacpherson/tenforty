@@ -86,7 +86,7 @@ def household_notices(
     year: int, status: str, values: Mapping, credit: float | None
 ) -> Iterator[Assumption]:
     """Describe the status and January 1 rules shared by all three years."""
-    if values["schedule_1_income"]:
+    if values["schedule_1_income"] > 0:
         yield _federal(
             "schedule_1.line_8z.no_passthrough_deduction",
             "If schedule_1_income includes S corporation or partnership income from Schedule K-1, no input applies the qualified business income deduction to it. Tax may be too high.",
@@ -127,6 +127,10 @@ def _household(
     t: TaxReturnInput,
     itemizes: bool | None,
     credit: float | None,
+    *,
+    graph: bool,
+    agi: float,
+    child_credit: float,
 ) -> Iterator[Assumption]:
     status = t.filing_status
     if status == "Married/Sep" and itemizes is False:
@@ -136,17 +140,30 @@ def _household(
             "standard_or_itemized",
         )
     yield from household_notices(t.year.value, status, vars(t), credit)
+    # Only the graph exposes the credit worksheets and eligibility inputs.
+    if not graph:
+        return
     if (
         t.num_dependents
         and t.num_ctc_dependents != 0
+        # Schedule 8812 line 14 already used the full credit at this ceiling.
+        and child_credit < t.num_dependents * (2200 if t.year.value == 2025 else 2000)
         and worksheets.evaluator.eval("us_form_8812_L27_additional_ctc") > 0
     ):
         yield REFUNDABLE_CHILD
     if (
         credit is None
+        and agi < 70_000  # Above every Pub. 596 Rule 1 column in both years.
         and (
             t.num_dependents
-            or (t.separate_eic_route is None and not t.claimable_as_dependent)
+            or t.num_eitc_children
+            # Pub. 596, Rule 1. Even the joint no-child limit is below
+            # $26,000 in both years. Leave exact cutoffs to the worksheet.
+            or (
+                agi < 26_000
+                and t.separate_eic_route is None
+                and not t.claimable_as_dependent
+            )
         )
         and t.missing_eic_fact
         and (t.separate_eic_route is None or not t.eic_answers_supplied)
@@ -279,12 +296,22 @@ def federal_notices(
     itemizes: bool | None,
     credit: float | None,
     figures: Mapping[str, float],
+    *,
+    graph: bool,
 ) -> Iterator[Assumption]:
     """Explain the assumptions used by the selected federal worksheets."""
     agi = figures["federal_adjusted_gross_income"]
     taxable = figures["federal_taxable_income"]
     worksheets = _Worksheets(t)
-    yield from _household(worksheets, t, itemizes, credit)
+    yield from _household(
+        worksheets,
+        t,
+        itemizes,
+        credit,
+        graph=graph,
+        agi=agi,
+        child_credit=figures["federal_child_tax_credit"],
+    )
     yield from _investment(worksheets, t, agi, taxable)
     yield from _business(worksheets, t, agi, figures["federal_se_tax"])
     if t.year.value == 2025:

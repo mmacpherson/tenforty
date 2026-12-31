@@ -2121,7 +2121,11 @@ def recorded_assumptions(
     if row.year in (2024, 2025) and tax_input is not None and figures is not None:
         from .return_notices import federal_notices, state_notices
 
-        records.extend(federal_notices(tax_input, itemizes, federal_eic, figures))
+        records.extend(
+            federal_notices(
+                tax_input, itemizes, federal_eic, figures, graph=engine == "graph"
+            )
+        )
         if row.state:
             records.extend(
                 state_notices(

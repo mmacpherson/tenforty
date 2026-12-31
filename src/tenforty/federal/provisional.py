@@ -6,7 +6,6 @@ from tenforty.models import Assumption
 # which checks are still outstanding and supplies the final IRS links.
 _FORM = "Form 1040 instructions (November 24, 2026)"
 _NIIT = "Form 8960 instructions (December 14, 2026)"
-_CHILD = "Schedule 8812 instructions (August 18, 2026)"
 SOURCES = {
     "OrdinaryRoute": (
         _FORM,
@@ -22,12 +21,6 @@ SOURCES = {
         "IRA and pension distributions or unemployment income",
     ),
     "EICLookup": (_FORM, "earned income and the lookup procedure for line 27a"),
-    "ChildCreditLimit": (_CHILD, "Worksheet A's limit on the nonrefundable credit"),
-    "EarnedIncome8812": (_CHILD, "additional child credit earned income on line 18a"),
-    "CreditEarnings": (
-        "Publication 503 (October 28, 2026)",
-        "dependent care earned income",
-    ),
     "BusinessDeduction": (
         "Form 8995 (May 1, 2026) and instructions (November 23, 2026)",
         "the simplified qualified business income deduction",
@@ -93,10 +86,6 @@ def _checks(values, estimate, exact, directions):
         )
     ):
         yield "ItemizedWorksheet"
-    if values["num_dependents"] and exact.eval("us_form_8812_L12_remaining") > 0:
-        yield "ChildCreditLimit"
-    # The estimate returns line 19 and optionally 27a. Schedule 8812 Part II
-    # and Form 2441 belong to the separate household worksheets.
     if estimate.eic and exact.eval("refunds_Investment") <= 12200:
         yield "EICLookup"
     if estimate.business:

@@ -343,7 +343,7 @@ filers use the ordinary group with explicit EIC ineligibility. Separate filers s
 residence and, where needed, legal separation facts. Household wages
 range from $1 to $95,000 with equal boxes 1, 3 and 5 per owner.
 This group uses the standard deduction, excludes business income and
-computes the provisional Schedule 8812 limit. The private scalar and
+computes the Schedule 8812 limit. The private scalar and
 batch results include EIC. The line runner keeps lines 27a and 28
 separate from total tax.
 
@@ -613,7 +613,7 @@ and positive qualified expenses in whole cents. Use actual W-2 wages for
 each owner's earned income. The care scenario excludes other dependents,
 deemed earnings, reimbursements, prior-year expenses and Part III benefits.
 
-**Provisional limit.** Supply Schedule 8812 line 13 explicitly. For
+**Credit limit.** Supply Schedule 8812 line 13 explicitly. For
 `dependents` the runner checks it against Form 1040 line 18. For `care`
 it first subtracts the care credit on Schedule 3 line 2 and floors at zero.
 For joint filers, [`care_saver`](../tests/fixtures/care-saver-households-2026/evidence.md)
@@ -621,11 +621,11 @@ also subtracts Schedule 3 line 4 after
 Form 8880 has used line 2 in its own credit limit. Both spouses must
 confirm saver eligibility. Supply contributions and distributions in
 whole cents, including explicit zeros. Code D deferrals already reduced
-box 1 and enter Form 8880 separately. Keep all digits of the provisional
+box 1 and enter Form 8880 separately. Keep all digits of the supplied
 limit, which can include fractions of a cent.
 
-The graph does not calculate Credit Limit Worksheet A while the
-instructions remain draft. Refundable credits and payments are outside
+The [final Schedule 8812 instructions](https://www.irs.gov/pub/irs-pdf/i1040s8.pdf)
+confirm Worksheet A on page 4. Refundable credits and payments are outside
 the line 24a result.
 
 Spec CI regenerates both sets and checks freshness. Distribution jobs check

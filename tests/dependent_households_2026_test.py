@@ -57,13 +57,13 @@ def test_dependent_policy():
             "NoOtherCreditsClaimed",
             "NoExcludedPuertoRicoIncome",
             "NoForm4563",
-            "ProvisionalLimitConfirmed",
+            "CreditLimitConfirmed",
         }
         assert set(policy["exclude_true"]) == exclusions
         assert policy["whole_cents"] is True
         assert policy["amounts_nonnegative"] is True
         assert policy["amounts_whole_cents"] is False
-        assert "provisional" in policy
+        assert "credit_limit" in policy
         assert policy["box1"]["total_min_inclusive"] == (
             70244 if status == "Married/Joint" else 62974
         )
@@ -81,7 +81,6 @@ def test_dependent_policy():
                 "owner": "return",
                 "field": field,
                 **({"require_zero": True} if survivor and k == "L6" else {}),
-                **({"provisional_item": "ChildCreditLimit"} if k == "L13" else {}),
             }
             for k, field in [
                 ("L4", "qualifying_children"),

@@ -132,7 +132,7 @@ RULES = {
         decided=True,
     ),
     "medicare": Rule(
-        "What are your total W-2 box 1 wages? The estimate uses this total for box 5.",
+        "The estimate uses total W-2 box 1 wages for box 5. What are your total box 1 wages?",
         "Use household box 1 as total box 5. The model needs only their totals for Medicare tax.",
         "w2_income",
     ),
@@ -148,7 +148,7 @@ RULES = {
         "Leave line 28 undetermined. Do not estimate payroll withholding or a refund.",
     ),
     "deduction": Rule(
-        "Which deduction will you take, and who qualifies for the extra age or blindness amounts? For 2026, age 65 or older means born before January 2, 1962.",
+        "For 2026, age 65 or older means born before January 2, 1962. Which deduction will you take, and who qualifies for the extra age or blindness amounts?",
         "Auto compares deduction amounts and takes Standard on ties. Separate filers must choose Itemized if required. Otherwise assume Standard available. The estimate treats the age and blindness flags as qualifying boxes.",
         "standard_or_itemized filer_65_or_older spouse_65_or_older filer_blind spouse_blind",
         "SpouseNotItemizing SpouseNoGrossIncomeNotFilingNotClaimable",
@@ -171,7 +171,7 @@ RULES = {
         apply=_eic,
     ),
     "rent": Rule(
-        "How much net rent and other Schedule 1 income do you have? Enter only rental losses allowed this year after passive loss limits. No input applies the business deduction to S corporation or partnership income on Schedule K-1.",
+        "Enter only rental losses allowed this year after passive loss limits. No input applies the business deduction to S corporation or partnership income on Schedule K-1. How much net rent and other Schedule 1 income do you have?",
         "Use allowed net passive rent with no investment expenses. Other income is outside investment income. Refuse potential excess business losses without the Form 461 classification.",
         "rental_income schedule_1_income",
         "PassiveRentAndNoInvestmentExpenses OtherIncomeIsNoninvestment SignedLine9Verified",
@@ -210,7 +210,7 @@ RULES = {
         "UntaxedIRAIsRolloverOrBasis UntaxedPensionIsCodeCostRecovery QualifiedPlansOnly NoEarlyDistributionTax NoMissedDistributionTax NoPreRetirementDisabilityPension NoOtherScheduleRExclusions AgeRouteOnlyNoDisabilityCredit NoDisabilityOrNontaxableBenefits",
     ),
     "qualified": Rule(
-        "How much eligible tip income, overtime premium above regular pay and vehicle loan interest do you have? Include only the premium for overtime.",
+        "Include only the overtime premium above regular pay. How much eligible tip income, overtime premium and vehicle loan interest do you have?",
         "Use qualified amounts only. Tips and overtime are included in wages.",
         "qualified_tips qualified_overtime vehicle_loan_interest",
         "AmountsEligibleAndFullyAllowed",

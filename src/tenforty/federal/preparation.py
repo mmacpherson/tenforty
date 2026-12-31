@@ -84,7 +84,7 @@ class WageOwners:
 
 @dataclass(frozen=True)
 class HouseholdPolicy:
-    """Wage household evidence, including the optional provisional credit limit."""
+    """Wage household evidence, including the optional supplied credit limit."""
 
     confirmations: Flags
     exclusions: Flags

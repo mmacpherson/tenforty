@@ -12,7 +12,7 @@ applies when the gross amount is missing for a positive taxable amount.
 In a 2026 batch, read `error.details["row_index"]` for the zero-based
 position in zip or expanded cross order. A negative wage still raises
 `ValidationError`, with the first Pydantic error type in `error.code`.
-A genuine fraction of a cent raises `ValueError` with code `invalid_input`.
+In both scalar and batch calls a genuine fraction of a cent raises `ValueError` with code `invalid_input`.
 Float arithmetic within two binary steps of a cent (at most $0.00000001)
 is accepted at that cent. A state routing error such as
 `state_year_unavailable` stops the batch separately. For federal estimate

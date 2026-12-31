@@ -247,7 +247,10 @@ def _explain(error):
             "A marginal rate for this input or output is outside the estimate.",
         )
     if error.stage == "admit" or isinstance(error, InvalidValue):
-        raise ValueError(error.reason) from error
+        invalid = ValueError(error.reason)
+        invalid.code = "invalid_input"
+        invalid.identifier = error.field
+        raise invalid from error
     if error.stage == "prepare" and not isinstance(error, BindingFailure):
         return Refusal(OUTSIDE, error.field, error.reason)
     if isinstance(error.__cause__, GraphRuntimeError):

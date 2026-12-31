@@ -358,8 +358,8 @@ def test_batch_rows_agree_with_scalar(on_error):
             2026,
             "graph",
             (
-                "tenforty has no per-spouse inputs for this year: the graph backend "
-                "takes filer_self_employment_income"
+                "To figure a Schedule SE for each spouse, pass "
+                "filer_self_employment_income"
             ),
         ),
     ],
@@ -367,8 +367,7 @@ def test_batch_rows_agree_with_scalar(on_error):
 def test_text_names_the_per_spouse_route(year, engine, remedy, monkeypatch):
     """The record names the inputs that remove it, and the backend that takes them.
 
-    No released graph or OTS year outside 2024-2025 records it today (no
-    wage base is read for 2026), so a stand-in base is supplied for it.
+    Supply a stand-in wage base to isolate the wording from the year tables.
     """
     monkeypatch.setattr(
         facts, "social_security_wage_base", lambda y: WAGE_BASE.get(y, 1_000_000)
@@ -381,6 +380,4 @@ def test_text_names_the_per_spouse_route(year, engine, remedy, monkeypatch):
     assert remedy in record.text
     assert record.text.endswith(
         "spouse_social_security_wages when the return has wages."
-        if year != 2026
-        else "spouse_social_security_wages when the return has wages, for 2024-2025."
     )

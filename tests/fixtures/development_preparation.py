@@ -116,9 +116,7 @@ def _variant(facts: HouseholdFacts, values: dict) -> tuple[str | None, dict]:
                 "must cover every dependent in the survivor household",
             )
         if facts.supplied_limit is None:
-            _refuse(
-                "supplied_limit", "is required for provisional Schedule 8812 line 13"
-            )
+            _refuse("supplied_limit", "is required for Schedule 8812 line 13")
         return "dependents", {
             "return": {
                 "qualifying_children": children,

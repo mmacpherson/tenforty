@@ -43,6 +43,8 @@ VERIFY_IN_FRESH_PROCESS = dedent(
     args = dict(year=2024, w2_income=50_000, backend="ots")
     assert evaluate_return(**args).federal_total_tax > 0
     assert evaluate_returns(**args).height == 1
+    # A childless wage earner can fall inside the graph's EIC screen.
+    assert evaluate_returns(**(args | {"w2_income": 10000})).height == 1
     assert reads == [], reads
 
     assert evaluate_return(year=2025, w2_income=50_000, backend="graph").federal_total_tax > 0
