@@ -583,8 +583,22 @@ def test_field_explains_federal_count(year):
     assert tf.models.TaxReturnInput.model_fields["num_dependents"].description in field
 
 
-@pytest.mark.requires_graph
-@pytest.mark.parametrize("year", [2023, 2024, 2025])
+def test_legacy_treasury_prompts_are_available_offline():
+    """Reading the two 2023 warnings requires no OTS installation."""
+    for state in ("NC", "OH"):
+        guide = tf.guide(2023, state)
+        assert "U.S. Treasury interest" in str(guide)
+        assert "U.S. Treasury interest" in guide.full()
+
+
+@pytest.mark.parametrize(
+    "year",
+    [
+        pytest.param(2023, marks=pytest.mark.requires_ots),
+        pytest.param(2024, marks=pytest.mark.requires_graph),
+        pytest.param(2025, marks=pytest.mark.requires_graph),
+    ],
+)
 def test_treasury_prompt_tracks_state_notices(year):
     """Expose the Treasury question even before the household runs a check."""
     states = "NC OH" if year == 2023 else "AZ CA IL IN MA ME MI MS NC NJ NY OH OR PA VA"
