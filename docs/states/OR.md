@@ -7,6 +7,14 @@ facts. No
 backend computes Oregon before 2024. The state facts model is
 `state_facts.OR`.
 
+## Social Security benefits
+
+For `social_security_benefits`, the graph subtracts the amount included in
+federal adjusted gross income (Form 1040 line 6b) on Form OR-40 line 11.
+See the [2024 instructions](https://www.oregon.gov/dor/forms/FormsPubs/form-or-40-inst_101-040-1_2024.pdf)
+and [2025 instructions](https://www.oregon.gov/dor/forms/FormsPubs/form-or-40-inst_101-040-1_2025.pdf).
+Oregon still uses federal AGI and federal tax to limit its federal tax subtraction.
+
 ## Quick start
 
 Use this for a full-year Oregon resident. `state_total_tax` is Form OR-40 line
@@ -269,6 +277,13 @@ Each appears in `result.assumptions` only where it can change the result.
   subtractions (Oregon refund, U.S. interest, Social Security, federal and
   military pension, other), the political contribution and other credits, and
   other Oregon taxes.
+
+## Outside the state total in 2024 and 2025
+
+The result flags the kicker for 2025 because the estimate has no prior-year
+Oregon tax amount. See line 32 of [2025 OR-40](https://www.oregon.gov/dor/forms/FormsPubs/form-or-40_101-040_2025.pdf).
+The [2024 form](https://www.oregon.gov/dor/forms/FormsPubs/form-or-40_101-040_2024.pdf)
+uses that line for withholding.
 
 ## Known gaps
 

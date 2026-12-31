@@ -135,6 +135,11 @@ def test_missing_trial_fact():
     )
     assert exc.value.details["axis"] == "w2_income"
     assert exc.value.details["trial_income"] > 0
+    solved = tf.solve_for_income(
+        1000000, 2026, filing_status="Married/Sep", output=AGI, with_assumptions=True
+    )
+    assert solved.value == 1000000
+    assert not solved.refusals
     assert (
         tf.solve_for_income(300000, qbi_is_sstb=False, on_step="closer", **args).value
         > 0
@@ -169,10 +174,21 @@ def test_existing_solver(year):
 def test_trial_refusal_and_bounds():
     """A pending worksheet at a later probe cannot be treated as a missed target."""
     with pytest.raises(tf.UnsupportedReturnError) as exc:
-        tf.solve_for_income(1000000, 2026, filing_status="Married/Sep", output=AGI)
+        tf.solve_for_income(
+            1000000,
+            2026,
+            filing_status="Married/Sep",
+            output=AGI,
+            state_and_local_taxes=1,
+        )
     assert exc.value.code == "federal_pending_guidance"
     assert "w2_income" in str(exc.value)
     assert exc.value.details["trial_income"] > 0
+    solved = tf.solve_for_income(
+        1000000, 2026, filing_status="Married/Sep", output=AGI, with_assumptions=True
+    )
+    assert solved.value == 1000000
+    assert not solved.refusals
     result = tf.solve_for_income(
         10000, 2026, qualified_tips=5000, output=AGI, with_assumptions=True
     )

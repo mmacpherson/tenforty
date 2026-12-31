@@ -425,3 +425,12 @@ def _inputs() -> st.SearchStrategy[dict[str, Any]]:
 def test_random_returns_match(kwargs):
     """A value-agreement oracle, bounded: more examples add runtime, not coverage."""
     assert_scalar_equivalent(backend="ots", **kwargs)
+
+
+@pytest.mark.parametrize("year", [2024, 2025])
+def test_reference_preserves_omitted_dividend_breakdown(year):
+    """The caller can omit box 1b or explicitly report zero."""
+    args = dict(year=year, backend="ots", w2_income=75000, ordinary_dividends=2000)
+    for compare in (assert_scalar_equivalent, assert_batch_equivalent):
+        compare(**args)
+        compare(**args, qualified_dividends=0)

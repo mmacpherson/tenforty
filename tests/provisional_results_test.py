@@ -33,9 +33,9 @@ def checks(result):
         (dict(w2_income=0), set()),
         (dict(w2_income=499999.99), set()),
         (dict(w2_income=500000), set()),
-        (dict(w2_income=500000.01), {"BaseAMT"}),
+        (dict(w2_income=500000.01), set()),
         (dict(w2_income=1000000, filing_status="Married/Joint"), set()),
-        (dict(w2_income=1000000.01, filing_status="Married/Joint"), {"BaseAMT"}),
+        (dict(w2_income=1000000.01, filing_status="Married/Joint"), set()),
         (
             dict(
                 w2_income=85000, qualified_dividends=1000, long_term_capital_gains=1000
@@ -54,13 +54,11 @@ def checks(result):
             dict(long_term_capital_gains=200000, collectibles_gain=1000),
             {
                 "ScheduleDWorksheet",
-                "BaseAMT",
-                "PreferentialAMT",
                 "InvestmentNIIT",
                 "GainNIIT",
             },
         ),
-        (dict(incentive_stock_option_gains=200000), {"BaseAMT"}),
+        (dict(incentive_stock_option_gains=200000), set()),
         (dict(state_and_local_taxes=1), {"ItemizedWorksheet"}),
         (dict(state_and_local_taxes=30000), {"ItemizedWorksheet"}),
         (dict(standard_or_itemized="Standard", state_and_local_taxes=1000), set()),
@@ -200,12 +198,11 @@ def test_discovery_and_docstrings():
 
 
 def test_exemption_worksheet_boundary():
-    """Form 6251 line 5 first falls when income increases above the threshold."""
+    """The final Form 6251 instructions cover the exemption phaseout in both directions."""
     facts = dict(year=2026, w2_income=500000)
     assert checks(tf.evaluate_return(**facts)) == {"OrdinaryRoute"}
     assert checks(tf.marginal_rate(**facts, with_assumptions=True)) == {
         "OrdinaryRoute",
-        "BaseAMT",
     }
 
 
@@ -274,7 +271,7 @@ def test_record_editions_match_archived_irs_footers():
     editions = defaultdict(list)
     with inventory.open(encoding="utf-8", newline="") as stream:
         rows = list(csv.DictReader(stream))
-    assert len({r["sha256"] for r in rows}) == len(rows) == 12
+    assert len({r["sha256"] for r in rows}) == len(rows) == 11
     for row in rows:
         assert row["pdf_page"] == "2"
         assert row["url"].startswith("https://www.irs.gov/pub/irs-dft/")

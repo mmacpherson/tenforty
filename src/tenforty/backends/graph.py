@@ -59,6 +59,8 @@ from ..models import (
     TaxReturnInput,
     UnsupportedInputError,
     UnsupportedReturnError,
+    qbi_threshold,
+    require_business_type,
     require_modeled_special_rate_gains,
     with_fields_set,
 )
@@ -121,6 +123,7 @@ def _natural_values(tax_input: TaxReturnInput) -> dict[str, object]:
         | _OTS_ONLY_DERIVED_FIELDS
         | {"federal_itemized"}
     )
+    values["qbi_is_sstb"] = bool(tax_input.qbi_is_sstb)
     values["standard_or_itemized"] = DEDUCTION_CHOICE_ENCODING[
         tax_input.standard_or_itemized
     ]
@@ -195,6 +198,22 @@ def _require_state_retirement_inputs(
         else None
     )
     inputs = tax_input.model_dump()
+    if (
+        state == "CA"
+        and tax_input.social_security_benefits > 0
+        and tax_input._state_facts.get("income_subtractions") is not None
+        and not tax_input._state_facts.get(
+            "income_subtractions_exclude_social_security"
+        )
+    ):
+        prefix = "" if row_index is None else f"Row {row_index}: "
+        raise UnsupportedInputError(
+            f"{prefix}California subtracts federal line 6b automatically. Exclude Social Security "
+            "from state_facts.CA.income_subtractions and pass income_subtractions_exclude_social_security=True.",
+            code="required_fact",
+            identifier="state_facts.CA.income_subtractions_exclude_social_security",
+            details={"row_index": row_index},
+        )
     reason = _facts.state_retirement_income_refusal(
         state, tax_input.year.value, inputs
     ) or _facts.va_social_security_conflict(state, inputs, tax_input._state_facts)
@@ -568,6 +587,15 @@ _HOUSEHOLD_SUMS = frozenset({"self_employment_income"})
 reader of the total, state returns included, moves with either spouse's amount."""
 
 
+_BENEFIT_AXES = {
+    "az_140_L25_sub_ss_benefits": "Social Security",
+    "il_1040_L5_retirement_subtraction": "Social Security and other retirement income",
+    "me_1040me_L10_me_sub_social_security": "Social Security and railroad retirement benefits",
+    "or_40_L15_or_sub_socsec": "Social Security",
+    "va_760_L5_social_security": "Social Security and Tier 1 railroad retirement benefits",
+}
+
+
 def _require_owner_axis(tax_input: TaxReturnInput, var: str) -> None:
     """Vary self-employment income the way the return states it.
 
@@ -623,9 +651,12 @@ def _require_self_employment_split(
 
 
 def require_form_8995(
-    tax_input: TaxReturnInput, pre_qbi_taxable_income: float, row_index: int | None
+    tax_input: TaxReturnInput,
+    pre_qbi_taxable_income: float,
+    net_qbi: float,
+    row_index: int | None,
 ) -> None:
-    """Refuse two businesses that need Form 8995-A.
+    """Require the service-business answer above the limit and refuse two businesses there.
 
     Over the joint threshold Form 8995-A figures each business's deduction
     from that business's own W-2 wages, UBIA and SSTB status. The public QBI
@@ -633,13 +664,19 @@ def require_form_8995(
     spouses each have a business is refused there. Exactly at the threshold
     Form 8995 still applies.
     """
-    if not tax_input.splits_self_employment:
-        return
     filer = tax_input.filer_self_employment_income
     spouse = tax_input.spouse_self_employment_income
     if not filer or not spouse:
+        if tax_input.qbi_is_sstb is None:
+            require_business_type(
+                tax_input.year.value,
+                tax_input.filing_status,
+                pre_qbi_taxable_income,
+                net_qbi,
+                row_index,
+            )
         return
-    threshold = _facts.QBI_JOINT_THRESHOLD[tax_input.year.value]
+    threshold = qbi_threshold(tax_input.year.value, tax_input.filing_status)
     if pre_qbi_taxable_income <= threshold:
         return
     row = "" if row_index is None else f"Row {row_index}: "
@@ -1898,11 +1935,15 @@ class GraphBackend:
 
         interpreted = InterpretedTaxReturn(**result)
         interpreted._federal_itemizes = itemizes
-        if tax_input.splits_self_employment:
+        if tax_input.splits_self_employment or (
+            tax_input.self_employment_income > 0 and tax_input.qbi_is_sstb is None
+        ):
+            net = evaluator.eval(NET_QBI_NODE)
             require_form_8995(
-                tax_input, evaluator.eval(PRE_QBI_TAXABLE_INCOME_NODE), None
+                tax_input, evaluator.eval(PRE_QBI_TAXABLE_INCOME_NODE), net, None
             )
-            interpreted._net_qbi = evaluator.eval(NET_QBI_NODE)
+            if tax_input.splits_self_employment:
+                interpreted._net_qbi = net
         interpreted._reported_lines = tuple(
             convention["id"]
             for convention in _line_conventions(tax_input.state, tax_input.year.value)
@@ -2144,10 +2185,14 @@ class GraphBackend:
             value > 0 for value in final_results[FEDERAL_ITEMIZES]
         ]
         indices = range(count) if row_indices is None else row_indices
-        for tax_input, pre_qbi, index in zip(
-            tax_inputs, final_results.pop(_PRE_QBI), indices, strict=True
+        for tax_input, pre_qbi, net, index in zip(
+            tax_inputs,
+            final_results.pop(_PRE_QBI),
+            final_results[NET_QBI],
+            indices,
+            strict=True,
         ):
-            require_form_8995(tax_input, pre_qbi, index)
+            require_form_8995(tax_input, pre_qbi, net, index)
         final_results[NET_QBI] = [
             net if tax_input.splits_self_employment else None
             for net, tax_input in zip(final_results[NET_QBI], tax_inputs, strict=True)
@@ -2253,6 +2298,14 @@ class GraphBackend:
         so the two must not be allowed to disagree.
         """
         if isinstance(var, str) and var.startswith(_ALL_KNOWN_PREFIXES):
+            if tax_input.social_security_benefits > 0 and var in _BENEFIT_AXES:
+                raise UnsupportedInputError(
+                    f"{var} covers {_BENEFIT_AXES[var]}. The state already subtracts taxable "
+                    "benefits. Vary social_security_benefits instead.",
+                    code="invalid_axis",
+                    identifier=var,
+                    details={"input": var},
+                )
             return [var]
 
         _require_owner_axis(tax_input, var)

@@ -63,8 +63,11 @@ from .models import (
     TaxReturnInput,
     UnsupportedInputError,
     UnsupportedReturnError,
+    qbi_threshold,
     refuse_aggregate_with_owner_split,
+    require_business_type,
     require_modeled_special_rate_gains,
+    require_released_amounts,
     validate_on_error,
     with_fields_set,
 )
@@ -710,11 +713,6 @@ _FORM_DISPATCH_ALIASES = {
     "Form_8960": "f8960",
 }
 
-_QBI_THRESHOLDS = {
-    2024: {"joint": 383_900.0, "other": 191_950.0},
-    2025: {"joint": 394_600.0, "other": 197_300.0},
-}
-
 
 def _form_8995_input_values(
     year: int,
@@ -749,18 +747,21 @@ def _form_8995a_deduction(
     federal_return: dict[str, Any],
     form_8995: dict[str, Any],
 ) -> float:
-    threshold_kind = (
-        "joint" if filing_status == OTSFilingStatus.MARRIED_JOINT else "other"
+    threshold = qbi_threshold(year, filing_status)
+    phase_range = (
+        100_000.0 if filing_status == OTSFilingStatus.MARRIED_JOINT else 50_000.0
     )
-    threshold = _QBI_THRESHOLDS[year][threshold_kind]
-    phase_range = 100_000.0 if threshold_kind == "joint" else 50_000.0
     taxable_income_before_qbi = federal_return.get("L15", 0.0)
+    if natural_input.get("qbi_is_sstb") is None:
+        require_business_type(
+            year, filing_status, taxable_income_before_qbi, form_8995.get("L5", 0.0)
+        )
     phase = min(
         1.0,
         max(0.0, (taxable_income_before_qbi - threshold) / phase_range),
     )
 
-    applicable_percentage = 1.0 - phase if natural_input["qbi_is_sstb"] else 1.0
+    applicable_percentage = 1.0 - phase if natural_input.get("qbi_is_sstb") else 1.0
     qbi_component = form_8995.get("L5", 0.0) * applicable_percentage
     applicable_wages = natural_input["qbi_w2_wages"] * applicable_percentage
     applicable_ubia = natural_input["qbi_ubia"] * applicable_percentage
@@ -1926,13 +1927,7 @@ def _separate_parent_records(
         or row.year not in (2024, 2025)
         or route is None
         or tax_input.eitc_eligible is False
-        or (
-            tax_input.eitc_eligible is None
-            and tax_input.num_eitc_children is None
-            and tax_input.apart_last_six_months is None
-            and tax_input.separation_agreement_or_decree is None
-            and tax_input.separate_homes_at_year_end is None
-        )
+        or not tax_input.eic_answers_supplied
     ):
         return []
     path = None
@@ -1994,6 +1989,7 @@ def recorded_assumptions(
     *,
     tax_input: TaxReturnInput | None = None,
     federal_eic: float | None = None,
+    figures: Mapping[str, float] | None = None,
 ) -> tuple[Assumption, ...]:
     """Every convention this engine applied to this return, ordered by id.
 
@@ -2118,6 +2114,20 @@ def recorded_assumptions(
     )
     records.extend(record for record in dependent_records if record is not None)
     records.extend(_facts.state_claimable_dependent_assumptions(row, inputs))
+    if row.year in (2024, 2025) and tax_input is not None and figures is not None:
+        from .return_notices import federal_notices, state_notices
+
+        records.extend(federal_notices(tax_input, itemizes, federal_eic, figures))
+        if row.state:
+            records.extend(
+                state_notices(
+                    row.state,
+                    tax_input,
+                    federal_eic,
+                    figures["state_taxable_income"],
+                    figures["federal_adjusted_gross_income"],
+                )
+            )
     return tuple(sorted(records, key=lambda record: record.id))
 
 
@@ -2208,6 +2218,7 @@ def _evaluate_with_engine(
                     result.federal_total_tax,
                     tax_input=tax_input,
                     federal_eic=result.federal_earned_income_credit,
+                    figures=vars(result),
                 )
             }
         )
@@ -2317,7 +2328,7 @@ def evaluate_return(
     self_employment_income: float = 0.0,
     qbi_w2_wages: float = 0.0,
     qbi_ubia: float = 0.0,
-    qbi_is_sstb: bool = False,
+    qbi_is_sstb: bool | None = None,
     rental_income: float = 0.0,
     schedule_1_income: float = 0.0,
     itemized_deductions: float = 0.0,
@@ -2428,7 +2439,7 @@ def _evaluate_return(
     self_employment_income: float,
     qbi_w2_wages: float,
     qbi_ubia: float,
-    qbi_is_sstb: bool,
+    qbi_is_sstb: bool | None,
     rental_income: float,
     schedule_1_income: float,
     itemized_deductions: float,
@@ -2538,6 +2549,7 @@ def _evaluate_return(
     if supplied is not None:
         input_data = with_fields_set(input_data, supplied)
     require_modeled_special_rate_gains(input_data)
+    require_released_amounts(input_data)
 
     row = _facts.fact_row(
         input_data.year, input_data.state, input_data.filing_status, None
@@ -2575,7 +2587,7 @@ def evaluate_returns(
     self_employment_income: list[float] | float = 0.0,
     qbi_w2_wages: list[float] | float = 0.0,
     qbi_ubia: list[float] | float = 0.0,
-    qbi_is_sstb: list[bool] | bool = False,
+    qbi_is_sstb: list[bool | None] | bool | None = None,
     rental_income: list[float] | float = 0.0,
     schedule_1_income: list[float] | float = 0.0,
     itemized_deductions: list[float] | float = 0.0,
@@ -2692,7 +2704,7 @@ def _evaluate_returns(
     self_employment_income: list[float] | float,
     qbi_w2_wages: list[float] | float,
     qbi_ubia: list[float] | float,
-    qbi_is_sstb: list[bool] | bool,
+    qbi_is_sstb: list[bool | None] | bool | None,
     rental_income: list[float] | float,
     schedule_1_income: list[float] | float,
     itemized_deductions: list[float] | float,
@@ -3186,6 +3198,7 @@ def _evaluate_returns(
                                 output["federal_total_tax"],
                                 tax_input=validated_input,
                                 federal_eic=output["federal_earned_income_credit"],
+                                figures=output,
                             )
                         ]
                     }
@@ -3199,7 +3212,9 @@ def _evaluate_returns(
                     )
                 ]
         if evaluated is None:
-            evaluated = _scalar_rows(rows, engine, policy, models, row_facts, supplied)
+            evaluated = _scalar_rows(
+                rows, engine, policy, models, row_facts, supplied, row_indices[group]
+            )
         return [
             result | {"state_facts": _echo_facts(models, row)}
             for result, row in zip(evaluated, row_facts, strict=True)
@@ -3241,7 +3256,8 @@ def _preflight(
         if group[0] != 2026
     }
     for group, tax_inputs in validated.items():
-        for tax_input in tax_inputs:
+        for index, tax_input in zip(row_indices[group], tax_inputs, strict=True):
+            require_released_amounts(tax_input, index)
             row = _facts.fact_row(
                 tax_input.year, tax_input.state, tax_input.filing_status, engines[group]
             )
@@ -3495,6 +3511,7 @@ def _scalar_rows(
     models: dict[str, StateFacts],
     fact_rows: list[_facts.FactRow],
     supplied: frozenset[str] | None = None,
+    row_indices: Sequence[int] | None = None,
 ) -> list[dict]:
     """Evaluate rows one by one, each with only the facts active on it.
 
@@ -3503,18 +3520,24 @@ def _scalar_rows(
     routed again.
     """
     results = []
-    for params, row in zip(params_rows, fact_rows, strict=True):
+    indices = range(len(fact_rows)) if row_indices is None else row_indices
+    for params, row, index in zip(params_rows, fact_rows, indices, strict=True):
         model = models.get(row.state or "")
         active = _facts.active_facts(model, row)
         with warnings.catch_warnings():
             warnings.simplefilter("ignore", LegacyItemizedDeductionsWarning)
-            result = _evaluate_row(
-                engine,
-                params,
-                policy,
-                type(model)(**active) if active else None,
-                supplied,
-            )
+            try:
+                result = _evaluate_row(
+                    engine,
+                    params,
+                    policy,
+                    type(model)(**active) if active else None,
+                    supplied,
+                )
+            except UnsupportedInputError as error:
+                if error.details.get("row_index") is None:
+                    error.details["row_index"] = index
+                raise
         output = result.model_dump(exclude={"assumptions"})
         output["assumptions"] = (
             None
@@ -3562,6 +3585,7 @@ def _graph_facts(
     A state return outside graph scope is refused unless ``allow_unvalidated``.
     """
     require_modeled_special_rate_gains(tax_input)
+    require_released_amounts(tax_input)
     models = _facts.normalize(state_facts)
     row = _facts.fact_row(
         tax_input.year, tax_input.state, tax_input.filing_status, None
@@ -3577,13 +3601,10 @@ def _graph_facts(
 
 
 def _require_form_8995_at(tax_input: TaxReturnInput) -> None:
-    """Refuse a rate or solve at a split return tenforty does not compute.
-
-    Evaluation refuses a return with a business for each spouse whose taxable
-    income before the QBI deduction is over the Form 8995 limit; a derivative
-    or solve there would describe that same return.
-    """
-    if not tax_input.splits_self_employment:
+    """Check business type and the two-business limit at a rate or solve point."""
+    if not tax_input.splits_self_employment and not (
+        tax_input.self_employment_income > 0 and tax_input.qbi_is_sstb is None
+    ):
         return
     from .backends.graph import GraphBackend
 
@@ -3605,6 +3626,9 @@ def _recorded_rate(backend, tax_input, row, output, wrt=None):
         _present_inputs(tax_input),
         result._net_qbi,
         result.federal_total_tax,
+        tax_input=tax_input,
+        federal_eic=result.federal_earned_income_credit,
+        figures=vars(result),
     )
     if wrt is None:
         return MarginalRatesResult(
@@ -3619,7 +3643,12 @@ def _recorded_rate(backend, tax_input, row, output, wrt=None):
 
 def _route_federal_rate(function):
     """Bind before defaults so an omitted business type stays distinguishable."""
-    signature = inspect.signature(function)
+    original = inspect.signature(function)
+    signature = original.replace(
+        parameters=[
+            value for name, value in original.parameters.items() if name != "_supplied"
+        ]
+    )
 
     @functools.wraps(function)
     def dispatch(*args, **kwargs):
@@ -3627,7 +3656,11 @@ def _route_federal_rate(function):
             raise TypeError("with_assumptions must be a boolean")
         year = args[0] if args else kwargs.get("year")
         if getattr(year, "value", year) != 2026:
-            return function(*args, **kwargs)
+            return function(
+                *args,
+                _supplied=frozenset(signature.bind(*args, **kwargs).arguments),
+                **kwargs,
+            )
         bound = signature.bind(*args, **kwargs)
         values = dict(bound.arguments)
         values["year"] = 2026
@@ -3647,6 +3680,7 @@ def _route_federal_rate(function):
         )
         return call(**values)
 
+    dispatch.__signature__ = signature
     return dispatch
 
 
@@ -3666,7 +3700,7 @@ def marginal_rate(
     self_employment_income: float = 0.0,
     qbi_w2_wages: float = 0.0,
     qbi_ubia: float = 0.0,
-    qbi_is_sstb: bool = False,
+    qbi_is_sstb: bool | None = None,
     rental_income: float = 0.0,
     schedule_1_income: float = 0.0,
     itemized_deductions: float = 0.0,
@@ -3710,6 +3744,7 @@ def marginal_rate(
     wrt: str = "w2_income",
     output: str = "total_tax",
     with_assumptions: bool = False,
+    _supplied: frozenset[str] | None = None,
 ) -> float | MarginalRateResult:
     """Compute a planning rate or a MarginalRateResult with .rate.
 
@@ -3801,6 +3836,8 @@ def marginal_rate(
 
     from .backends import require_available
 
+    if with_assumptions and _supplied is not None:
+        tax_input = with_fields_set(tax_input, _supplied)
     row = _graph_facts(tax_input, state_facts, allow_unvalidated)
     backend = require_available("graph")
     if not with_assumptions:
@@ -3832,7 +3869,7 @@ def marginal_rates(
     self_employment_income: float = 0.0,
     qbi_w2_wages: float = 0.0,
     qbi_ubia: float = 0.0,
-    qbi_is_sstb: bool = False,
+    qbi_is_sstb: bool | None = None,
     rental_income: float = 0.0,
     schedule_1_income: float = 0.0,
     itemized_deductions: float = 0.0,
@@ -3875,6 +3912,7 @@ def marginal_rates(
     allow_unvalidated: bool = False,
     output: str = "total_tax",
     with_assumptions: bool = False,
+    _supplied: frozenset[str] | None = None,
 ) -> dict[str, float | None] | MarginalRatesResult:
     """Compute planning rates or a MarginalRatesResult with .rates.
 
@@ -3962,6 +4000,8 @@ def marginal_rates(
 
     from .backends import require_available
 
+    if with_assumptions and _supplied is not None:
+        tax_input = with_fields_set(tax_input, _supplied)
     row = _graph_facts(tax_input, state_facts, allow_unvalidated)
     backend = require_available("graph")
     if with_assumptions:
@@ -4007,7 +4047,7 @@ def solve_for_income(
     self_employment_income: float = 0.0,
     qbi_w2_wages: float = 0.0,
     qbi_ubia: float = 0.0,
-    qbi_is_sstb: bool = False,
+    qbi_is_sstb: bool | None = None,
     rental_income: float = 0.0,
     schedule_1_income: float = 0.0,
     itemized_deductions: float = 0.0,

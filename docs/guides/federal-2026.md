@@ -47,10 +47,9 @@ limits signed Schedule 1 income, Schedule 1-A amounts, qualified dividends,
 short-term gains, special-rate components, Social Security benefits,
 IRA and pension distributions (gross and taxable) and unemployment
 compensation to $1.25 million each in
-magnitude. Smaller household limits can apply. Married separate returns
-stop if alternative minimum tax (AMT) income on Form 6251 line 4 before
-the separate adjustment exceeds $640,200. The adjustment at higher
-incomes awaits final instructions.
+magnitude. Smaller household limits can apply. For married separate returns,
+[Form 6251 line 4](https://www.irs.gov/pub/irs-pdf/i6251.pdf#page=9)
+adds half the excess of AMT income over $640,200, up to $70,100.
 A refusal does not establish tax ineligibility.
 
 The federal estimate raises `UnsupportedReturnError`. Read `code` to
@@ -107,12 +106,9 @@ An estimate with only $60,000 of wages has one draft check, `OrdinaryRoute`.
 The ordinary Medicare wage and charity conventions remain separate.
 
 A check applies when a change in the draft text could affect the reported
-figures, even if the final line is zero. A wage return using only the
-exemption and rates printed on final Form 6251 needs no draft AMT check.
-Reaching the exemption phaseout, an adjustment governed by the instructions
-or Part III adds `BaseAMT` even if line 11 stays zero. For example, for a
-single filer with wages alone, $500,000 is still at the full exemption
-and $500,000.01 enters the phaseout. Part III adds `PreferentialAMT` too.
+figures, even if the final line is zero. The final Form 6251 instructions
+cover AMT, including the exemption phaseout and Part III. When AMT uses
+figures from a draft worksheet, its source still appears in the records.
 
 Read `result.assumptions` for a single return. Each batch row carries the
 same records as JSON strings in `assumptions`. A record with ID
@@ -143,6 +139,20 @@ calculation. Both claimable boxes await the 2026 Form 1040 instructions,
 pages 36–38 (DependentDeduction). Social Security benefits await those
 instructions for line 6 (SocialSecurityWorksheet). A provisional amount
 can still be calculated for the subsets below.
+
+### What the result assumes
+
+Check the records when filing as head of household or qualifying surviving
+spouse without claiming a dependent. The result also flags losses taken in
+full, an increase to ordinary dividends to include qualified dividends, and
+an unanswered credit question for a parent whose income allows the credit.
+Enter gains and losses after prior-year carryovers.
+
+A qualified pension stays outside net investment income. Tax-exempt
+interest is treated as free of private activity bond adjustments. The
+records flag these conventions when changing the treatment could affect tax.
+When the business wage or property limit reduces the deduction, supply
+`qbi_w2_wages` and `qbi_ubia` to replace the zero defaults.
 
 ### Selecting a return
 
@@ -537,11 +547,11 @@ Rule names identify admission and omission checks. Only applicable conventions a
 | `payroll` | Do you need a refund estimate or the refundable child credit? | Leave line 28 undetermined. Do not estimate payroll withholding or a refund. | Convention |
 | `federal.form_1040.line_12e.spouse_not_itemizing` | Which deduction will you take, and who qualifies for the extra age or blindness amounts? `standard_or_itemized='Auto'`, `filer_65_or_older=False`, `spouse_65_or_older=False`, `filer_blind=False`, `spouse_blind=False` | Auto compares deduction amounts and takes Standard on ties. Separate filers must choose Itemized if required. Otherwise assume Standard available. The estimate treats the age and blindness flags as qualifying boxes. | Convention |
 | `living` | If filing separately, did you live with your spouse at any time during the year? `lived_with_spouse=None` | Require lived_with_spouse for positive benefits or a contingent age credit on separate returns. | Convention |
-| `children` | How many dependents do you claim, and how many qualify for the child tax credit? `num_dependents=0`, `num_ctc_dependents=None` | Count all dependents as qualifying children when the subset is omitted. The remainder qualifies for ODC. Neither count determines EIC. | Convention |
-| `federal.form_1040.line_27a.missing_eligibility_or_count` | Are you eligible for the earned income credit, how many children qualify, and if filing separately which separation test applies? `eitc_eligible=None`, `num_eitc_children=None`, `apart_last_six_months=None`, `separation_agreement_or_decree=None`, `separate_homes_at_year_end=None` | Use the independent EIC child count, capped at three only for table lookup. True covers the other eligibility rules, including childless Rule 11. Separate filers need a qualifying child and either different main homes throughout July to December or a qualifying document and separate households at year end. A decisive bar gives zero. Leave line 27a undetermined when a missing answer could change it. | Convention |
+| `children` | How many dependents do you claim, and how many qualify for the child tax credit? `num_dependents=0`, `num_ctc_dependents=None` | When no subset is supplied, the estimate treats every dependent as a qualifying child with a valid work-authorized Social Security number. The remainder qualifies for ODC. Neither count determines EIC. | Convention |
+| `federal.form_1040.line_27a.missing_eligibility_or_count` | Are you eligible for the earned income credit, how many children qualify, and if filing separately which separation test applies? `eitc_eligible=None`, `num_eitc_children=None`, `apart_last_six_months=None`, `separation_agreement_or_decree=None`, `separate_homes_at_year_end=None` | Use the independent EIC child count, capped at three only for table lookup. True covers the other eligibility rules, including childless Rule 11. For a positive childless credit with every relevant adult marked 65 or older, the estimate assumes at least one was born on January 1, 1962. Separate filers need a qualifying child and either different main homes throughout July to December or a qualifying document and separate households at year end. A decisive bar gives zero. Leave line 27a undetermined when a missing answer could change it. | Convention |
 | `federal.schedule_e.line_26.passive_rental` | How much allowed rental income or loss and other Schedule 1 income do you have? `rental_income=0.0`, `schedule_1_income=0.0` | Use allowed net passive rent with no investment expenses. Other income is outside investment income. Refuse potential excess business losses without the Form 461 classification. | Decided 2026-12-28, Departure |
 | `federal.form_1040.line_27a.unclassified_earnings` | Does your other income include earnings? | The other income total does not identify earnings. Leave line 27a undetermined when EIC would otherwise be calculated. Keep the nonrefundable credit and total tax. | Departure |
-| `federal.form_8995.line_2.domestic_business` | Is the business a specified service trade or business, and what wages and property qualify for the business deduction? `qbi_is_sstb=False`, `qbi_w2_wages=0.0`, `qbi_ubia=0.0` | Use domestic regular-method Schedule C with allowed losses, no carryovers and supplied expensed wages and qualified basis. Require explicit SSTB status for positive QBI above the income threshold. Refuse two businesses requiring 8995-A. | Decided 2026-12-28, Departure |
+| `federal.form_8995.line_2.domestic_business` | Is the business a specified service trade or business, and what wages and property qualify for the business deduction? `qbi_is_sstb=None`, `qbi_w2_wages=0.0`, `qbi_ubia=0.0` | Use domestic regular-method Schedule C with allowed losses, no carryovers and supplied expensed wages and qualified basis. Require explicit SSTB status for positive QBI above the income threshold. Report omitted business wages or property when zero limits the deduction. Refuse two businesses requiring 8995-A. | Decided 2026-12-28, Departure |
 | `federal.schedule_d.line_16.equal_amt_basis` | What dividends and capital gains do you have, including qualified dividends and special-rate gains? `ordinary_dividends=0.0`, `qualified_dividends=0.0`, `short_term_capital_gains=0.0`, `long_term_capital_gains=0.0`, `collectibles_gain=0.0`, `unrecaptured_section_1250_gain=0.0` | Use final eligible components and equal AMT basis without Form 4952 adjustments. Total dividends include the qualified portion. | Convention |
 | `federal.schedule_a.line_5e.no_exclusions` | What state and local taxes and other deductions would you claim if you itemized? `federal_itemized=None`, `itemized_deductions=0.0`, `state_and_local_taxes=0.0` | No excluded income added to SALT MAGI. Allow the legacy non-tax total equally for AMT unless a structured split is supplied instead. | Convention |
 | `federal.schedule_r.line_13b.qualified_distributions` | What benefits and distributions did you receive, and how much of each IRA distribution and pension is taxable? `ira_distributions=0.0`, `taxable_ira_distributions=None`, `pensions=0.0`, `taxable_pensions=None`, `unemployment_compensation=0.0`, `social_security_benefits=0.0` | Require taxable portions for positive distributions. Estimate qualified plans with rollover or basis recovery, no additional distribution taxes, no disability wages or credit and zero Schedule R line 13b. | Convention |
@@ -566,8 +576,6 @@ each document before relying on it.
 | [BusinessPhaseIn](https://www.irs.gov/pub/irs-pdf/i8995a.pdf) | Verify Schedule A scaling of QBI, wages and UBIA before the Part II limits and Part III phase-in. Confirm the surviving-spouse threshold of $201,750 versus the joint $403,500. Resolve whether 199A(i) tests SSTB income after the 199A(d)(3) reduction or full QBI for the $400 minimum on lines 40 and 41. Currently use reduced QBI. |
 | [ItemizedWorksheet](https://www.irs.gov/pub/irs-pdf/i1040sca.pdf) | Recheck final Schedule A lines 5e and 18, the SALT worksheet and overall deduction limitation. |
 | [ScheduleDWorksheet](https://www.irs.gov/pub/irs-pdf/i1040sd.pdf) | Verify the Schedule D Tax Worksheet including lines 21, 28 and 47. |
-| [PreferentialAMT](https://www.irs.gov/pub/irs-pdf/i6251.pdf) | Check the Part III transfers and exemption worksheet against final instructions. When worksheet line 4 exceeds regular taxable income, reconcile Form 6251 line 13 and the 15% band with 26 USC 55(b)(3)(C)(ii) and 1(h)(1)(C)(ii). |
-| [BaseAMT](https://www.irs.gov/pub/irs-pdf/i6251.pdf) | Check the exemption worksheet against the final thresholds and reconcile the separate-filer line 4 add-back percentage. Confirm line 1a excludes Schedule 1-A line 43 and verify line 3 itemized adjustments. |
 | [InvestmentNIIT](https://www.irs.gov/pub/irs-pdf/i8960.pdf) | Check plan and unemployment exclusions. Verify MAGI and passive rental losses against final instructions. Check that active Schedule C income enters line 4a and is excluded on line 4b. |
 | [EICLookup](https://www.irs.gov/pub/irs-pdf/i1040gi.pdf) | Check Step 5 and the second lookup on AGI, plus Worksheet B treatment of each business above and below the Schedule SE stop. Use the EIC Table in Publication 1040 (2026), pp. 16–27. |
 | [DistributionLines](https://www.irs.gov/pub/irs-pdf/i1040gi.pdf) | Verify fully taxable and partial distributions on lines 4a/b and 5a/b, disability pension routing and Schedule 1 line 7 against final instructions. |

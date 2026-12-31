@@ -222,15 +222,22 @@ def test_survivor_refusals():
                     loaded, replace(request, confirmations=remaining | override)
                 )
             assert exc.value.field == f"confirmations.{name}"
-    for children, others in [(0, 0), (0, 1), (1, 1), (4, 0), (1.5, 0)]:
+    for children, others, expected_field in [
+        (0, 0, "count_total"),
+        (0, 1, "us_form_8812_L6"),
+        (1, 1, "us_form_8812_L6"),
+        (4, 0, "count_total"),
+        (1.5, 0, "us_form_8812_L4"),
+    ]:
         invalid = amounts | {
             "qualifying_children": children,
             "other_dependents": others,
         }
-        with pytest.raises(DevelopmentRefusalError):
+        with pytest.raises(DevelopmentRefusalError) as refusal:
             admit_and_prepare(
                 loaded, replace(request, variant_amounts={"return": invalid})
             )
+        assert refusal.value.field == expected_field
     for variant in (
         None,
         "care",

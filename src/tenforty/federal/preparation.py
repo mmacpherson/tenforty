@@ -187,7 +187,7 @@ NEUTRAL = {
     "self_employment_income": 0.0,
     "qbi_w2_wages": 0.0,
     "qbi_ubia": 0.0,
-    "qbi_is_sstb": False,
+    "qbi_is_sstb": None,
     "rental_income": 0.0,
     "schedule_1_income": 0.0,
     "itemized_deductions": 0.0,
@@ -242,6 +242,8 @@ def _refuse(name: str, reason: str, *, condition: str | None = None) -> NoReturn
 def _check_neutral(name: str, value: Any) -> None:
     if name not in NEUTRAL:
         _refuse(name, "has no 2026 preparation policy")
+    if name == "qbi_is_sstb" and value is False:
+        return
     expected = NEUTRAL[name]
     if isinstance(expected, float):
         value, _ = _parse_amount(value, field=name)

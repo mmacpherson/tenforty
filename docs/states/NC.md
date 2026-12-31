@@ -3,6 +3,13 @@
 Graph computes North Carolina Form D-400 for full-year residents in 2024 and
 2025, and the default, `backend="auto"`, sends these returns to graph. OTS computes 2023.
 
+## Social Security benefits
+
+For `social_security_benefits`, the graph subtracts the amount included in
+federal adjusted gross income (Form 1040 line 6b) on D-400 Schedule S line 19.
+See the [2024 instructions](https://www.ncdor.gov/2024-d-401-individual-income-tax-instructions/open)
+and [2025 instructions](https://www.ncdor.gov/2025-d-401-individual-income-tax-instructions/open).
+
 ## Quick start
 
 Use this for a full-year North Carolina resident. North Carolina has no city or

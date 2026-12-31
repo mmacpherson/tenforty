@@ -24,8 +24,8 @@ amtLines method difference iso senior agi deduction deductions regular = do
   a1a <- interior "A1a" "deductions" (deductions .-. senior)
   a1b <- interior "A1b" "signed_income" (agi .-. a1a)
   a2a <- interior "A2a" "add_back" deduction
-  -- 26 USC 55(d)(2), (4)(A)(ii). The separate-return adjustment
-  -- above $640,200 is replayed only in provisional worksheet controls.
+  -- 2026 Form 6251 instructions p. 9, line 4. Apply the separate-filer
+  -- adjustment once to the subtotal before calculating the exemption.
   before <- interior "Before" "before_addback" (a1b .+. a2a .+. iso .+. difference)
   let adjustment = smallerOf (dollars 70100) ((before `subtractNotBelowZero` dollars 640200) .*. rate 0.5)
       nil = dollars 0

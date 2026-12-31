@@ -88,7 +88,9 @@ SINGLE_2024 = {"year": 2024, "filing_status": "Single", "eitc_eligible": False}
 # total rises with them (see the touching-plateau test for the 0% band).
 AXES = [
     pytest.param("w2_income", {}, id="wages"),
-    pytest.param("self_employment_income", {"w2_income": 30_000.0}, id="se"),
+    pytest.param(
+        "self_employment_income", {"w2_income": 30_000.0, "qbi_is_sstb": False}, id="se"
+    ),
     pytest.param(
         "qualified_dividends",
         {"w2_income": 120_000.0, "ordinary_dividends": 2_000.0},

@@ -35,8 +35,12 @@ The deriver reads the cross-reference from 26 USC 55(b)(3)(C)(ii) to
 1(h)(1)(C)(ii) as potentially limiting the 15% band by regular taxable
 income. At the four positive excesses that would shift the excess to
 20%, raising AMT by $11.783, $305, $610 and $0.0005 respectively.
-Recheck this conflict against final 2026 instructions before finalising
-PreferentialAMT. Only the printed-form reading supplies expectations.
+[Final instructions](../../mfs-amt-2026/evidence.md) p. 13 still direct
+the filer to the regular worksheet amounts when none of statements 1–3
+apply. Form 6251 line 13 specifies worksheet line 4, even above regular
+taxable income. The tests use that printed rule. The alternative statutory
+interpretation remains a question about the 15% band. The regular
+worksheet still depends on the draft Form 1040 instructions.
 
 The CSV retains three alternatives for review. `STAT1_` floors the
 statutory excess, `STAT2_` uses the literal expression without a floor,

@@ -1,6 +1,5 @@
 checks,label,pdf_page,footer,url,retrieved_utc,sha256,archive,log_line
 OrdinaryRoute SocialSecurityWorksheet DependentDeduction DistributionLines EICLookup,Form 1040 instructions,2,"Nov 24, 2026",https://www.irs.gov/pub/irs-dft/i1040gi--dft.pdf,2026-12-26T03:08:26Z,d25f70df6575fd1347d9b220a2a8e70d7c49bf20b8428179456d9ecce5219f3f,aqx-2026-1a/sources/dft_i1040gi.pdf,3
-BaseAMT PreferentialAMT,Form 6251 instructions,2,"Nov 19, 2026",https://www.irs.gov/pub/irs-dft/i6251--dft.pdf,2026-12-26T03:08:27Z,e8d862034f9bffbd63a9111ee493d2e72e4d6df9919dd6454addb447f906c6dc,aqx-2026-1a/sources/dft_i6251.pdf,6
 InvestmentNIIT GainNIIT,Form 8960 instructions,2,"Dec 14, 2026",https://www.irs.gov/pub/irs-dft/i8960--dft.pdf,2026-12-26T16:52:58Z,fcf06c3f4e3e24fa717542febc05e72b6eae3335b0352e61b1f83bd96198a11a,aqx-2026-gains-amt/sources/i8960--dft.pdf,12
 ChildCreditLimit EarnedIncome8812,Schedule 8812 instructions,2,"Aug 18, 2026",https://www.irs.gov/pub/irs-dft/i1040s8--dft.pdf,2026-12-27T17:32:23Z,d1b1893ee232e2cd909a94ac2ef3ba9f2bb2a9591f8f238a6c61b75db3bf4335,aqx-2026-lift4-children/sources/i1040s8--dft.pdf,6
 CreditEarnings,Publication 503,2,"Oct 28, 2026",https://www.irs.gov/pub/irs-dft/p503--dft.pdf,2026-12-27T07:56:19Z,7d2218243ce4e924ce530c57f94ae5804de660d0e291321e460ca772c93409c1,aqx-2026-lift4-order/sources/p503--dft.pdf,45

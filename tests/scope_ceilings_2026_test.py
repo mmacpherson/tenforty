@@ -30,12 +30,12 @@ FILE = Path(__file__).parent / "fixtures/remaining-range-2026/cases.csv"
 with FILE.open(encoding="utf-8") as stream:
     ROWS = list(csv.DictReader(stream))
 
-GUARD = "us_form_6251_SeparateAdjustment"
+ADJUSTMENT = "us_form_6251_SeparateAdjustment"
 LINES = phase_in_lines()
 LINES.update(
     {k.replace("seF_l", "sse_"): v for k, v in LINES.items() if k.startswith("seF_l")}
 )
-LINES.update(f6251_4_pre_mfs="us_form_6251_Before", f6251_4_mfs_addback=GUARD)
+LINES.update(f6251_4_pre_mfs="us_form_6251_Before", f6251_4_mfs_addback=ADJUSTMENT)
 
 
 @pytest.fixture(scope="module")
@@ -105,14 +105,8 @@ def test_scope(loaded, row):
     bound = SCALAR.bind(**args)
     bound.apply_defaults()
     prepared = _prepare(loaded, facts, bound.arguments)
-    if expected.get("f6251_4_mfs_addback", 0) > 0:
-        with pytest.raises(DevelopmentRefusalError) as error:
-            result_2026(loaded, facts, **args)
-        assert (error.value.stage, error.value.field) == ("evaluate", GUARD)
-        prepared = replace(prepared, allow_nonzero=(*prepared.allow_nonzero, GUARD))
-    else:
-        result = result_2026(loaded, facts, **args)
-        assert result.federal_total_tax == expected["f1040_24a"]
+    result = result_2026(loaded, facts, **args)
+    assert result.federal_total_tax == expected["f1040_24a"]
     actual = _evaluate_prepared(
         loaded, prepared, additional_outputs={k: LINES[k] for k in expected}
     )
@@ -168,3 +162,22 @@ def test_far_above_wage_boundary(status, standard, start, base, medicare):
     additional = Decimal("0.009") * (wages - medicare)
     result = project_2026(year=2026, filing_status=status, w2_income=wages)
     assert result.total_tax == float(regular + additional)
+
+
+def test_separate_line_four_published_example(loaded):
+    """Published worked example, 2026 i6251 p. 9, line 4 (mfs-amt-2026/evidence.md)."""
+    row = next(r for r in ROWS if r["case_id"] == "C1-M-W640200")
+    facts, args = _request(loaded, row)
+    args["w2_income"] = 660200
+    facts = replace(facts, owners=WageOwners(660200))
+    bound = SCALAR.bind(**args)
+    bound.apply_defaults()
+    lines = _evaluate_prepared(
+        loaded,
+        _prepare(loaded, facts, bound.arguments),
+        additional_outputs={
+            "before": "us_form_6251_Before",
+            "after": "us_form_6251_A4",
+        },
+    )
+    assert (lines["before"], lines["after"]) == (660200, 670200)

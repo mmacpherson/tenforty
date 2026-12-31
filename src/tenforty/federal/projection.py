@@ -7,7 +7,7 @@ from functools import cache
 
 from pydantic import ValidationError
 
-from tenforty import core, state_facts
+from tenforty import core, return_notices, state_facts
 from tenforty.errors import GraphDirectionalError
 from tenforty.federal import provisional
 from tenforty.federal.policy import RULES, SEPARATION_INPUTS, Estimate
@@ -159,6 +159,9 @@ def _prepare_projection(*args, **kwargs):
     supplied = set(bound.arguments)
     bound.apply_defaults()
     v = {key: _native_scalar(value) for key, value in bound.arguments.items()}
+    if v["qbi_is_sstb"] is None:
+        supplied.discard("qbi_is_sstb")
+        v["qbi_is_sstb"] = False
     _validate_projection(v)
     if v["dependent_exemptions"]:
         _refuse(
@@ -209,6 +212,20 @@ def _point(*args, **kwargs):
         if not any(possible(n) for n in ((count,) if count else (1, 2, 3))):
             estimate.eic = False
             prepared = replace(prepared, eic_ineligible=True)
+    if (
+        v["num_dependents"]
+        and estimate.eic is None
+        and v["eitc_eligible"] is None
+        and v["num_eitc_children"] is None
+    ):
+        for count in range(
+            min(3, v["num_dependents"]), 0 if estimate.route else -1, -1
+        ):
+            probe = _bound_runtime(loaded, prepared)
+            probe.set("refunds_EICChildren", count)
+            if probe.eval("refunds_BeforeBar"):
+                estimate.used.add("possible_credit")
+                break
     result = _result(loaded, prepared, runtime=exact)
     net_qbi = exact.eval("us_form_8995_L2_total") if estimate.business else 0
     if exact.eval("us_schedule_a_Selected"):
@@ -223,13 +240,59 @@ def _checked_projection(*args, **kwargs):
     return _point(*args, **kwargs)[1]
 
 
+def _material_notices(exact, point):
+    """Screen for omissions on the chosen income and credit worksheets."""
+    v, estimate, prepared, net_qbi, result = point
+    yield from return_notices.household_notices(
+        2026, v["filing_status"], v, result.federal_earned_income_credit
+    )
+    if v["schedule_1_income"] < 0:
+        yield return_notices.OTHER_LOSS
+    if v["qualified_dividends"] > v["ordinary_dividends"]:
+        yield return_notices.DIVIDEND_TOTAL
+    if v["tax_exempt_interest"]:
+        # Form 6251 adds both adjustments dollar for dollar before the
+        # separate-filer adjustment. Test exposure on an isolated evaluator.
+        probe = _bound_runtime(_year(), prepared)
+        adjustment = (
+            prepared.node_inputs.get("us_form_6251_A2i", 0) + v["tax_exempt_interest"]
+        )
+        probe.set("us_form_6251_A2i", adjustment)
+        if probe.eval("us_form_6251_A11") > 0:
+            yield return_notices.NO_BOND_ADJUSTMENT
+    if v["taxable_pensions"]:
+        income = exact.eval("us_form_8960_L8_net")
+        excess = exact.eval("us_form_8960_L15_excess")
+        if min(excess, income + v["taxable_pensions"]) > max(0, income):
+            yield return_notices.QUALIFIED_PENSION
+    if (
+        net_qbi > 0
+        and estimate.omitted_business_inputs
+        and exact.eval("us_form_8995_A22")
+    ):
+        # Part II uses the applicable percentage for a service business.
+        # The taxable income cap and minimum deduction can mask a wage limit.
+        maximum = min(
+            exact.eval("us_form_8995_A3"),
+            exact.eval("us_form_8995_L14_limit"),
+        )
+        if exact.eval("us_form_8995_L17_deduction") < maximum:
+            yield return_notices.wage_limit_notice(
+                list(estimate.omitted_business_inputs)
+            )
+
+
 def _records(exact, point, directions):
     v, estimate, _, net_qbi, result = point
     records = result.assumptions + estimate.records(v, net_qbi, result)
     checks = provisional.records(
         _year().coverage["provisional_items"], v, estimate, exact, directions
     )
-    return tuple(sorted((*records, *checks), key=lambda a: a.id))
+    return tuple(
+        sorted(
+            (*records, *_material_notices(exact, point), *checks), key=lambda a: a.id
+        )
+    )
 
 
 def _project(*args, **kwargs):
@@ -394,8 +457,9 @@ def projected_marginal_rates(
 def scalar_arguments(row, supplied):
     """Preserve raw pennies and omission of the service-business answer."""
     args = {name: row[name] for name in SCALAR.parameters if name in row}
-    if supplied is not None and "qbi_is_sstb" not in supplied:
-        args.pop("qbi_is_sstb", None)
+    for name in ("qbi_is_sstb", "qbi_ubia", "qbi_w2_wages"):
+        if supplied is not None and name not in supplied:
+            args.pop(name, None)
     args["year"] = 2026
     return args
 

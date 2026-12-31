@@ -383,7 +383,15 @@ def _federal(year: int) -> TaxGuide:
         ),
     )
     if year in SE_SPLIT_YEARS:
+        qbi, loss = (191_950, 305_000) if year == 2024 else (197_300, 313_000)
         questions += (
+            Question(
+                ("qbi_is_sstb",),
+                f"Is the business a specified service trade or business? With positive qualified business income, "
+                f"answer True or False if taxable income before the deduction exceeds ${qbi:,} "
+                f"(${2 * qbi:,} on a joint return). Losses that could exceed the Form 461 limit of "
+                f"${loss:,} (${2 * loss:,} on a joint return) are outside this estimate.",
+            ),
             Question(
                 (
                     "filer_self_employment_income",
@@ -406,7 +414,7 @@ def _federal(year: int) -> TaxGuide:
         questions += (
             Question(
                 ("qualified_tips", "qualified_overtime", "vehicle_loan_interest"),
-                "Any qualifying tips or overtime premium already in wages, or qualifying vehicle loan interest? Check Schedule 1-A.",
+                "Any qualifying tips or overtime premium already in wages, or qualifying vehicle loan interest? Tips and overtime together cannot exceed W-2 wages. Check Schedule 1-A.",
             ),
         )
     return TaxGuide(
@@ -478,9 +486,9 @@ def _federal(year: int) -> TaxGuide:
                 "federally: the Social Security Benefits Worksheet, Form 1040 lines 4a-6b and Schedule 1 line 7. "
                 "The credit for the elderly (Schedule R) is computed for a filer or spouse 65 or older; "
                 "the under-65 disability route and nontaxable veterans' and other non-Code pensions (line 13b, taken as 0) are not. "
-                "State returns take this income as federally taxed: a state's own exclusions, subtractions and credits "
-                "for it are not applied, and result.assumptions records state.retirement_income.not_applied, "
-                "so state figures with retirement income are provisional."
+                "AZ, CA, IL, IN, ME, NC, NY, OH, OR and VA subtract the federally taxable "
+                "Social Security benefits. Check state.retirement_income.not_applied in "
+                "result.assumptions for other state provisions the estimate leaves out."
             ),
             (
                 f"See docs/coverage.md ({COVERAGE_URL}) for each item's effect on the estimate."

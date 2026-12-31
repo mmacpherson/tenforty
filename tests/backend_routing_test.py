@@ -980,6 +980,7 @@ def test_default_backend_applies_the_state_facts_contract(engine_calls):
             no_fact = tenforty.evaluate_return(**oh_joint, backend="ots")
         assert [record.id for record in no_fact.assumptions] == [
             "federal.form_8959.line_1.w2_box_1_used_as_box_5",
+            "oh.local_income_tax",
             "oh.ots.joint_filing_credit.not_taken",
         ]
         engine_calls.clear()

@@ -1918,8 +1918,8 @@ mod tests {
                 .filter(|sf| sf.presence.is_some())
                 .count();
 
-            assert_eq!(total_state_fields, 85, "year {year}");
-            assert_eq!(total_active_policies, 355, "year {year}");
+            assert_eq!(total_state_fields, 86, "year {year}");
+            assert_eq!(total_active_policies, 360, "year {year}");
             assert_eq!(subset_fields, 18, "year {year}");
             assert_eq!(presence_flags, 5, "year {year}");
 

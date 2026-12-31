@@ -372,14 +372,13 @@ REACH = {
     "qbi_is_sstb": (6, 2, 0, 0, 0, 0),
     "qualified_overtime": (0, 0, 2, 0, 0, 0),
     "qualified_tips": (0, 0, 2, 0, 0, 0),
-    "reached": (1247, 1385, 442, 419, 440, 0),
+    "reached": (1247, 1385, 462, 419, 440, 0),
     "rental_income": (4, 4, 0, 0, 0, 0),
     "repayment": (7, 15, 7, 5, 5, 0),
     "saver": (13, 13, 0, 0, 0, 0),
     "unclassified earnings": (5, 5, 0, 0, 0, 0),
     "spouse_claimable_as_dependent": (0, 13, 0, 0, 0, 0),
     "unknown EIC eligibility": (2, 0, 0, 0, 0, 0),
-    "filing_status": (0, 0, 20, 0, 0, 0),
     "filer_self_employment_income": (0, 4, 0, 0, 0, 0),
     "standard_or_itemized": (17, 17, 8, 8, 8, 0),
     "worksheet example": (4, 2, 1, 0, 0, 0),
@@ -392,20 +391,20 @@ def test_public_input_reach():
     compared = Counter()
     actual = Counter((status, reason) for _, _, status, reason, _ in replay(compared))
     assert compared == {
-        "total_tax": 3933,
-        "federal_total_tax": 3933,
-        "federal_taxable_income": 3933,
-        "federal_effective_tax_rate": 3933,
-        "federal_adjusted_gross_income": 3933,
-        "federal_tax_bracket": 3933,
-        "federal_income_tax": 3892,
-        "federal_amt": 3892,
-        "federal_additional_medicare_tax": 3491,
-        "federal_child_tax_credit": 3055,
-        "federal_qbi_deduction": 2733,
-        "federal_se_tax": 2502,
-        "federal_niit": 2363,
-        "federal_earned_income_credit": 1301,
+        "total_tax": 3953,
+        "federal_total_tax": 3953,
+        "federal_taxable_income": 3953,
+        "federal_effective_tax_rate": 3953,
+        "federal_adjusted_gross_income": 3953,
+        "federal_tax_bracket": 3953,
+        "federal_income_tax": 3912,
+        "federal_amt": 3912,
+        "federal_additional_medicare_tax": 3511,
+        "federal_child_tax_credit": 3068,
+        "federal_qbi_deduction": 2746,
+        "federal_se_tax": 2515,
+        "federal_niit": 2372,
+        "federal_earned_income_credit": 1305,
     }
     assert set(InterpretedTaxReturn.model_fields) == set(compared) | set(
         STATE_DEFAULTS
@@ -511,11 +510,6 @@ def test_all_guards_have_public_refusals():
 @pytest.mark.parametrize(
     ("inputs", "fact", "reason"),
     [
-        (
-            dict(filing_status="Married/Sep", w2_income=700000),
-            "filing_status",
-            "Form 6251",
-        ),
         (
             dict(w2_income=700000, state_and_local_taxes=1),
             "standard_or_itemized",

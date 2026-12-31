@@ -109,6 +109,7 @@ PROFILES: dict[str, dict] = {
     },
     "qbi_wage_limited": {
         "self_employment_income": 330_000,
+        "qbi_is_sstb": False,
         "qbi_w2_wages": 150_000,
         "qbi_ubia": 300_000,
     },
@@ -116,7 +117,7 @@ PROFILES: dict[str, dict] = {
         "self_employment_income": 480_000,
         "qbi_is_sstb": True,
     },
-    "qbi_phase_in_no_wages": {"self_employment_income": 210_000},
+    "qbi_phase_in_no_wages": {"self_employment_income": 210_000, "qbi_is_sstb": False},
 }
 OBBBA_2025 = {
     "w2_income": 120_000,
@@ -588,6 +589,8 @@ def _oregon_records(args: dict, engine: str, result: dict) -> set[str]:
     graph = engine == "graph"
     taxed = result["state_total_tax"] > 0 or not graph
     expected = set()
+    if args["year"] == 2025:
+        expected.add("or.form_or40.line_32.kicker")
     if (args.get("taxable_interest") or args.get("ordinary_dividends")) and taxed:
         expected.add("or.schedule_or_asc.code_315.us_obligation_interest_taxed")
     if not graph and _oregon_itemized_exceeds_standard(args):
@@ -659,6 +662,42 @@ def _assert_metadata(args: dict, assumptions: tuple, engine: str, result: dict) 
     )
     assert len(ctc) == (1 if expect_ctc else 0), assumptions
     assumptions = tuple(record for record in assumptions if record["id"] != CTC_ID)
+    status = args["filing_status"]
+    expected = set()
+    if not args.get("num_dependents"):
+        if status == "Head_of_House":
+            expected.add("federal.form_1040.filing_status.head_of_household")
+        if status == "Widow(er)":
+            expected.add("federal.form_1040.filing_status.surviving_spouse")
+    if status == "Married/Sep" and not (
+        args.get("itemized_deductions") or args.get("state_and_local_taxes")
+    ):
+        expected.add("federal.form_1040.line_12e.spouse_not_itemizing")
+    if args.get("schedule_1_income", 0) < 0:
+        expected.add("federal.schedule_1.line_8z.allowed_loss")
+    limit = (
+        250000
+        if status in JOINT_STATUSES
+        else 125000
+        if status == "Married/Sep"
+        else 200000
+    )
+    if (
+        args.get("self_employment_income")
+        and result["federal_adjusted_gross_income"] > limit
+    ):
+        expected.add("federal.form_8960.line_4.active_business")
+    if args.get("vehicle_loan_interest"):
+        if status == "Married/Sep":
+            # In this profile the car deduction phases out entirely at
+            # $120,000 ($4,000 less twenty $200 steps). Tips are barred.
+            expected.add("federal.schedule_1a.separate_filer")
+        else:
+            expected.add("federal.schedule_1a.line_44.eligible_amounts")
+    assert sorted(r["id"] for r in assumptions if r["id"] != LEGACY_ID) == sorted(
+        expected
+    )
+    assumptions = tuple(r for r in assumptions if r["id"] not in expected)
     legacy = [record for record in assumptions if record["id"] == LEGACY_ID]
     assert len(legacy) == len(assumptions), assumptions
     expected = legacy_itemized_assumption(engine).model_dump()

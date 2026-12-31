@@ -354,6 +354,9 @@ def _prepare(
     *,
     sstb_supplied: bool = True,
 ) -> PreparedDevelopmentInputs:
+    if values["qbi_is_sstb"] is None:
+        values = dict(values, qbi_is_sstb=False)
+        sstb_supplied = False
     if (
         values["spouse_claimable_as_dependent"] is True
         and values["filing_status"] == "Married/Joint"

@@ -98,11 +98,6 @@ REFUSALS = {
         "standard_or_itemized",
         "Income reaches the section 68 limit on itemized deductions. The 2026 reduction and its effect on alternative minimum tax are unresolved.",
     ),
-    "us_form_6251_SeparateAdjustment": Refusal(
-        PENDING,
-        "filing_status",
-        "For a married person filing separately, Form 6251 line 4 exceeds $640,200. The adjustment above that amount awaits final instructions.",
-    ),
     "filer_social_security_wages": Refusal(
         MISSING,
         "filer_social_security_wages",

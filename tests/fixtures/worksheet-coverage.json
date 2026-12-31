@@ -1,0 +1,2193 @@
+{
+  "active-business-2026/composition": {
+    "cells": 6162,
+    "omitted": {
+      "branch": [
+        "eic_route",
+        "f6251_route",
+        "f8959_required",
+        "l16_method",
+        "s8812_route",
+        "schR_route",
+        "se_P_required",
+        "se_S_required"
+      ],
+      "business": [
+        "q8995_active_qbi",
+        "q8995_form",
+        "q8995_l3"
+      ],
+      "context": [
+        "evidence_kind",
+        "route",
+        "source_note"
+      ],
+      "credit_limit": [
+        "schR_box",
+        "schR_l13b",
+        "schR_table1"
+      ],
+      "credit_lookup": [
+        "eic_step1_agi_limit",
+        "eic_step2_investment_income",
+        "eic_wsB_10_interval",
+        "eic_wsB_1a",
+        "eic_wsB_1b",
+        "eic_wsB_1c",
+        "eic_wsB_1e",
+        "eic_wsB_2b",
+        "eic_wsB_2c",
+        "eic_wsB_7_interval"
+      ],
+      "deductions": [
+        "s1a_l10",
+        "s1a_l11",
+        "s1a_l12",
+        "s1a_l17",
+        "s1a_l20",
+        "s1a_l22",
+        "s1a_l23",
+        "s1a_l24",
+        "s1a_l29",
+        "s1a_l31",
+        "s1a_l32",
+        "s1a_l33",
+        "s1a_l38",
+        "s1a_l5",
+        "s1a_l8"
+      ],
+      "input": [
+        "in_F_filer_schC_l31",
+        "in_F_spouse_schC_l31",
+        "in_W_boxes_1_and_5_before_overtime_addition",
+        "in_age_primary",
+        "in_age_spouse",
+        "in_business_owner",
+        "in_case_id",
+        "in_filing_status",
+        "in_group",
+        "in_iso_amt_adjustment",
+        "in_overtime_reading",
+        "in_pension_gross",
+        "in_pension_taxable",
+        "in_qualified_car_interest",
+        "in_qualified_overtime",
+        "in_qualified_tips_box7_primary",
+        "in_qualifying_children_age8",
+        "in_ss_net_benefits_primary",
+        "in_variant",
+        "in_wage_allocation_filer_spouse",
+        "w2_P_box1",
+        "w2_P_box12_TP_tips",
+        "w2_P_box12_TT_overtime",
+        "w2_P_box3",
+        "w2_P_box4",
+        "w2_P_box5",
+        "w2_P_box6",
+        "w2_P_box7",
+        "w2_S_box1",
+        "w2_S_box12_TP_tips",
+        "w2_S_box12_TT_overtime",
+        "w2_S_box3",
+        "w2_S_box4",
+        "w2_S_box5",
+        "w2_S_box6",
+        "w2_S_box7"
+      ],
+      "payments": [
+        "f8959_l19",
+        "f8959_l20",
+        "f8959_l21",
+        "f8959_l22",
+        "f8959_l24"
+      ],
+      "payroll": [
+        "se_P_l7",
+        "se_S_l7"
+      ],
+      "rate": [
+        "l16_printed_interval",
+        "ordinary_marginal_bracket"
+      ],
+      "transfer": [
+        "f1040_l12d_boxes_65"
+      ]
+    }
+  },
+  "active-business-2026/mixed": {
+    "cells": 16812,
+    "omitted": {
+      "amt": [
+        "PROV_f6251_8"
+      ],
+      "blank": [
+        "PROV_amtexws_1",
+        "PROV_amtexws_2",
+        "PROV_amtexws_3",
+        "PROV_amtexws_4",
+        "PROV_amtexws_5",
+        "PROV_amtexws_6",
+        "PROV_s68ws_6",
+        "PROV_s68ws_7",
+        "PROV_s68ws_8",
+        "PROV_saltws_6",
+        "PROV_saltws_7",
+        "PROV_saltws_8",
+        "seB_10",
+        "seB_11",
+        "seB_12",
+        "seB_13",
+        "seB_5a",
+        "seB_5b",
+        "seB_6",
+        "seB_7",
+        "seB_8a",
+        "seB_8b",
+        "seB_8c",
+        "seB_8d",
+        "seB_9"
+      ],
+      "branch": [
+        "PROV_regular_tax_method"
+      ],
+      "business": [
+        "PROV_f8995_19",
+        "PROV_f8995_3",
+        "PROV_f8995_6",
+        "PROV_f8995_7",
+        "PROV_f8995_8",
+        "PROV_f8995_9",
+        "PROV_f8995a_28",
+        "PROV_f8995a_29",
+        "PROV_f8995a_30",
+        "PROV_f8995a_31",
+        "PROV_f8995a_38",
+        "PROV_f8995a_42",
+        "PROV_f8995a_A14",
+        "PROV_f8995a_A15",
+        "PROV_qbi_B_before",
+        "PROV_qbi_F_before",
+        "PROV_qbi_active_total",
+        "PROV_qbi_threshold"
+      ],
+      "context": [
+        "draft_deps",
+        "edge_how",
+        "edge_measure",
+        "edge_name",
+        "edge_param",
+        "edge_position",
+        "evidence_kind",
+        "id",
+        "labels",
+        "reason",
+        "route",
+        "same_figures_as",
+        "source_note",
+        "stop",
+        "subgroup"
+      ],
+      "credit_limit": [
+        "PROV_sr_status",
+        "sr_13a",
+        "sr_13b",
+        "sr_13c",
+        "sr_box"
+      ],
+      "deductions": [
+        "PROV_s68ws_9",
+        "PROV_sa_other_R",
+        "deduction_used",
+        "s1a_10",
+        "s1a_11",
+        "s1a_12",
+        "s1a_17",
+        "s1a_19",
+        "s1a_20",
+        "s1a_22",
+        "s1a_23",
+        "s1a_24",
+        "s1a_29",
+        "s1a_2e",
+        "s1a_31",
+        "s1a_32",
+        "s1a_33",
+        "s1a_38",
+        "s1a_5",
+        "s1a_7",
+        "s1a_8"
+      ],
+      "input": [
+        "in_A",
+        "in_B",
+        "in_C",
+        "in_F",
+        "in_I",
+        "in_LT",
+        "in_N",
+        "in_O",
+        "in_P",
+        "in_QD",
+        "in_R",
+        "in_ST",
+        "in_T",
+        "in_U",
+        "in_W",
+        "in_X",
+        "in_age_f",
+        "in_age_s",
+        "in_blind_f",
+        "in_blind_s",
+        "in_election",
+        "in_lived_apart",
+        "in_overtime",
+        "in_split",
+        "in_spouse_itemizes",
+        "in_status",
+        "in_stipulations",
+        "in_tips",
+        "in_vehint",
+        "in_w_f_box1",
+        "in_w_f_box3",
+        "in_w_f_box5",
+        "in_w_s_box1",
+        "in_w_s_box3",
+        "in_w_s_box5"
+      ],
+      "investment": [
+        "f8960_10",
+        "f8960_11",
+        "f8960_3",
+        "f8960_5b",
+        "f8960_5c",
+        "f8960_6",
+        "f8960_7",
+        "f8960_9a",
+        "f8960_9b",
+        "f8960_9c",
+        "f8960_9d"
+      ],
+      "payroll": [
+        "seB_4b",
+        "seB_stop",
+        "seF_4b",
+        "seF_5a",
+        "seF_5b",
+        "seF_7",
+        "seF_8b",
+        "seF_8c",
+        "seF_stop"
+      ],
+      "rate": [
+        "PROV_sdtw_3",
+        "PROV_sdtw_4",
+        "PROV_sdtw_5",
+        "PROV_sdtw_8",
+        "PROV_tax_lookups"
+      ],
+      "transfer": [
+        "f1040_4a",
+        "f1040_4b",
+        "f1040_5a",
+        "f1040_5b",
+        "f1040_6a",
+        "f1040_6b"
+      ]
+    }
+  },
+  "active-business-2026/property": {
+    "cells": 24484,
+    "omitted": {
+      "alternative": [
+        "qj_1040_13b",
+        "qj_1040_15",
+        "qj_1040_24a",
+        "qj_minus_primary_1040_24a",
+        "rdB_1040_13b",
+        "rdB_1040_15",
+        "rdB_1040_16",
+        "rdB_1040_24a",
+        "rdB_active_qbi",
+        "rdB_differs",
+        "rdB_min_line",
+        "rdB_minus_rdA_1040_24a"
+      ],
+      "blank": [
+        "6251_35",
+        "6251_36",
+        "6251_37",
+        "8995A_14",
+        "sa_18ws_6",
+        "sa_18ws_7",
+        "sa_18ws_8",
+        "sa_18ws_9"
+      ],
+      "branch": [
+        "route_tax_method"
+      ],
+      "business": [
+        "8995A_28",
+        "8995A_29",
+        "8995A_30",
+        "8995A_31",
+        "8995A_38",
+        "8995A_42",
+        "8995_3",
+        "8995_6",
+        "8995_7",
+        "8995_8",
+        "8995_9",
+        "active_qbi_reading_B",
+        "sch8995A_C_1c",
+        "sch8995A_C_4",
+        "sch8995A_C_5"
+      ],
+      "context": [
+        "case_id",
+        "ctx_phase_in_end",
+        "edges",
+        "group",
+        "prov_dependencies",
+        "route_6251_exemption",
+        "route_6251_part3",
+        "route_8959",
+        "route_8960",
+        "route_minimum_applied",
+        "route_part3",
+        "route_qbi_form",
+        "route_se_stop_line4c",
+        "route_sstb",
+        "row_kind",
+        "source_note",
+        "status",
+        "subgroups"
+      ],
+      "deductions": [
+        "sa_18_ws",
+        "sa_18ws_5",
+        "sa_other_R",
+        "sa_salt_ws"
+      ],
+      "input": [
+        "in_A",
+        "in_D",
+        "in_E",
+        "in_F",
+        "in_I",
+        "in_L",
+        "in_O",
+        "in_R",
+        "in_T",
+        "in_W",
+        "in_W_filer",
+        "in_W_spouse",
+        "in_X",
+        "in_age",
+        "in_deduction",
+        "in_materially_participates",
+        "sstb"
+      ],
+      "investment": [
+        "8960_11"
+      ],
+      "payroll": [
+        "se_7"
+      ],
+      "transfer": [
+        "1040_4a",
+        "1040_4b",
+        "1040_5a",
+        "1040_5b",
+        "1040_6a",
+        "1040_6b",
+        "s1_7",
+        "s3_8"
+      ]
+    }
+  },
+  "benefits-2026": {
+    "cells": 15293,
+    "omitted": {
+      "amt": [
+        "f6251_l2g",
+        "f6251_l8"
+      ],
+      "blank": [
+        "miss_apart_15",
+        "miss_apart_24a",
+        "miss_apart_6b",
+        "miss_apart_schR",
+        "miss_branches_differ",
+        "miss_delta_24a_together_minus_apart",
+        "miss_together_15",
+        "miss_together_24a",
+        "miss_together_6b",
+        "miss_together_schR",
+        "pub_expected_6b"
+      ],
+      "branch": [
+        "f1040_16_method",
+        "f6251_required",
+        "s8812_route",
+        "schR_route",
+        "ssb_route"
+      ],
+      "context": [
+        "case_id",
+        "evidence_kind",
+        "group",
+        "note",
+        "prov_dependencies",
+        "source_note",
+        "status",
+        "subgroup"
+      ],
+      "credit_limit": [
+        "schR_box",
+        "schR_l13b"
+      ],
+      "deductions": [
+        "s1a_l2e",
+        "s1a_l38",
+        "s1a_part5",
+        "schA_l19_elect",
+        "schA_other_R",
+        "schA_total"
+      ],
+      "input": [
+        "in_A",
+        "in_B_filer",
+        "in_B_spouse",
+        "in_D",
+        "in_E",
+        "in_F",
+        "in_I",
+        "in_L",
+        "in_O",
+        "in_R",
+        "in_T",
+        "in_W_filer",
+        "in_W_spouse",
+        "in_X",
+        "in_age_filer",
+        "in_age_spouse",
+        "in_birth_filer",
+        "in_birth_spouse",
+        "in_ctc_children",
+        "in_deduction",
+        "in_fs",
+        "in_ira_gross",
+        "in_ira_taxable",
+        "in_mfs_lived_with_spouse",
+        "in_pension_gross",
+        "in_pension_taxable",
+        "in_unemployment"
+      ],
+      "investment": [
+        "f8960_l11",
+        "f8960_l3"
+      ],
+      "payroll": [
+        "se_l7"
+      ],
+      "rate": [
+        "tt_l16",
+        "tt_qd22",
+        "tt_qd24"
+      ],
+      "transfer": [
+        "f1040_12e_kind",
+        "f1040_6d",
+        "pub915_ws1_l5",
+        "pub915_wsA_B",
+        "pub915_wsA_C",
+        "pub915_wsA_D",
+        "pub915_wsA_E"
+      ]
+    }
+  },
+  "claimable-2026": {
+    "cells": 4468,
+    "omitted": {
+      "alternative": [
+        "alt_TonSpouse_12e",
+        "alt_TonSpouse_15",
+        "alt_TonSpouse_16",
+        "alt_TonSpouse_24a",
+        "alt_TonSpouse_delta_24a",
+        "alt_lossFloor_12e",
+        "alt_lossFloor_15",
+        "alt_lossFloor_16",
+        "alt_lossFloor_24a",
+        "alt_lossFloor_delta_24a",
+        "alt_mfsWorksheet_12e",
+        "alt_mfsWorksheet_15",
+        "alt_mfsWorksheet_16",
+        "alt_mfsWorksheet_24a",
+        "alt_mfsWorksheet_delta_24a",
+        "tax_if_itemized_16",
+        "tax_if_standard_16",
+        "total_tax_if_itemized_24a",
+        "total_tax_if_standard_24a"
+      ],
+      "blank": [
+        "alt_ownEI_12e",
+        "alt_ownEI_15",
+        "alt_ownEI_16",
+        "alt_ownEI_24a",
+        "alt_ownEI_delta_24a",
+        "alt_qLine3_16100_12e",
+        "alt_qLine3_16100_15",
+        "alt_qLine3_16100_16",
+        "alt_qLine3_16100_24a",
+        "alt_qLine3_16100_delta_24a",
+        "alt_stopFilerOnly_12e",
+        "alt_stopFilerOnly_15",
+        "alt_stopFilerOnly_16",
+        "alt_stopFilerOnly_24a",
+        "alt_stopFilerOnly_delta_24a",
+        "f8995_1ii_spouse",
+        "in_F_spouse",
+        "in_W_spouse",
+        "in_spouse_age_eoy",
+        "in_spouse_birth",
+        "in_spouse_blind",
+        "in_spouse_claimable",
+        "in_spouse_ft_student",
+        "se_s_10",
+        "se_s_11",
+        "se_s_12",
+        "se_s_13",
+        "se_s_2",
+        "se_s_3",
+        "se_s_4a",
+        "se_s_4c",
+        "se_s_6",
+        "se_s_7",
+        "se_s_8a",
+        "se_s_8d",
+        "se_s_9",
+        "se_s_stop",
+        "w2_spouse_box1",
+        "w2_spouse_box3",
+        "w2_spouse_box5"
+      ],
+      "branch": [
+        "a_partIII_reached",
+        "f8615_required",
+        "f8995_reached",
+        "lower_tax_method",
+        "r_reached",
+        "s1a_partV_reached",
+        "std_route",
+        "tax_method"
+      ],
+      "business": [
+        "f8995_3"
+      ],
+      "context": [
+        "case_id",
+        "f8615_age_test",
+        "group",
+        "itemized_total_available",
+        "kind",
+        "legal_flag",
+        "legal_note",
+        "prov_dependencies",
+        "route_flags",
+        "source_note",
+        "status",
+        "subgroup"
+      ],
+      "credit_limit": [
+        "r_13a",
+        "r_13b",
+        "r_13c",
+        "r_box",
+        "r_clw1",
+        "r_clw2",
+        "r_clw3",
+        "r_stop"
+      ],
+      "deductions": [
+        "a59j_age_test",
+        "a59j_cap_earned_plus_9750",
+        "a59j_line5",
+        "a59j_line6",
+        "a_8",
+        "deduction_chosen",
+        "s1a_2e",
+        "s1a_38",
+        "s1a_39",
+        "sa_18_check",
+        "sa_5a_5d",
+        "sa_other_R_lines_4_10_15_16_17z",
+        "sdwd_stop_at_4a",
+        "sdwd_used"
+      ],
+      "input": [
+        "in_A",
+        "in_D",
+        "in_E",
+        "in_F_filer",
+        "in_I",
+        "in_IRA_gross",
+        "in_IRA_taxable",
+        "in_L",
+        "in_O",
+        "in_R",
+        "in_SS_benefits",
+        "in_T",
+        "in_W",
+        "in_W_filer",
+        "in_X",
+        "in_deduction_mode",
+        "in_filer_age_eoy",
+        "in_filer_birth",
+        "in_filer_blind",
+        "in_filer_claimable",
+        "in_filer_ft_student",
+        "in_mfs_spouse_itemizes_12b",
+        "in_pension_gross",
+        "in_pension_taxable",
+        "in_unemployment",
+        "in_withholding_and_estimated_payments",
+        "w2_filer_box1",
+        "w2_filer_box3",
+        "w2_filer_box5"
+      ],
+      "payroll": [
+        "se_f_7",
+        "se_f_stop"
+      ],
+      "rate": [
+        "tt_applied_to",
+        "tt_at_least",
+        "tt_cell",
+        "tt_column",
+        "tt_less_than",
+        "tt_page"
+      ],
+      "transfer": [
+        "f1040_12a_spouse",
+        "f1040_12c",
+        "f1040_12d_spouse_blind",
+        "f1040_12d_spouse_born_before_1962_01_02",
+        "f1040_12d_you_blind",
+        "f1040_12d_you_born_before_1962_01_02",
+        "f1040_4a",
+        "f1040_5a",
+        "f1040_6a",
+        "f1040_6b",
+        "unearned_income"
+      ]
+    }
+  },
+  "credit-order-2026": {
+    "cells": 14806,
+    "omitted": {
+      "branch": [
+        "eic_lookup1_row",
+        "eic_lookup2_row",
+        "tax_table_row"
+      ],
+      "context": [
+        "case_id",
+        "edge_note",
+        "eligibility_notes",
+        "evidence_kind",
+        "group",
+        "kind",
+        "label",
+        "prov_basis",
+        "source_note",
+        "status",
+        "stop_flags",
+        "subgroup",
+        "varied_input",
+        "zero_transfers"
+      ],
+      "credit_limit": [
+        "PROV_f8880_clw2",
+        "PROV_s8812_clwA4",
+        "actc_limited_by",
+        "f2441_8",
+        "f2441_9b",
+        "f2441_clw2",
+        "f8880_clw2",
+        "s8812_17_limited_by",
+        "s8812_18b",
+        "s8812_partIIB",
+        "sch3_1",
+        "sch3_3",
+        "sch3_5b",
+        "sch3_6f",
+        "sch3_6l",
+        "sch3_6m",
+        "schr_13a",
+        "schr_13b",
+        "schr_13c",
+        "schr_box"
+      ],
+      "credit_lookup": [
+        "PROV_eic_amount",
+        "PROV_eic_wb_1e",
+        "PROV_eic_wb_2c",
+        "PROV_eic_wb_4b",
+        "eic_amount",
+        "eic_status",
+        "eic_wb_4a"
+      ],
+      "deductions": [
+        "PROV_scha_18",
+        "PROV_scha_5e",
+        "PROV_scha_7",
+        "deduction",
+        "sch1a_39"
+      ],
+      "input": [
+        "B_spouse_schC",
+        "E_schE_allowed",
+        "F_filer_schC",
+        "G",
+        "T",
+        "W",
+        "W_filer",
+        "W_spouse",
+        "X",
+        "box1_filer",
+        "box1_spouse",
+        "box3_filer",
+        "box3_spouse",
+        "box5_filer",
+        "box5_spouse",
+        "care_expenses",
+        "children_ages",
+        "deferral_filer",
+        "deferral_spouse",
+        "filer_age",
+        "lived_with_spouse",
+        "spouse_age"
+      ],
+      "rate": [
+        "tax_limit_binds_on"
+      ],
+      "transfer": [
+        "sch2_6",
+        "std_deduction_amount"
+      ]
+    }
+  },
+  "family-credits-2026/counts": {
+    "cells": 3787,
+    "omitted": {
+      "amt": [
+        "f6251_l4_post_mfs_adj",
+        "f6251_note"
+      ],
+      "blank": [
+        "addlmed_ws_l1",
+        "addlmed_ws_l16",
+        "addlmed_ws_l2",
+        "addlmed_ws_l3",
+        "addlmed_ws_l4",
+        "addlmed_ws_l5",
+        "addlmed_ws_l6",
+        "addlmed_ws_l7",
+        "eic_lookup2_credit"
+      ],
+      "branch": [
+        "f8959_required",
+        "l16_method",
+        "s8812_l18a_route",
+        "s8812_route"
+      ],
+      "business": [
+        "f8995_form",
+        "f8995_l3"
+      ],
+      "context": [
+        "case_id",
+        "description",
+        "evidence_kind",
+        "flags",
+        "form8332_consequence",
+        "group",
+        "hoh_eligible",
+        "label",
+        "needs_box4_box6",
+        "not_reached_or_excluded",
+        "source_note"
+      ],
+      "credit_limit": [
+        "clwa_l4",
+        "s8812_l18b",
+        "sch3_l8"
+      ],
+      "credit_lookup": [
+        "eicB_l2b",
+        "eicB_l2c",
+        "eicB_l4a",
+        "eicB_l4b",
+        "eic_agi",
+        "eic_agi_row_interval_info",
+        "eic_childless_test",
+        "eic_credit",
+        "eic_lookup1_column",
+        "eic_lookup1_interval",
+        "eic_status",
+        "eic_step1_agi_limit",
+        "eic_worksheet",
+        "eic_ws_same_line"
+      ],
+      "deductions": [
+        "sch1a_l1",
+        "sch1a_l3",
+        "sch1a_l44"
+      ],
+      "input": [
+        "in_child1_custody",
+        "in_dependent_parent",
+        "in_eic_disallowance",
+        "in_filing_status",
+        "in_n_children_age17_resident",
+        "in_n_children_age8_resident",
+        "in_schc_filer",
+        "in_schc_spouse",
+        "in_w2_box2",
+        "in_wages_filer",
+        "in_wages_spouse",
+        "n_children_lived_with_filer",
+        "n_ctc_children_8812_l4",
+        "n_eic_qualifying_children",
+        "n_odc_dependents_8812_l6",
+        "n_total_dependents",
+        "w2_filer_box1",
+        "w2_filer_box3",
+        "w2_filer_box4",
+        "w2_filer_box5",
+        "w2_filer_box6",
+        "w2_spouse_box1",
+        "w2_spouse_box3",
+        "w2_spouse_box4",
+        "w2_spouse_box5",
+        "w2_spouse_box6"
+      ],
+      "payments": [
+        "f1040_l25a",
+        "f1040_l25c",
+        "f8959_l19",
+        "f8959_l20",
+        "f8959_l21",
+        "f8959_l22",
+        "f8959_l24",
+        "sch3_l11",
+        "sch3_l15"
+      ],
+      "payroll": [
+        "se_filer_l12",
+        "se_filer_l2",
+        "se_filer_l3",
+        "se_filer_l4a",
+        "se_filer_l4c",
+        "se_filer_status",
+        "se_spouse_l12",
+        "se_spouse_l2",
+        "se_spouse_l3",
+        "se_spouse_l4a",
+        "se_spouse_l4c",
+        "se_spouse_status"
+      ],
+      "rate": [
+        "l16_interval",
+        "ordinary_marginal_bracket"
+      ]
+    }
+  },
+  "family-credits-2026/distributions": {
+    "cells": 22242,
+    "omitted": {
+      "blank": [
+        "alternatives",
+        "eic_l2_note"
+      ],
+      "branch": [
+        "amt_required",
+        "eic_inv_route",
+        "eic_l5_required",
+        "s8_18a_route",
+        "s8_iib_reached"
+      ],
+      "context": [
+        "also_labels",
+        "case_id",
+        "draft_deps",
+        "edge",
+        "edge_position",
+        "flag_control",
+        "flag_legally_inconsistent",
+        "flag_missing_fact",
+        "flag_synthetic",
+        "group",
+        "kind",
+        "label",
+        "notes",
+        "prov_cells",
+        "s8_stop",
+        "source_note",
+        "status",
+        "subgroup",
+        "varied_input"
+      ],
+      "credit_limit": [
+        "clwa_4",
+        "sr_13b",
+        "sr_box",
+        "sr_stop"
+      ],
+      "credit_lookup": [
+        "earned_income_8812",
+        "earned_income_eic",
+        "eic_age_test",
+        "eic_earned_ok",
+        "eic_eligible",
+        "eic_inv_2a",
+        "eic_inv_2b",
+        "eic_inv_3b",
+        "eic_inv_7a",
+        "eic_inv_ok",
+        "eic_inv_passive",
+        "eic_l2_column",
+        "eic_l2_interval",
+        "eic_l2_page",
+        "eic_l4_same",
+        "eic_l5_interval",
+        "eic_l5_note",
+        "eic_l5_page",
+        "eic_mfs_rule",
+        "eic_qc_count",
+        "eic_qc_note",
+        "eic_step1_agi_ok",
+        "eic_step5_earned",
+        "eic_stop_reason",
+        "eic_worksheet",
+        "eicb_1a",
+        "eicb_1d",
+        "eicb_1e",
+        "eicb_2b",
+        "eicb_2c",
+        "eiw_1a",
+        "eiw_2b",
+        "eiw_3",
+        "eiw_5",
+        "eiw_7"
+      ],
+      "deductions": [
+        "s1a_38",
+        "sa_17"
+      ],
+      "input": [
+        "in_B",
+        "in_D",
+        "in_E",
+        "in_F",
+        "in_I",
+        "in_LT",
+        "in_O",
+        "in_P",
+        "in_ST",
+        "in_T",
+        "in_U",
+        "in_W",
+        "in_W_split",
+        "in_X",
+        "in_child_list",
+        "in_children",
+        "in_deduction",
+        "in_ira_gross",
+        "in_ira_taxable",
+        "in_m_apart_last_6_months",
+        "in_m_lived_apart_all_year",
+        "in_m_written_sep_and_apart_at_year_end",
+        "in_pension_gross",
+        "in_pension_taxable",
+        "in_primary_age",
+        "in_spouse_age",
+        "w2_p_box1",
+        "w2_p_box3",
+        "w2_p_box4",
+        "w2_p_box5",
+        "w2_p_box6",
+        "w2_s_box1",
+        "w2_s_box3",
+        "w2_s_box4",
+        "w2_s_box5",
+        "w2_s_box6"
+      ],
+      "payroll": [
+        "se_7",
+        "se_e_26",
+        "se_stop"
+      ],
+      "rate": [
+        "tt_column",
+        "tt_edition",
+        "tt_interval",
+        "tt_page"
+      ],
+      "transfer": [
+        "f1040_12d_spouse_65",
+        "f1040_12d_you_65",
+        "f1040_4c_rollover",
+        "f1040_6d_box",
+        "f1040_sep_spouse_box",
+        "q_3",
+        "sc_31",
+        "sc_gross_receipts",
+        "ssw_5",
+        "ssw_stop",
+        "taxable_income_items"
+      ]
+    }
+  },
+  "family-credits-2026/gaps": {
+    "cells": 21982,
+    "omitted": {
+      "amt": [
+        "f6251_exws_l1",
+        "f6251_exws_l2",
+        "f6251_exws_l3",
+        "f6251_exws_l4",
+        "f6251_exws_l5"
+      ],
+      "blank": [
+        "f1040_l1h",
+        "in_farm",
+        "in_s65",
+        "s1_l6"
+      ],
+      "branch": [
+        "tax_method"
+      ],
+      "context": [
+        "case_id",
+        "control",
+        "control_reason",
+        "draft_deps",
+        "group",
+        "kind",
+        "labels",
+        "source_note",
+        "status",
+        "table_lookups"
+      ],
+      "credit_limit": [
+        "s8812_clwa_l1",
+        "s8812_clwa_l2",
+        "s8812_clwa_l3",
+        "s8812_clwa_l4",
+        "s8812_clwa_l5",
+        "s8812_eiw_l1a",
+        "s8812_eiw_l2b",
+        "s8812_eiw_l2c",
+        "s8812_eiw_l2e",
+        "s8812_eiw_l3",
+        "s8812_eiw_l5",
+        "s8812_eiw_l7",
+        "s8812_flag",
+        "s8812_l12_stop",
+        "s8812_l17_branch",
+        "s8812_l18a_source",
+        "s8812_l18b",
+        "s8812_l26_branch",
+        "s8812_partIIB",
+        "s8812_stop",
+        "schR_box",
+        "schR_l13c",
+        "schR_stop"
+      ],
+      "credit_lookup": [
+        "eic_eligible",
+        "eic_eligible_children",
+        "eic_inv_l2a",
+        "eic_inv_l2b",
+        "eic_inv_l3b",
+        "eic_inv_l7a",
+        "eic_inv_ws1_passive_or_rental",
+        "eic_limiting",
+        "eic_worksheet",
+        "eic_wsB_l1a",
+        "eic_wsB_l1c",
+        "eic_wsB_l1d",
+        "eic_wsB_l1e",
+        "eic_wsB_l2a",
+        "eic_wsB_l2b",
+        "eic_wsB_l2c",
+        "eic_wsB_l4a",
+        "eic_wsB_l4b",
+        "eic_ws_agi",
+        "eic_ws_agi_lookup_cell",
+        "eic_ws_agi_threshold",
+        "eic_ws_earned_lookup_cell"
+      ],
+      "deductions": [
+        "s1a_l10",
+        "s1a_l11",
+        "s1a_l12",
+        "s1a_l16a_iii",
+        "s1a_l17",
+        "s1a_l20",
+        "s1a_l22",
+        "s1a_l23",
+        "s1a_l24",
+        "s1a_l28a_iii",
+        "s1a_l29",
+        "s1a_l31",
+        "s1a_l32",
+        "s1a_l33",
+        "s1a_l38",
+        "s1a_l39",
+        "s1a_l4a_v",
+        "s1a_l5",
+        "s1a_l8",
+        "s1a_ot_eligible",
+        "s1a_senior_eligible",
+        "s1a_tips_eligible",
+        "s1a_veh_eligible"
+      ],
+      "input": [
+        "in_F",
+        "in_I",
+        "in_LT",
+        "in_P",
+        "in_W",
+        "in_X",
+        "in_alt",
+        "in_kids",
+        "in_kidset",
+        "in_m_res",
+        "in_o8z",
+        "in_o8z_char",
+        "in_ot",
+        "in_p65",
+        "in_pblind",
+        "in_sblind",
+        "in_sd18",
+        "in_sd19",
+        "in_split",
+        "in_status",
+        "in_tips",
+        "in_veh",
+        "w2_p_box1",
+        "w2_p_box3",
+        "w2_p_box4",
+        "w2_p_box5",
+        "w2_p_box6",
+        "w2_s_box1",
+        "w2_s_box3",
+        "w2_s_box4",
+        "w2_s_box5",
+        "w2_s_box6"
+      ],
+      "investment": [
+        "f8960_l11"
+      ],
+      "payments": [
+        "f8959_l19",
+        "f8959_l20",
+        "f8959_l21",
+        "f8959_l22",
+        "f8959_l24",
+        "s3_l11"
+      ],
+      "payroll": [
+        "se_p_l1a",
+        "se_p_l7",
+        "se_p_stop"
+      ],
+      "transfer": [
+        "f1040_l12d_spouse_blind",
+        "f1040_l12d_spouse_born_before_1962",
+        "f1040_l12d_you_blind",
+        "f1040_l12d_you_born_before_1962",
+        "s2_l16c",
+        "s2_l17c",
+        "schE_l26"
+      ]
+    }
+  },
+  "gains-2026/amt": {
+    "cells": 12160,
+    "omitted": {
+      "amt": [
+        "6251_4_addback",
+        "PROV_EXW_1",
+        "PROV_EXW_2",
+        "PROV_EXW_3",
+        "PROV_EXW_4",
+        "PROV_EXW_5",
+        "PROV_EXW_6"
+      ],
+      "blank": [
+        "1040_10",
+        "1040_12f",
+        "1040_13a",
+        "1040_13b",
+        "1040_19",
+        "1040_20",
+        "1040_2b",
+        "1040_7b",
+        "6251_3",
+        "6251_8",
+        "8960_1",
+        "8960_5b",
+        "8960_5c",
+        "PROV_SDTW_3",
+        "PROV_SDTW_4",
+        "S2_11",
+        "S2_1z",
+        "SchD_21",
+        "SchD_22"
+      ],
+      "branch": [
+        "6251_partIII_required",
+        "PROV_6251_binding",
+        "PROV_QDCGTW_22_method",
+        "PROV_QDCGTW_24_method",
+        "PROV_SDTW_44_method",
+        "PROV_SDTW_46_method",
+        "PROV_regular_binding"
+      ],
+      "context": [
+        "PROV_dependency",
+        "PROV_route",
+        "evidence_kind",
+        "id",
+        "label",
+        "search_note",
+        "source_note",
+        "status",
+        "subgroup",
+        "tuple"
+      ],
+      "input": [
+        "C",
+        "LT",
+        "O",
+        "QD",
+        "ST",
+        "U",
+        "W",
+        "X"
+      ],
+      "rate": [
+        "PROV_SDTW_5",
+        "PROV_SDTW_8"
+      ],
+      "transfer": [
+        "SchD_filed"
+      ]
+    }
+  },
+  "gains-2026/amt-transfer": {
+    "cells": 629,
+    "omitted": {
+      "alternative": [
+        "PROV_L10_f1040_24a",
+        "PROV_L10_f6251_11",
+        "PROV_L10_f6251_13",
+        "PROV_L10_f6251_16",
+        "PROV_L10_f6251_17",
+        "PROV_L10_f6251_18",
+        "PROV_L10_f6251_22",
+        "PROV_L10_f6251_23",
+        "PROV_L10_f6251_24",
+        "PROV_L10_f6251_30",
+        "PROV_L10_f6251_31",
+        "PROV_L10_f6251_32",
+        "PROV_L10_f6251_33",
+        "PROV_L10_f6251_34",
+        "PROV_L10_f6251_38",
+        "PROV_L10_f6251_39",
+        "PROV_L10_f6251_40",
+        "STAT1_15_amt",
+        "STAT1_20_amt",
+        "STAT1_amt",
+        "STAT1_ordinary_amt",
+        "STAT1_regular",
+        "STAT1_tmt",
+        "STAT1_total_tax",
+        "STAT1_zero_amt",
+        "STAT2_15_amt",
+        "STAT2_20_amt",
+        "STAT2_amt",
+        "STAT2_ordinary_amt",
+        "STAT2_regular",
+        "STAT2_tmt",
+        "STAT2_total_tax",
+        "STAT2_zero_amt"
+      ],
+      "amt": [
+        "amt_positive"
+      ],
+      "blank": [
+        "PROV_f6251_14",
+        "PROV_f6251_35",
+        "PROV_f6251_36",
+        "PROV_f6251_37",
+        "PROV_f6251_8",
+        "f1040_10",
+        "f1040_12f",
+        "f1040_13a",
+        "f1040_13b",
+        "f1040_19",
+        "f1040_20",
+        "f1040_2b",
+        "f1040_8",
+        "f6251_3",
+        "f8960_1",
+        "schD_18",
+        "schD_19",
+        "schD_21",
+        "schD_22"
+      ],
+      "branch": [
+        "schB_required"
+      ],
+      "context": [
+        "draft_dependency",
+        "evidence_kind",
+        "id",
+        "line4_above_TI",
+        "line4_minus_TI",
+        "route",
+        "source_note",
+        "status"
+      ],
+      "input": [
+        "C",
+        "LT",
+        "O",
+        "QD",
+        "ST",
+        "U",
+        "W",
+        "X"
+      ],
+      "rate": [
+        "tax_method_line22",
+        "tax_method_line24"
+      ],
+      "transfer": [
+        "schD_filed"
+      ]
+    }
+  },
+  "gains-2026/itemized": {
+    "cells": 12014,
+    "omitted": {
+      "amt": [
+        "PROV_EXWS_1",
+        "PROV_EXWS_2",
+        "PROV_EXWS_3",
+        "PROV_EXWS_4",
+        "PROV_EXWS_5",
+        "PROV_EXWS_6",
+        "amt_ordinary_cap_binds",
+        "f6251_8",
+        "f6251_band_detail"
+      ],
+      "blank": [
+        "PROV_IDW_7",
+        "PROV_IDW_8",
+        "PROV_IDW_9",
+        "PROV_f6251_4_mfs_addback",
+        "s1a_13",
+        "s1a_14",
+        "s1a_25",
+        "s1a_26"
+      ],
+      "branch": [
+        "f6251_7_route",
+        "regular_route"
+      ],
+      "context": [
+        "boundary",
+        "control",
+        "draft_dependency",
+        "election_permissible",
+        "group",
+        "id",
+        "regular_method_detail",
+        "regular_ordinary_cap_binds",
+        "selection",
+        "selection_reason",
+        "source_note",
+        "status",
+        "std_available",
+        "stipulation",
+        "sub",
+        "tips"
+      ],
+      "deductions": [
+        "PROV_IDW_6",
+        "PROV_SALTWS_3e",
+        "PROV_SA_10",
+        "PROV_SA_18_screen_yes",
+        "PROV_SA_19_box",
+        "PROV_SA_8a",
+        "PROV_SA_8e",
+        "s1a_12",
+        "s1a_24",
+        "s1a_33",
+        "s1a_38",
+        "s1a_39",
+        "s68_reduction_statute_2_37",
+        "schA_filed"
+      ],
+      "input": [
+        "A",
+        "C",
+        "LT",
+        "O",
+        "QD",
+        "R",
+        "ST",
+        "T",
+        "U",
+        "W",
+        "X",
+        "election",
+        "filer_age",
+        "filer_blind",
+        "filer_dob",
+        "overtime",
+        "spouse_age",
+        "spouse_blind",
+        "spouse_itemizes",
+        "vehicle_interest"
+      ],
+      "investment": [
+        "f8960_11",
+        "f8960_5b",
+        "f8960_5c",
+        "f8960_9b"
+      ],
+      "rate": [
+        "PROV_SD_3",
+        "PROV_SD_4",
+        "PROV_SD_5",
+        "PROV_SD_8"
+      ],
+      "transfer": [
+        "schD_filed"
+      ]
+    }
+  },
+  "gains-2026/net": {
+    "cells": 5278,
+    "omitted": {
+      "amt": [
+        "amt_basis_note"
+      ],
+      "blank": [
+        "F1040_10",
+        "F1040_19",
+        "F1040_20",
+        "F1040_7b",
+        "F6251_2i",
+        "PROV_6251_14",
+        "PROV_6251_35",
+        "PROV_6251_36",
+        "PROV_6251_37",
+        "PROV_6251_8",
+        "PROV_8960_1",
+        "PROV_S2_1z",
+        "SD_18",
+        "SD_19"
+      ],
+      "branch": [
+        "ORD_TAX_method",
+        "PROV_6251_7_basis",
+        "PROV_6251_part3_reached",
+        "PROV_QDCGTW_22_method",
+        "PROV_QDCGTW_24_method",
+        "SB_required",
+        "amt_binding",
+        "route_basis"
+      ],
+      "context": [
+        "evidence_kind",
+        "id",
+        "label",
+        "prov_dependencies",
+        "route",
+        "source_note",
+        "status",
+        "subgroup"
+      ],
+      "input": [
+        "C",
+        "LT",
+        "O",
+        "QD",
+        "ST",
+        "U",
+        "W",
+        "X"
+      ],
+      "investment": [
+        "PROV_8960_11",
+        "PROV_8960_5b",
+        "PROV_8960_5c"
+      ],
+      "rate": [
+        "ORD_TAX_L15",
+        "SD_filed",
+        "SD_loss_allowed"
+      ]
+    }
+  },
+  "gains-2026/qualified": {
+    "cells": 12844,
+    "omitted": {
+      "amt": [
+        "F6251_L4_MFS_addback",
+        "PROV_AMT_margin_L10_minus_L9",
+        "PROV_F6251_EXWS_L1",
+        "PROV_F6251_EXWS_L2",
+        "PROV_F6251_EXWS_L3",
+        "PROV_F6251_EXWS_L4",
+        "PROV_F6251_EXWS_L5",
+        "PROV_F6251_EXWS_L6"
+      ],
+      "blank": [
+        "F1040_L10",
+        "F1040_L12f",
+        "F1040_L13a",
+        "F1040_L13b",
+        "F1040_L19",
+        "F1040_L20",
+        "F1040_L2b",
+        "F1040_L7b",
+        "F1040_L8",
+        "F6251_L2i",
+        "F6251_L3",
+        "F8959_L10",
+        "F8959_L11",
+        "F8959_L2",
+        "F8959_L3",
+        "F8959_L8",
+        "F8959_L9",
+        "PROV_F6251_L35",
+        "PROV_F6251_L36",
+        "PROV_F6251_L37",
+        "PROV_F6251_L8",
+        "PROV_F8960_L1",
+        "PROV_F8960_L5b",
+        "PROV_F8960_L5c",
+        "Sch2_L11",
+        "Sch2_L4"
+      ],
+      "branch": [
+        "F8959_required",
+        "ORD_method",
+        "ORD_row",
+        "PROV_AMT_binding",
+        "PROV_F6251_L5_method",
+        "PROV_F6251_PartIII_reached",
+        "PROV_QDCG_L22_method",
+        "PROV_QDCG_L22_row",
+        "PROV_QDCG_L24_method",
+        "PROV_QDCG_L24_row",
+        "PROV_cap_binding"
+      ],
+      "context": [
+        "PROV_L5_L1_straddle_100k",
+        "PROV_cap_margin_L24_minus_L23",
+        "PROV_pref_saving_vs_ordinary",
+        "boundary_note",
+        "evidence_kind",
+        "id",
+        "param_B1_0_15",
+        "param_B2_15_20",
+        "param_SD",
+        "prov_dependency",
+        "route",
+        "route_source",
+        "source_note",
+        "status",
+        "subgroup"
+      ],
+      "input": [
+        "C",
+        "LT",
+        "O",
+        "QD",
+        "ST",
+        "U",
+        "W",
+        "X"
+      ],
+      "investment": [
+        "PROV_F8960_L11",
+        "PROV_F8960_L9d"
+      ],
+      "rate": [
+        "PROV_amount_0pct",
+        "PROV_amount_15pct",
+        "PROV_amount_20pct"
+      ],
+      "transfer": [
+        "SchD_filed"
+      ]
+    }
+  },
+  "gains-2026/special": {
+    "cells": 10099,
+    "omitted": {
+      "amt": [
+        "PROV_f6251_4_mfs_addback"
+      ],
+      "blank": [
+        "PROV_SDTW_3",
+        "PROV_SDTW_4",
+        "PROV_f1040_19",
+        "PROV_f1040_20",
+        "PROV_f6251_8",
+        "PROV_f8960_1",
+        "PROV_f8960_5b",
+        "PROV_f8960_5c",
+        "PROV_s2_1z",
+        "f1040_12f",
+        "f1040_13a",
+        "f1040_13b",
+        "f1040_7b",
+        "f6251_2i",
+        "f6251_3",
+        "f8959_2",
+        "f8959_3",
+        "schD_21",
+        "schD_22"
+      ],
+      "branch": [
+        "PROV_f6251_5_basis",
+        "PROV_f6251_P3_binding",
+        "schB_partIII_required"
+      ],
+      "context": [
+        "PROV_binding",
+        "PROV_method_all",
+        "PROV_method_ws_ordinary",
+        "diag_ordinary_base",
+        "diag_room_to_24pct_top",
+        "draft_dependencies",
+        "evidence_kind",
+        "id",
+        "label",
+        "route",
+        "route_reason",
+        "source_note",
+        "status",
+        "subgroup"
+      ],
+      "input": [
+        "C",
+        "LT",
+        "O",
+        "QD",
+        "ST",
+        "U",
+        "W",
+        "X"
+      ],
+      "rate": [
+        "PROV_SDTW_5",
+        "PROV_SDTW_8",
+        "PROV_worksheet_tax"
+      ]
+    }
+  },
+  "ordinary-itemized-2026/credits": {
+    "cells": 6093,
+    "omitted": {
+      "amt": [
+        "f6251_7_band",
+        "f6251_exemption_worksheet",
+        "f6251_must_attach"
+      ],
+      "blank": [
+        "f1040_10",
+        "f1040_12f",
+        "f1040_13b",
+        "f1040_19",
+        "f1040_2b",
+        "f1040_3a",
+        "f1040_8",
+        "f6251_3",
+        "f6251_8",
+        "f8959_2",
+        "f8959_3",
+        "f8960_1",
+        "f8960_11",
+        "s1a_2e",
+        "s1a_40",
+        "sch1_10",
+        "sch1_5",
+        "sch1_9",
+        "sch2_1z",
+        "sr_11",
+        "sr_13a",
+        "sr_13b"
+      ],
+      "branch": [
+        "deduction_method",
+        "schB_required",
+        "tax_method",
+        "tax_table_row"
+      ],
+      "context": [
+        "PROV_overall_screen_result",
+        "case_note",
+        "credit_limited_by",
+        "evidence_kind",
+        "group",
+        "id",
+        "prov_dependency",
+        "shape",
+        "source_note",
+        "status",
+        "std_available"
+      ],
+      "credit_limit": [
+        "clw_2",
+        "sr_13c",
+        "sr_box",
+        "sr_eligibility",
+        "sr_stop"
+      ],
+      "deductions": [
+        "PROV_schA_5e_cap",
+        "deduction_selected",
+        "s1a_38",
+        "s1a_39",
+        "s1a_eligibility",
+        "schA_10",
+        "schA_19_elect_below_std",
+        "schA_8a",
+        "schA_8e"
+      ],
+      "input": [
+        "A",
+        "D",
+        "I",
+        "N",
+        "P",
+        "R",
+        "T",
+        "W",
+        "X",
+        "election",
+        "filer_dob",
+        "lived_apart_all_2026",
+        "spouse_dob",
+        "spouse_itemizes"
+      ],
+      "transfer": [
+        "f1040_12b_spouse_itemizes",
+        "schB_5"
+      ]
+    }
+  },
+  "ordinary-itemized-2026/salt": {
+    "cells": 4717,
+    "omitted": {
+      "amt": [
+        "PROV_6251_exws_1",
+        "PROV_6251_exws_2",
+        "PROV_6251_exws_3",
+        "PROV_6251_exws_4",
+        "PROV_6251_exws_5",
+        "PROV_6251_exws_6",
+        "amt_positive",
+        "f6251_7_branch",
+        "f6251_mfs_addback"
+      ],
+      "blank": [
+        "f1040_10",
+        "f1040_12f",
+        "f1040_13b",
+        "f1040_19",
+        "f1040_20",
+        "f1040_3a",
+        "f6251_8",
+        "f8959_10",
+        "f8959_11",
+        "f8959_13",
+        "f8959_14",
+        "f8959_15",
+        "f8959_16",
+        "f8959_17",
+        "f8959_18",
+        "f8959_2",
+        "f8959_3",
+        "f8959_8",
+        "f8959_9",
+        "f8960_10",
+        "f8960_3",
+        "f8960_4b",
+        "f8960_5a",
+        "f8960_5b",
+        "f8960_5c",
+        "f8960_6",
+        "f8960_7",
+        "f8960_9a",
+        "f8960_9b",
+        "f8960_9c",
+        "s1a_2e",
+        "sch2_11",
+        "sch2_1z",
+        "sch3_6d",
+        "sch3_7",
+        "sch3_8",
+        "schR_11",
+        "schR_13a",
+        "schR_13b",
+        "schR_20",
+        "schR_21",
+        "schR_22",
+        "schR_CLW_1",
+        "schR_CLW_2",
+        "schR_CLW_3"
+      ],
+      "branch": [
+        "tax_method"
+      ],
+      "context": [
+        "case_note",
+        "draft_dependency",
+        "eligibility",
+        "evidence_kind",
+        "group",
+        "id",
+        "mfs_amt_addback_needed",
+        "mfs_lived_apart",
+        "niit_positive",
+        "selection",
+        "source_note",
+        "status",
+        "std_available",
+        "subgroup",
+        "synthetic_flags",
+        "tips"
+      ],
+      "credit_limit": [
+        "schR_13c",
+        "schR_box",
+        "schR_status"
+      ],
+      "deductions": [
+        "MAGI_1a_line3",
+        "MAGI_salt_164b7",
+        "PROV_IDW_6",
+        "PROV_SALTWS_3e",
+        "PROV_SA_10",
+        "PROV_SA_18_screen_gt_384350",
+        "PROV_SA_8a",
+        "PROV_SA_8e",
+        "s1a_10",
+        "s1a_11",
+        "s1a_12",
+        "s1a_17",
+        "s1a_20",
+        "s1a_22",
+        "s1a_23",
+        "s1a_24",
+        "s1a_29",
+        "s1a_31",
+        "s1a_32",
+        "s1a_33",
+        "s1a_38",
+        "s1a_39",
+        "s1a_5",
+        "s1a_8",
+        "salt_164b_statute",
+        "salt_path",
+        "schA_filed",
+        "sec68_needed",
+        "sec68_reduction"
+      ],
+      "input": [
+        "A",
+        "D",
+        "I",
+        "N",
+        "P",
+        "R",
+        "T",
+        "W",
+        "X",
+        "election",
+        "filer_blind",
+        "filer_born",
+        "overtime",
+        "spouse_blind",
+        "spouse_born",
+        "spouse_itemizes",
+        "vehicle_interest"
+      ],
+      "investment": [
+        "MAGI_8960_line13",
+        "f8960_11",
+        "f8960_5d",
+        "f8960_9d"
+      ],
+      "rate": [
+        "rate_schedule_tax_exact",
+        "tax_band"
+      ],
+      "transfer": [
+        "AGI",
+        "sch1_8z",
+        "sch2_filed",
+        "schB_1",
+        "schB_5",
+        "schB_filed"
+      ]
+    }
+  },
+  "remaining-range-2026": {
+    "cells": 4251,
+    "omitted": {
+      "amt": [
+        "f6251_2g",
+        "f6251_2m",
+        "f6251_2n",
+        "f6251_8"
+      ],
+      "blank": [
+        "control",
+        "f8995a_12"
+      ],
+      "branch": [
+        "amt_exemption_route",
+        "f461_required",
+        "line16_method"
+      ],
+      "business": [
+        "f8995a_15",
+        "f8995a_31",
+        "qbi_form",
+        "qbi_ti_before"
+      ],
+      "context": [
+        "case_id",
+        "evidence_kind",
+        "flags",
+        "group",
+        "label",
+        "reading",
+        "route_stops",
+        "source_note",
+        "undetermined"
+      ],
+      "deductions": [
+        "sa_10",
+        "sa_18_test",
+        "sa_8a",
+        "sa_8e"
+      ],
+      "input": [
+        "in_iso_adjustment",
+        "in_itemize",
+        "in_long_term_gain",
+        "in_mortgage_interest",
+        "in_nonqualified_dividends",
+        "in_passive_rental_net",
+        "in_qualified_overtime",
+        "in_qualified_vehicle_interest",
+        "in_rental_trade_or_business",
+        "in_schc_net_profit",
+        "in_schc_owner",
+        "in_status",
+        "in_tax_exempt_interest",
+        "in_taxable_interest",
+        "in_wages_primary",
+        "in_wages_spouse",
+        "in_wages_total",
+        "w2_p_box1",
+        "w2_p_box3",
+        "w2_p_box4",
+        "w2_p_box5",
+        "w2_p_box6",
+        "w2_s_box1",
+        "w2_s_box3",
+        "w2_s_box4",
+        "w2_s_box5",
+        "w2_s_box6"
+      ],
+      "investment": [
+        "f8960_11"
+      ],
+      "payments": [
+        "f1040_25c",
+        "f1040_27a",
+        "f1040_28",
+        "s3_15"
+      ],
+      "payroll": [
+        "f8959_19",
+        "f8959_20",
+        "f8959_21",
+        "f8959_22",
+        "f8959_24",
+        "sse_7"
+      ],
+      "rate": [
+        "line16_interval",
+        "ordinary_marginal_rate",
+        "ordinary_portion_marginal_rate",
+        "qd_1",
+        "qd_10",
+        "qd_11",
+        "qd_12",
+        "qd_13",
+        "qd_14",
+        "qd_15",
+        "qd_16",
+        "qd_17",
+        "qd_18",
+        "qd_19",
+        "qd_2",
+        "qd_20",
+        "qd_21",
+        "qd_22",
+        "qd_23",
+        "qd_24",
+        "qd_25",
+        "qd_3",
+        "qd_4",
+        "qd_5",
+        "qd_6",
+        "qd_7",
+        "qd_8",
+        "qd_9",
+        "sd_8a_h",
+        "sdtw_3",
+        "sdtw_4",
+        "sdtw_5",
+        "sdtw_8"
+      ],
+      "transfer": [
+        "f461_10",
+        "f461_11",
+        "f461_12",
+        "f461_13",
+        "f461_14",
+        "f461_15",
+        "f461_16",
+        "f461_2",
+        "f461_5",
+        "f461_9",
+        "s1_8p",
+        "s3_8",
+        "schc_31",
+        "taxable_income"
+      ]
+    }
+  },
+  "retirement-2026": {
+    "cells": 10826,
+    "omitted": {
+      "alternative": [
+        "alt_credit_delta",
+        "alt_niit_delta",
+        "alt_niit_nonqualified_annuity",
+        "alt_reading",
+        "alt_schR_13b",
+        "alt_schR_credit",
+        "alt_total_tax_delta"
+      ],
+      "amt": [
+        "f6251_8"
+      ],
+      "blank": [
+        "f1040_5c"
+      ],
+      "branch": [
+        "schR_binding",
+        "tax_method"
+      ],
+      "context": [
+        "case_id",
+        "case_status",
+        "evidence_kind",
+        "group",
+        "located_edge",
+        "prov_dependencies",
+        "source_note",
+        "subgroup"
+      ],
+      "credit_limit": [
+        "schR_13a",
+        "schR_13b",
+        "schR_13c",
+        "schR_box",
+        "schR_stop"
+      ],
+      "deductions": [
+        "s1a_2e",
+        "s1a_38",
+        "s1a_note",
+        "sa_17z",
+        "sa_19_election"
+      ],
+      "input": [
+        "in_A",
+        "in_D",
+        "in_E",
+        "in_F",
+        "in_I",
+        "in_L",
+        "in_O",
+        "in_R",
+        "in_T",
+        "in_W",
+        "in_W_filer",
+        "in_W_spouse",
+        "in_X",
+        "in_age_filer",
+        "in_age_spouse",
+        "in_deduction_mode",
+        "in_early_distribution",
+        "in_filing_status",
+        "in_ira_gross",
+        "in_ira_taxable",
+        "in_mfs_lived_apart_all_year",
+        "in_pension_gross",
+        "in_pension_taxable",
+        "in_r13b_nonIRC_excluded",
+        "in_unemployment",
+        "in_untaxed_ira_character",
+        "in_untaxed_pension_character"
+      ],
+      "investment": [
+        "f8960_11",
+        "f8960_3"
+      ],
+      "payroll": [
+        "se_7"
+      ],
+      "rate": [
+        "tax_lookup"
+      ],
+      "transfer": [
+        "f1040_4c",
+        "f1040_6a",
+        "f1040_6b",
+        "f1040_6d",
+        "s2_5"
+      ]
+    }
+  }
+}

@@ -161,13 +161,13 @@ RULES = {
     ),
     "children": Rule(
         "How many dependents do you claim, and how many qualify for the child tax credit?",
-        "Count all dependents as qualifying children when the subset is omitted. The remainder qualifies for ODC. Neither count determines EIC.",
+        "When no subset is supplied, the estimate treats every dependent as a qualifying child with a valid work-authorized Social Security number. The remainder qualifies for ODC. Neither count determines EIC.",
         "num_dependents num_ctc_dependents",
         apply=_children,
     ),
     "eic": Rule(
         "Are you eligible for the earned income credit, how many children qualify, and if filing separately which separation test applies?",
-        "Use the independent EIC child count, capped at three only for table lookup. True covers the other eligibility rules, including childless Rule 11. Separate filers need a qualifying child and either different main homes throughout July to December or a qualifying document and separate households at year end. A decisive bar gives zero. Leave line 27a undetermined when a missing answer could change it.",
+        "Use the independent EIC child count, capped at three only for table lookup. True covers the other eligibility rules, including childless Rule 11. For a positive childless credit with every relevant adult marked 65 or older, the estimate assumes at least one was born on January 1, 1962. Separate filers need a qualifying child and either different main homes throughout July to December or a qualifying document and separate households at year end. A decisive bar gives zero. Leave line 27a undetermined when a missing answer could change it.",
         "eitc_eligible num_eitc_children apart_last_six_months separation_agreement_or_decree separate_homes_at_year_end",
         apply=_eic,
     ),
@@ -186,7 +186,7 @@ RULES = {
     ),
     "business": Rule(
         "Is the business a specified service trade or business, and what wages and property qualify for the business deduction?",
-        "Use domestic regular-method Schedule C with allowed losses, no carryovers and supplied expensed wages and qualified basis. Require explicit SSTB status for positive QBI above the income threshold. Refuse two businesses requiring 8995-A.",
+        "Use domestic regular-method Schedule C with allowed losses, no carryovers and supplied expensed wages and qualified basis. Require explicit SSTB status for positive QBI above the income threshold. Report omitted business wages or property when zero limits the deduction. Refuse two businesses requiring 8995-A.",
         "qbi_is_sstb qbi_w2_wages qbi_ubia",
         "DomesticNonfarm RegularSEMethod LossesFullyAllowed NoOtherQBIOrCarryovers NoBusinessWagesOrUBIA VerifiedBusinessWagesAlreadyExpensed VerifiedQualifiedPropertyBasis NoQBIOrCarryovers AcceptDraft8995 AcceptDraft8995A",
         decided=True,
@@ -234,6 +234,7 @@ class Estimate:
     used: set[str] = field(default_factory=set)
     business: bool = False
     require_type: bool = False
+    omitted_business_inputs: tuple[str, ...] = ()
     unsplit_joint: bool = False
     missing_covered: str | None = None
 
@@ -257,6 +258,9 @@ class Estimate:
             if rule.apply:
                 rule.apply(values, estimate)
         estimate.require_type = estimate.business and "qbi_is_sstb" not in supplied
+        estimate.omitted_business_inputs = tuple(
+            name for name in ("qbi_w2_wages", "qbi_ubia") if name not in supplied
+        )
         return estimate
 
     def _route_records(self, values):
@@ -396,14 +400,21 @@ class Estimate:
         elif (
             self.eic is None
             and not self.route
-            and (values["eitc_eligible"] or values["num_eitc_children"] is not None)
+            and (
+                "possible_credit" in self.used
+                or values["eitc_eligible"]
+                or values["num_eitc_children"] is not None
+            )
         ):
             report("eic", self.missing_eic_fact(values), unknown=True)
         if (
             self.route
             and values["eitc_eligible"] is not False
-            and any(
-                values[name] is not None for name in RULES["eic"].parameters.split()
+            and (
+                "possible_credit" in self.used
+                or any(
+                    values[name] is not None for name in RULES["eic"].parameters.split()
+                )
             )
         ):
             records.extend(self._route_records(values))
@@ -486,7 +497,7 @@ DISCLOSURES = {
     ),
     "eic": (
         "federal.form_1040.line_27a.missing_eligibility_or_count",
-        "The earned income credit is undetermined until both eligibility and the number of qualifying children are known.",
+        "Supply eitc_eligible and num_eitc_children to determine the earned income credit.",
     ),
     "other_earnings": (
         "federal.form_1040.line_27a.unclassified_earnings",
@@ -530,7 +541,7 @@ DISCLOSURES = {
     ),
     "gains": (
         "federal.schedule_d.line_16.equal_amt_basis",
-        "The estimate uses the same basis for regular and alternative minimum tax and assumes no investment interest election.",
+        "Enter gains and losses after carryovers. The estimate uses the same basis for regular and alternative minimum tax and assumes no investment interest election.",
     ),
     "business": (
         "federal.form_8995.line_2.domestic_business",

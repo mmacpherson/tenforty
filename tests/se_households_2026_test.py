@@ -85,23 +85,41 @@ def test_scope():
         {"filing_status": "Married/Joint"},
         {"w2_boxes": {"primary": {1: 0, 5: 0}}},
     ):
-        with pytest.raises(DevelopmentRefusalError):
+        with pytest.raises(DevelopmentRefusalError) as refusal:
             admit_and_prepare(loaded, replace(req, **kw))
+        assert (
+            refusal.value.field
+            == (
+                {
+                    "variant": "confirmations.NoAdditionalDeductions",
+                    "route": "route",
+                    "filing_status": "variant",
+                    "w2_boxes": "w2_boxes.primary",
+                }[next(iter(kw))]
+            )
+        )
     for attr in ("confirmations", "exclusions", "variant_amounts"):
         facts = getattr(req, attr)
         for key in facts:
             changed = dict(facts)
             del changed[key]
-            with pytest.raises(DevelopmentRefusalError):
+            with pytest.raises(DevelopmentRefusalError) as refusal:
                 admit_and_prepare(loaded, replace(req, **{attr: changed}))
+            assert refusal.value.field == f"{attr}.{key}"
             if attr != "variant_amounts":
                 changed[key] = False
-                with pytest.raises(DevelopmentRefusalError):
+                with pytest.raises(DevelopmentRefusalError) as refusal:
                     admit_and_prepare(loaded, replace(req, **{attr: changed}))
+                assert refusal.value.field == f"{attr}.{key}"
     for bad in (-1, 0, Decimal("50000.001"), float("inf")):
         req.variant_amounts["primary"]["schedule_c_profit"] = bad
-        with pytest.raises(DevelopmentRefusalError):
+        with pytest.raises(DevelopmentRefusalError) as refusal:
             admit_and_prepare(loaded, req)
+        assert refusal.value.field == (
+            "us_schedule_1_FirstBusiness"
+            if bad == 0
+            else "variant_amounts.primary.schedule_c_profit"
+        )
 
 
 @pytest.mark.parametrize("row", CASES, ids=lambda row: row["id"])

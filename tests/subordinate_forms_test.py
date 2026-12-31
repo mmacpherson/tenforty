@@ -84,12 +84,14 @@ def test_se_tax_monotonicity(se_income, se_increment):
     r1 = evaluate_return(
         year=2024,
         self_employment_income=se_income,
+        qbi_is_sstb=False,
         filing_status="Single",
         backend="graph",
     )
     r2 = evaluate_return(
         year=2024,
         self_employment_income=se_income + se_increment,
+        qbi_is_sstb=False,
         filing_status="Single",
         backend="graph",
     )
@@ -189,6 +191,7 @@ def test_se_tax_single_w2_partially_consumes_ss_wage_base():
         filing_status="Single",
         w2_income=150_000,
         self_employment_income=60_000,
+        qbi_is_sstb=False,
         backend="ots",
     )
     # line 9 = 168,600 - 150,000 = 18,600, which is less than net earnings of 55,410,
@@ -205,6 +208,7 @@ def test_se_tax_single_w2_fully_consumes_ss_wage_base():
         filing_status="Single",
         w2_income=168_600,
         self_employment_income=60_000,
+        qbi_is_sstb=False,
         backend="ots",
     )
     # line 9 = 168,600 - 168,600 = 0, so line 10 = 0.00 and only line 11 survives.
@@ -221,6 +225,7 @@ def test_se_tax_single_is_monotone_nonincreasing_in_w2():
             filing_status="Single",
             w2_income=w2,
             self_employment_income=60_000,
+            qbi_is_sstb=False,
             backend="ots",
         ).federal_se_tax
         for w2 in (0, 50_000, 120_000, 150_000, 168_600, 200_000)
@@ -267,6 +272,7 @@ def test_se_tax_graph_batch_matches_single():
         filing_status="Single",
         w2_income=168_600,
         self_employment_income=60_000,
+        qbi_is_sstb=False,
     )
     single = evaluate_return(
         backend="graph", **kwargs, allow_unvalidated=True
@@ -285,6 +291,7 @@ def test_se_tax_single_w2_consumes_wage_base_in_2025_too():
         filing_status="Single",
         w2_income=200_000,
         self_employment_income=60_000,
+        qbi_is_sstb=False,
         backend="ots",
     ).federal_se_tax
     none = evaluate_return(
@@ -456,6 +463,7 @@ def test_all_subordinate_taxes_fire():
         year=2024,
         w2_income=250_000,
         self_employment_income=100_000,
+        qbi_is_sstb=False,
         ordinary_dividends=50_000,
         taxable_interest=20_000,
         filing_status="Single",
@@ -551,6 +559,7 @@ def test_ots_all_subordinate_taxes_fire():
         year=2024,
         w2_income=250_000,
         self_employment_income=100_000,
+        qbi_is_sstb=False,
         ordinary_dividends=50_000,
         taxable_interest=20_000,
         filing_status="Single",
@@ -572,6 +581,7 @@ def test_ots_subordinate_both_years():
             year=year,
             w2_income=300_000,
             self_employment_income=80_000,
+            qbi_is_sstb=False,
             ordinary_dividends=50_000,
             filing_status="Single",
             backend="ots",
@@ -593,6 +603,7 @@ def test_decomposition_invariant_graph():
         year=2024,
         w2_income=250_000,
         self_employment_income=100_000,
+        qbi_is_sstb=False,
         ordinary_dividends=50_000,
         taxable_interest=20_000,
         filing_status="Single",
@@ -619,6 +630,7 @@ def test_decomposition_invariant_ots():
         year=2024,
         w2_income=250_000,
         self_employment_income=100_000,
+        qbi_is_sstb=False,
         ordinary_dividends=50_000,
         taxable_interest=20_000,
         filing_status="Single",

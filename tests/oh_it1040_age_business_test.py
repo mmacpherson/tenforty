@@ -102,7 +102,9 @@ def test_senior_citizen_credit(year, status, wages, filer, spouse, base, tax):
 @pytest.mark.parametrize("year,status,wages,profit,agi,base,tax", BUSINESS_CASES)
 def test_business_income_deduction(year, status, wages, profit, agi, base, tax):
     """Schedule C profit is deducted up to the limit and taxed at 3% above it."""
-    result = _oh(year, status, w2_income=wages, self_employment_income=profit)
+    result = _oh(
+        year, status, w2_income=wages, self_employment_income=profit, qbi_is_sstb=False
+    )
     if status == "Married/Joint":
         # A joint return does not say whose wages w2_income is, so Schedule SE
         # line 8a stays zero (TaxReturnInput.schedule_se_ss_wages) and half the

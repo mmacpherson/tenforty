@@ -113,7 +113,6 @@ def test_rate_only_question(inputs, key):
             PENDING,
             "standard_or_itemized",
         ),
-        (dict(**SEPARATE, w2_income=700000), PENDING, "filing_status"),
         (
             dict(**SEPARATE, w2_income=10000, qualified_tips=1),
             PENDING,
@@ -249,7 +248,6 @@ def test_public_guard_reachability():
     reachable = {
         "us_form_8995_Over",
         "us_schedule_a_Over",
-        "us_form_6251_SeparateAdjustment",
     }
     inert = {
         "us_form_2441_Benefits",

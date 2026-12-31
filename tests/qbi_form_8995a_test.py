@@ -53,6 +53,7 @@ def test_zero_wage_qbi_component_phases_over_the_official_range(
         year=year,
         filing_status=status,
         self_employment_income=100_000.0,
+        qbi_is_sstb=False,
         taxable_interest=interest,
         backend="graph",
     )
@@ -86,7 +87,7 @@ def test_business_wages_ubia_and_sstb_match_form_8995a(extra, expected_taxable_i
         self_employment_income=100_000.0,
         taxable_interest=160_514.775,
         backend="graph",
-        **extra,
+        **({"qbi_is_sstb": False} | extra),
         allow_unvalidated=True,
     )
 
@@ -117,7 +118,7 @@ def test_above_range_uses_the_full_wage_limit_and_excludes_sstb(
         self_employment_income=250_000.0,
         long_term_capital_gains=60_000.0,
         backend="graph",
-        **extra,
+        **({"qbi_is_sstb": False} | extra),
         allow_unvalidated=True,
     )
 
@@ -166,6 +167,7 @@ def test_qbi_business_input_gradients(wrt, field_value, expected):
         "year": 2024,
         "filing_status": "Single",
         "self_employment_income": 100_000.0,
+        "qbi_is_sstb": False,
         "taxable_interest": 160_514.775,
         wrt: field_value,
     }

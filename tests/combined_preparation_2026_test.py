@@ -55,7 +55,7 @@ def test_zero_group_reduces_to_ordinary(loaded, status, data, election, group):
         low, high = 0, 300_000 if status == "Married/Joint" else 200_000
     else:
         low = 0
-        high = 640_200 if status == "Married/Sep" else 5_000_000
+        high = 5_000_000
         if election == "Auto":
             high = {
                 "Married/Sep": 384_350,

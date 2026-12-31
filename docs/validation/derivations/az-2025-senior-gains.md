@@ -59,3 +59,12 @@ filer's line 23 amount as given and applies no cap.
 | 90564c8b-f1040sd--2025.pdf | https://www.irs.gov/pub/irs-prior/f1040sd--2025.pdf | 90564c8b7e49280363612639b804d113ebedb516c2e87c70649f29c844da1d2e |
 | 64f97b38-f1040s1a--2025.pdf | https://www.irs.gov/pub/irs-prior/f1040s1a--2025.pdf | 64f97b38ff4218e2f188fd55a8aab7043556687487c82bbefe0b6dd1a956ecd4 |
 | 482e9c48-i1040gi--2025.pdf | https://www.irs.gov/pub/irs-prior/i1040gi--2025.pdf | 482e9c487c608f1bbeaceef35bc3c0933e8b35443cfff447e4279d590468364a |
+
+## Statutory confirmation for 2025
+
+[H.B. 4168, Laws 2026, chapter 140](https://www.azleg.gov/legtext/57leg/2R/laws/0140.pdf)
+added paragraph 35 to A.R.S. § 43-1022, effective for tax years beginning
+after December 31, 2024. This applies retroactively to the 2025 return.
+The Middle Class Tax Cuts Package worksheet takes the enhanced senior
+deduction from federal Schedule 1-A line 37 to Form 140 item V on page 6,
+part of line 36. The January booklet predates this change.

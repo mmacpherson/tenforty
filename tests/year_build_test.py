@@ -74,7 +74,6 @@ def test_development_2026_wage_contract():
         "wages_OverNIIT",
         "us_form_8995_Over",
         "us_schedule_a_Over",
-        "us_form_6251_SeparateAdjustment",
     ]
     assert set(coverage["require_zero"]) <= {
         node.get("name") for node in graph["nodes"].values()

@@ -93,7 +93,7 @@ indianaFormIT40 iy = form "in_it40" (iyYear iy) $ do
   taxableOtherRounded <- interior "TaxableOtherIncomeRounded" "taxable_other_income_rounded" (roundE taxableOther)
   otherExempt <- interior "Schedule1IncomeExempt" "schedule_1_income_exempt" (otherPositive `subtractNotBelowZero` taxableOtherRounded)
   otherDeductions <- rawFact DollarsUnit "L4" "in_deductions" "Indiana deductions from income other than Schedule 2 lines 1, 2, 3, 5, 6 and 10"
-  l4 <- interior "L4_total" "total_deductions" (sumOf [sch2L1, sch2L2, otherExempt, roundE otherDeductions])
+  l4 <- interior "L4_total" "total_deductions" (sumOf [sch2L1, sch2L2, roundE (importForm us1040L6b), otherExempt, roundE otherDeductions])
 
   -- Line 5: Income after deductions
   l5 <-

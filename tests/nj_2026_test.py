@@ -588,22 +588,6 @@ def _evaluate(federal, state, *, lines=None):
     return values
 
 
-STATE_ONLY = {f"NJ26-C1-M-TI{income}" for income in (999999, 1000000, 1000001)}
-
-
-def _separate_wages(federal):
-    """Isolate NJ arithmetic on three wages-only federal refusal controls."""
-    loaded = _year()
-    runtime = loaded.graph.runtime(_filing_status_to_runtime(federal["filing_status"]))
-    for key in loaded.graph.input_names():
-        runtime.set(key, float(federal["w2_income"]) if key == "wages_First" else 0.0)
-    return {
-        key: runtime.eval(node)
-        for key, node in LINES.items()
-        if not key.startswith("fed_")
-    } | {"required": runtime.eval("nj_1040_Required")}
-
-
 # GIT-1 & 2 pp. 21-26 supersede the percentage and owner readings.
 # Check earlier lines here and the corrected rules in the bulletin cases.
 SUPERSEDED = {
@@ -630,7 +614,6 @@ def _expected(row):
         key: float(Decimal(row[key].removeprefix("PROV_")))
         for key in LINES
         if row[key]
-        and (row["id"] not in STATE_ONLY or not key.startswith("fed_"))
         and (row["id"] not in SUPERSEDED or key in UPSTREAM)
         # The raw chart used the combined pension even if only the
         # younger spouse received one. The actual exclusion is zero.
@@ -662,17 +645,7 @@ def test_evidence():
 def test_resident(row):
     """Compare reached lines exactly after a single conversion to float."""
     federal, state = _request(row)
-    if row["id"] in STATE_ONLY:
-        with pytest.raises(DevelopmentRefusalError) as error:
-            _evaluate(federal, state)
-        assert (error.value.stage, error.value.field) == (
-            "evaluate",
-            "us_form_6251_SeparateAdjustment",
-        )
-        assert not any(value for key, value in state.items() if key != "box16")
-        values = _separate_wages(federal)
-    else:
-        values = _evaluate(federal, state)
+    values = _evaluate(federal, state)
     if row["id"] not in SUPERSEDED:
         assert values["required"] == int(row["filing_required_line29"] == "yes")
     expected = _expected(row)

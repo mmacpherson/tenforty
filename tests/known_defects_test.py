@@ -62,6 +62,7 @@ def test_graph_qbi_applies_above_threshold_limitation():
         year=2024,
         filing_status="Single",
         self_employment_income=250_000,
+        qbi_is_sstb=False,
         backend="graph",
     )
     assert r.federal_taxable_income == pytest.approx(202_371.67, abs=1.0)
@@ -212,6 +213,7 @@ def test_graph_additional_medicare_includes_se_earnings():
         filing_status="Single",
         w2_income=250_000,
         self_employment_income=50_000,
+        qbi_is_sstb=False,
         backend="graph",
     )
     assert r.federal_additional_medicare_tax == pytest.approx(865.57, abs=1.0)
@@ -221,7 +223,11 @@ def test_graph_additional_medicare_includes_se_earnings():
 def test_ots_additional_medicare_fires_without_wages():
     """$300k SE profit, no wages: additional Medicare tax is $693.45, not $0."""
     r = evaluate_return(
-        year=2024, filing_status="Single", self_employment_income=300_000, backend="ots"
+        year=2024,
+        filing_status="Single",
+        self_employment_income=300_000,
+        qbi_is_sstb=False,
+        backend="ots",
     )
     assert r.federal_additional_medicare_tax == pytest.approx(693.45, abs=1.0)
 
@@ -621,6 +627,7 @@ def test_additional_medicare_honors_the_se_deminimis_floor(
         filing_status="Head_of_House",
         w2_income=1_200_000,
         self_employment_income=self_employment_income,
+        qbi_is_sstb=False,
         backend=backend,
     )
 

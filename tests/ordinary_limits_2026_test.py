@@ -133,28 +133,18 @@ def test_ordinary_limits(loaded, group, row):
     check_combined_replay(loaded, facts, **args)
     expected = _expected(group, row)
     repayment = row.get("given_s2_1a_excess_aptc_repayment")
-    if row.get("PROV_f6251_6"):
-        with pytest.raises(DevelopmentRefusalError) as refusal:
-            result_2026(loaded, facts, **args)
-        guard = "us_form_6251_SeparateAdjustment"
-        assert (refusal.value.stage, refusal.value.field) == ("evaluate", guard)
-        prepared = _prepare_row(loaded, facts, args)
-        prepared = replace(prepared, allow_nonzero=(*prepared.allow_nonzero, guard))
+    prepared = _prepare_row(loaded, facts, args)
+    if repayment:
+        node, amount = "us_schedule_2_L1a", repayment
     else:
-        prepared = _prepare_row(loaded, facts, args)
-        if repayment:
-            node, amount = "us_schedule_2_L1a", repayment
-        else:
-            result = result_2026(loaded, facts, **args)
-            assert result.federal_total_tax == pytest.approx(
-                expected["f1040_24a"], abs=ABS, rel=0
-            )
-            assert result.federal_amt == pytest.approx(
-                expected["f6251_11"], abs=ABS, rel=0
-            )
-            assert result.federal_niit == pytest.approx(
-                expected.get("f8960_17", 0), abs=ABS, rel=0
-            )
+        result = result_2026(loaded, facts, **args)
+        assert result.federal_total_tax == pytest.approx(
+            expected["f1040_24a"], abs=ABS, rel=0
+        )
+        assert result.federal_amt == pytest.approx(expected["f6251_11"], abs=ABS, rel=0)
+        assert result.federal_niit == pytest.approx(
+            expected.get("f8960_17", 0), abs=ABS, rel=0
+        )
     if repayment:
         prepared = replace(
             prepared,

@@ -73,7 +73,9 @@ def test_more_schedule_1a_amounts_never_raise_tax(
     common = dict(
         year=2025,
         filing_status=filing_status,
-        w2_income=w2_income,
+        w2_income=max(w2_income, amount + bump)
+        if name != "vehicle_loan_interest"
+        else w2_income,
         incentive_stock_option_gains=iso,
     )
     low = _graph(**common, **{name: amount})

@@ -241,7 +241,7 @@ def test_every_graph_lowering_computes_every_value():
 @requires_graph
 @pytest.mark.parametrize("year,one,two", [(2024, 1176, 1058), (2025, 1157, 1041)])
 def test_oh_lowering_computes_both_supplied_values(engine_calls, year, one, two):
-    """Independent archived OH cases 5/5b; no OH assumption is recorded."""
+    """Independent archived OH cases 5/5b. Only local taxes remain outside the estimate."""
     for value, expected in [(False, one), (True, two)]:
         result = evaluate_return(
             **_oh(year=year, w2_income=60_000),
@@ -249,7 +249,8 @@ def test_oh_lowering_computes_both_supplied_values(engine_calls, year, one, two)
         )
         assert result.state_total_tax == expected
         assert [a.id for a in result.assumptions] == [
-            state_facts.FEDERAL_MEDICARE_WAGES_ID
+            state_facts.FEDERAL_MEDICARE_WAGES_ID,
+            "oh.local_income_tax",
         ]
     assert engine_calls == ["graph", "graph"]
 
@@ -604,7 +605,13 @@ MA_LINE_IDS = (
 def test_ma_non_joint_returns_report_only_wages_and_rent(backend, status):
     """No one-earner record off a joint return; wages and rent are reported."""
     records = evaluate_return(**_ma_args(backend, status)).assumptions
+    status_records = {
+        "Single": (),
+        "Married/Sep": ("federal.form_1040.line_12e.spouse_not_itemizing",),
+        "Head_of_House": ("federal.form_1040.filing_status.head_of_household",),
+    }
     assert tuple(record.id for record in records) == (
+        *status_records[status],
         state_facts.FEDERAL_MEDICARE_WAGES_ID,
         *MA_LINE_IDS,
     )
