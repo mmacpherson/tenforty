@@ -20,8 +20,7 @@ unless you share them.
 
 **Working with an assistant?** Ask it to start with `print(tf.guide())`,
 check your inputs with `tf.check(...)` and explain the assumptions in your
-result. The installed package includes `AGENTS_START_HERE.md`. You can
-also use `uvx library-skills` to find the optional skill.
+result. You can use `uvx library-skills` to find the optional skill.
 
 **Using Python?** Give `tenforty` a filing status and some income, and it
 estimates your federal and state tax. Give it lists of values, and it returns
@@ -45,8 +44,15 @@ Start with the [offline checklist][guides] for the year and state you need.
 ``` python
 import tenforty as tf
 
-print(tf.guide(year=2025, state="CA"))
+print(tf.guide(year=2025, state="OH"))
+print(tf.check(year=2025, state="OH", w2_income=60_000))
+print(tf.evaluate_return(year=2025, state="OH", w2_income=60_000))
 ```
+
+A successful check means the return can be computed. Read the omissions
+before using the figures. For a single input try
+`tf.guide(2025, "OH").field("retirement_income")`. Use `.full()` on the
+guide for all the questions and sources.
 
 `evaluate_return` computes one return. Here is a married couple in California
 with two qualifying children and $100,000 of wages, for the 2025 tax year:

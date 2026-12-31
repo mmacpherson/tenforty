@@ -140,7 +140,7 @@ package-dir = { "" = "src" }
 packages = ["tenforty", "tenforty.otslib", "tenforty.backends", "tenforty.forms", "tenforty.federal", "tenforty.graphlib"]
 
 [tool.setuptools.package-data]
-"tenforty" = ["AGENTS_START_HERE.md", ".agents/skills/tenforty/SKILL.md"]
+"tenforty" = [".agents/skills/tenforty/SKILL.md"]
 "tenforty.federal" = ["*.json"]
 "tenforty.forms" = ["*.json", "*.md"]
 "tenforty.otslib" = [
@@ -155,7 +155,6 @@ packages = ["tenforty", "tenforty.otslib", "tenforty.backends", "tenforty.forms"
 # rebuilds instead of reusing, say, a full build for a graph-only sync.
 [tool.uv]
 cache-keys = [
-  { file = "src/tenforty/AGENTS_START_HERE.md" },
   { file = "pyproject.toml" },
   { file = "setup.py" },
   { file = "setup.cfg" },

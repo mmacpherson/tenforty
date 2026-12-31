@@ -114,13 +114,9 @@ def check_payloads(path: Path) -> None:
             }
         }
     )
-    start = ("src/" if source else "") + "tenforty/AGENTS_START_HERE.md"
     inventory = {}
-    expected[start] = True
 
     def check(name: str, data: bytes) -> None:
-        if name == start and data.strip():
-            inventory[start] = True
         member = PurePosixPath(name)
         if member.suffix == ".json":
             if member.name in FEDERAL_FILES:

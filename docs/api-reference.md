@@ -44,7 +44,11 @@ any listed combination. Earlier years (2018–2023) require OpenTaxSolver.
 A state alone does not select a year. An unavailable combination raises
 `UnsupportedReturnError`. See [coverage](backends.md) for backend limits.
 
-With a year, `guide` returns a `TaxGuide`. Use `questions` to pair each `prompt` with its
+With a year, `guide` returns a `TaxGuide`. Print it for a summary.
+Use `print(indiana.field("county_code"))` for one question with its sources
+or `print(indiana.full())` for the full state checklist. Prefix a field
+with `federal.` to select the federal question when names overlap.
+ Use `questions` to pair each `prompt` with its
 `inputs`. A question with no `inputs` checks scope, such as the federal
 guide's first question, on residency. Federal names go to `evaluate_return`.
 Indiana names go inside `state_facts.IN(...)`. The lists `required_inputs`, `conditional_inputs` and
@@ -66,7 +70,12 @@ spouse and check the full-year residency limit before estimating.
 ### Check a return
 
 Pass the same arguments to `check` and `evaluate_return`. A successful
-check includes the assumptions that the estimate makes. Otherwise, review
+check means the inputs are computable. Read `review.blockers` (also called
+`problems`), `review.omissions` and `review.other_assumptions`. The last two
+partition the complete `assumptions` tuple on both the check and the result.
+Each entry gives a `code`, `input`, `message`, `affected_total` and `how_to_fix`.
+An assumption's `code` is its stable `id`. Print the result to see material
+omissions before the figures. If blocked, review
 each problem and check again. Some requirements only become clear after
 you answer earlier questions.
 

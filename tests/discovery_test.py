@@ -2,7 +2,7 @@
 
 import inspect
 import re
-from importlib.resources import files
+from importlib.metadata import version
 
 import pytest
 from pydantic import ValidationError
@@ -20,7 +20,10 @@ def test_index_and_all_checklists():
         for state in (None, *states, *index.opt_in[year]):
             guide = tf.guide(year, state)
             assert guide.year == year and guide.state == state
-            text = str(guide)
+            text = guide.full()
+            summary = str(guide)
+            assert len(summary.encode()) < 3300
+            assert "tf.check(" in summary and "filing_status" in summary
             assert not re.search(r"tenforty-[a-z0-9]", text)
             if state in index.opt_in[year]:
                 assert "allow_unvalidated=True" in text and 'backend="graph"' in text
@@ -35,6 +38,7 @@ def test_index_and_all_checklists():
                         field.source,
                     )
                     assert field.name in text and source in text
+                    assert source in guide.field(field.name)
                     assert field.name in getattr(tf.state_facts, state).__doc__
                     assert "tenforty-" not in repr(field)
     with pytest.raises(ValueError, match="integer year"):
@@ -61,11 +65,19 @@ def test_household_prompts():
 @pytest.mark.requires_graph
 def test_installed_walkthrough():
     """The entire Python block works in an installed distribution."""
-    start = files(tf).joinpath("AGENTS_START_HERE.md").read_text("utf-8")
-    namespace = {}
-    exec(start.split("```python")[1].split("```")[0], namespace)
-    assert namespace["review"].ok
-    assert namespace["result"].assumptions == namespace["review"].assumptions
+    assert tf.__version__ == version("tenforty")
+    assert len(tf.__doc__.encode()) < 1024
+    assert set(dir(tf)) <= set(tf.__all__)
+    assert {"guide", "check", "evaluate_return", "__version__"} <= set(dir(tf))
+    assert len(dir(tf)) <= 18
+    lines = inspect.getdoc(tf).splitlines()[:3]
+    for fn in (tf.check, tf.evaluate_return):
+        assert inspect.getdoc(fn).splitlines()[:3] == lines
+    outputs = []
+    exec("\n".join(lines), {"tf": tf, "print": outputs.append})
+    _, review, result = outputs
+    assert review.ok
+    assert result.assumptions == review.assumptions
     assert (
         inspect.signature(tf.check).parameters
         == inspect.signature(tf.evaluate_return).parameters
@@ -287,9 +299,13 @@ def test_state_checklist_priorities_and_limits(year):
     assert oh.questions[0].inputs == ("spouses_both_have_qualifying_income",)
     assert "Required for Married/Joint" in oh.questions[0].prompt
     assert oh.questions[-1].inputs == ("retirement_income",)
-    assert "Required whenever schedule_1_income is nonzero" in str(oh)
+    assert "Required whenever schedule_1_income is nonzero" in oh.full()
     assert "dependent_exemptions" in str(oh)
-    assert "dependent_exemptions" not in str(tf.guide(year, "ME"))
+    assert "Positive amounts refused for taxable_ira_distributions" in str(
+        tf.guide(year, "NJ")
+    )
+    assert "dependent_exemptions" in oh.full()
+    assert "dependent_exemptions" not in tf.guide(year, "ME").full()
     for state, terms in {
         "NY": (
             "Pensions",
@@ -308,7 +324,7 @@ def test_state_checklist_priorities_and_limits(year):
 
 def test_provisional_coverage_before_codes():
     """Give the scope before explaining how to recover from a refusal."""
-    text = str(tf.guide(2026))
+    text = tf.guide(2026).full()
     assert (
         text.index("What the estimate covers")
         < text.index("What this leaves out")
@@ -331,9 +347,9 @@ def test_complete_field_descriptions(year):
             )
             question = next(q for q in checklist.questions if fact.name in q.inputs)
             assert description in question.prompt, (state, fact.name)
-    assert "Form 140 Schedule A line 11" in str(tf.guide(year, "AZ"))
-    assert "Instruction 14" in str(tf.guide(year, "MD"))
-    va = str(tf.guide(year, "VA"))
+    assert "Form 140 Schedule A line 11" in tf.guide(year, "AZ").full()
+    assert "Instruction 14" in tf.guide(year, "MD").full()
+    va = tf.guide(year, "VA").full()
     for term in (
         "$259",
         "line 17 minus line 18",
@@ -344,8 +360,8 @@ def test_complete_field_descriptions(year):
     ):
         assert term in va
     if year == 2025:
-        assert "combined federal AGI" in str(tf.guide(year, "GA"))
-        assert "lines 1a through 1f" in str(tf.guide(year, "IA"))
+        assert "combined federal AGI" in tf.guide(year, "GA").full()
+        assert "lines 1a through 1f" in tf.guide(year, "IA").full()
 
 
 def test_choices_and_split_wage_prompts():
@@ -418,3 +434,77 @@ def test_retirement_omissions_match_notices(year):
                     t in text
                     for t in ("Line 29", "59½", "$20,000 per person", "too high")
                 )
+
+
+@pytest.mark.requires_graph
+@pytest.mark.parametrize("year", [2024, 2025, 2026])
+def test_same_care_warning_before_and_after_evaluation(year):
+    """The guide, review and estimate agree on what to check separately."""
+    args = dict(year=year, w2_income=60000, num_dependents=1, num_ctc_dependents=1)
+    review = tf.check(**args)
+    result = tf.evaluate_return(**args)
+    assert review.ok and not review.blockers
+    assert "computable only" in str(review)
+    assert result.omissions == review.omissions
+    assert result.other_assumptions == review.other_assumptions
+    care = next(
+        a for a in result.omissions if a.id == "federal.form_2441.care_credit_excluded"
+    )
+    assert care.affected_total == "federal_total_tax"
+    assert "Form 2441" in care.how_to_fix
+    guide = tf.guide(year)
+    for text in (str(guide), guide.full(), str(review), str(result)):
+        assert care.message in text
+    assert str(result).index(care.message) < str(result).index("total_tax=")
+    assert all(
+        a.code == a.id and a.input == a.input_path and a.how_to_fix
+        for a in result.assumptions
+    )
+
+
+@pytest.mark.requires_graph
+def test_household_briefing_state_and_federal():
+    """State omissions and actionable questions survive the short rendering."""
+    guide = tf.guide(2025, "OH")
+    assert "Married/Joint — spouses_both_have_qualifying_income" in str(guide)
+    assert "filer_social_security_wages" in str(guide)
+    missing = tf.check(
+        year=2025, state="OH", filing_status="Married/Joint", w2_income=120000
+    )
+    assert not missing.ok and missing.blockers == missing.problems
+    assert missing.blockers[0].affected_total == "state_total_tax"
+    args = dict(
+        year=2025,
+        state="NY",
+        pensions=43000,
+        taxable_pensions=43000,
+        filer_65_or_older=True,
+    )
+    review = tf.check(**args)
+    result = tf.evaluate_return(**args)
+    assert review.ok and result.omissions == review.omissions
+    note = next(
+        a for a in review.omissions if a.code == "state.retirement_income.not_applied"
+    )
+    assert "Leave the pension unchanged" in note.how_to_fix
+    for text in (str(tf.guide(2025, "NY")), str(review), str(result)):
+        assert note.how_to_fix in text and "Line 29" in text
+
+
+@pytest.mark.requires_graph
+@pytest.mark.parametrize("state", ["OH", "NY", "PA", "NJ", "MA", "OR"])
+def test_state_notices_use_the_checklist_text(state):
+    """Coverage and household reports use the same local tax or credit notice."""
+    from tenforty.briefing import STATE_NOTICES
+
+    args = dict(year=2025, state=state, w2_income=40000, num_dependents=1)
+    review = tf.check(**args)
+    assert review.ok, review.problems
+    result = tf.evaluate_return(**args)
+    notices = [a for a in review.omissions if a.code.partition(".")[2] in STATE_NOTICES]
+    assert notices
+    guide = tf.guide(2025, state)
+    for note in notices:
+        assert note in result.omissions
+        assert note.message in str(guide) and note.message in guide.full()
+        assert note.affected_total == "state_total_tax" and note.how_to_fix

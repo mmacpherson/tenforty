@@ -74,10 +74,8 @@ def _check_guides() -> None:
 
     help_text = pydoc.plain(pydoc.render_doc(tenforty))
     _require(
-        "tf.guide(year=2025)" in help_text, "Package help omitted the offline guide"
+        "tf.guide(year=2025," in help_text, "Package help omitted the offline guide"
     )
-    start = files(tenforty).joinpath("AGENTS_START_HERE.md")
-    _require(start.is_file(), "Missing AGENTS_START_HERE.md")
     _require(tenforty.guide().states[2026], "Missing coverage index")
     _require(not tenforty.check(year=2026, state="OH").ok, "Missing state refusal")
     skill = files(tenforty).joinpath(".agents/skills/tenforty/SKILL.md")

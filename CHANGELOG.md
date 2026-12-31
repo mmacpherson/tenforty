@@ -16,8 +16,10 @@ are still drafts. Check `result.assumptions` for the sources your estimate uses.
 
 Print `tf.guide()` to choose a year and state. Run `tf.check(...)` with
 your return inputs to see problems together or review the assumptions
-behind a successful estimate. The installed package includes a short
-walkthrough in `AGENTS_START_HERE.md`.
+behind a successful estimate. A successful check means the return can be
+computed. Read `omissions` on the check or the result for what could change
+the estimate. Use `guide.field(name)` for one input and `guide.full()` for
+the complete checklist. Check the installed version with `tf.__version__`.
 
 Above the highest applicable income limit, the graph reports zero federal
 earned income credit even without eligibility answers. New notices explain

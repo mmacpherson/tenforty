@@ -10,5 +10,5 @@ if __name__ == "__main__":
     for year in (2024, 2025):
         for name, state in (("federal", None), ("indiana", "IN")):
             (root / f"{name}-{year}.md").write_text(
-                f"{guide(year=year, state=state)}\n", encoding="utf-8"
+                f"{guide(year=year, state=state).full()}\n", encoding="utf-8"
             )

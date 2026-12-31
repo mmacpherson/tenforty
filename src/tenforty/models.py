@@ -2080,6 +2080,59 @@ class Assumption(BaseModel):
 
     _public_wording = field_validator("text")(public_text)
 
+    @property
+    def code(self) -> str:
+        """Stable identifier, also available as id."""
+        return self.id
+
+    @property
+    def input(self) -> str | None:
+        """Related input, if any."""
+        return self.input_path
+
+    @property
+    def message(self) -> str:
+        """Explanation in the same format as a check problem."""
+        return self.text
+
+    @property
+    def affected_total(self) -> str:
+        """Output to check before using this estimate."""
+        if self.state:
+            return "state_total_tax"
+        if self.id.startswith(("federal.schedule_eic.", "federal.form_1040.line_27a.")):
+            return "federal_earned_income_credit"
+        return "federal_total_tax"
+
+    @property
+    def is_omission(self) -> bool:
+        """Whether the estimate leaves this item unresolved or out."""
+        from .briefing import OUTSIDE, RETIREMENT
+
+        return (
+            self.value
+            in (
+                "not_applied",
+                "not_included",
+                "undetermined",
+                "not_subtracted",
+                "not_computed",
+                "not_researched",
+                "not_tracked",
+            )
+            or self.id == "federal.retirement_distributions.no_additional_tax"
+            or self.id in OUTSIDE
+            or (self.id == RETIREMENT and self.value != "supplied_adjustment")
+            or self.id.endswith(("_not_included", "_not_applied", "_excluded"))
+        )
+
+    @property
+    def how_to_fix(self) -> str:
+        """Next action for this convention or omission."""
+        from .briefing import action
+
+        return action(self)
+
     def to_json(self) -> str:
         """Canonical JSON of the complete record."""
         return canonical_json(self.model_dump())
@@ -2235,6 +2288,30 @@ class InterpretedTaxReturn(BaseModel):
             "None on a failed return."
         ),
     )
+
+    @property
+    def omissions(self) -> tuple[Assumption, ...]:
+        """Material omissions in the complete assumptions tuple."""
+        return tuple(a for a in self.assumptions or () if a.is_omission)
+
+    @property
+    def other_assumptions(self) -> tuple[Assumption, ...]:
+        """Conventions apart from the material omissions."""
+        return tuple(a for a in self.assumptions or () if not a.is_omission)
+
+    def __str__(self) -> str:
+        """Read caveats before figures."""
+        from .briefing import section
+
+        if self.assumptions is None:
+            return "Computation failed. No estimate available."
+        return "\n".join(
+            [
+                section("Material omissions", self.omissions),
+                *(f"{name}={getattr(self, name)}" for name in NUMERIC_OUTPUT_FIELDS),
+                section("Assumptions", self.other_assumptions),
+            ]
+        )
 
     @classmethod
     def failed(cls) -> "InterpretedTaxReturn":

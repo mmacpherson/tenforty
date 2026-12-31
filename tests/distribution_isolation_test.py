@@ -223,7 +223,6 @@ def test_hidden_development_payload(tmp_path, payload):
     """A renamed file or compiled extension can carry unreleased content."""
     archive = tmp_path / "example.whl"
     with zipfile.ZipFile(archive, "w") as wheel:
-        wheel.writestr("tenforty/AGENTS_START_HERE.md", b"# Start")
         wheel.writestr(
             "tenforty/graphlib/graphlib.so",
             b"_decision_trace _planning_rate _planning_rates _solve_2026 us_schedule_1_FirstBusiness",

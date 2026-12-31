@@ -2379,7 +2379,11 @@ def evaluate_return(
     state_facts: StateFactsArgument = None,
     allow_unvalidated: bool = False,
 ) -> InterpretedTaxReturn:
-    """Calculate an estimated tax return based on the provided parameters.
+    """print(tf.guide(year=2025, state="OH"))
+    print(tf.check(year=2025, state="OH", w2_income=60_000))
+    print(tf.evaluate_return(year=2025, state="OH", w2_income=60_000))
+
+    Use import tenforty as tf. Calculate an estimated tax return based on the provided parameters.
 
     Every 2026 estimate is provisional pending verification against final
     IRS instructions. The assumptions include one federal.provisional record
@@ -2424,7 +2428,7 @@ def evaluate_return(
     amt=...)``: the federal itemized deductions other than taxes, net of every
     federal limit, as allowed for the regular tax and for the AMT. It replaces
     the deprecated ``itemized_deductions``; passing both raises ``ValueError``.
-    """
+    """  # noqa: D205, D400, D415 - open help with runnable Python
     arguments = dict(locals())
     route = _choice_route(arguments.pop("backend"), arguments.pop("allow_unvalidated"))
     return _evaluate_return(route, **arguments)

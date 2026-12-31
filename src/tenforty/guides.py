@@ -4,6 +4,7 @@ import re
 from dataclasses import dataclass
 
 from . import state_facts
+from .briefing import CARE_CREDIT, NY_PENSION, STATE_NOTICES
 from .graph_scope import graph_state_in_scope
 from .guidance import public_text
 from .models import (
@@ -171,7 +172,118 @@ class TaxGuide:
                 return code
         raise ValueError(f"Unknown county {name!r} for {self.state} in {self.year}.")
 
+    def field(self, name: str) -> str:
+        """Show the complete question and sources. Prefix federal. to disambiguate."""
+        if name.startswith("federal."):
+            return guide(self.year).field(name.removeprefix("federal."))
+        name = name.removeprefix(f"state_facts.{self.state}.")
+        matches = [q.prompt for q in self.questions if name in q.inputs]
+        if not matches and self.state:
+            return guide(self.year).field(name)
+        if not matches:
+            from .models import TaxReturnInput
+
+            field = TaxReturnInput.model_fields.get(name)
+            if not field:
+                raise ValueError(
+                    f"Unknown field {name!r}. See tf.guide({self.year}).full()"
+                )
+            matches.append(field.description or str(field.annotation))
+        return "\n".join(
+            [name, *matches, *(f"{title} {url}" for title, url in self.sources)]
+        )
+
     def __str__(self) -> str:
+        """Show a first interview. Use full() before supplying unfamiliar fields."""
+        year, state = self.year, self.state
+        args = f"year={year}" + (f', state="{state}"' if state else "")
+        guide_args = args
+        engine = "graph" if year in GRAPH_YEARS else "ots"
+        lines = [
+            f"{year} federal"
+            + (f" + {state}" if state else "")
+            + " income tax · full-year residents"
+        ]
+        if year == 2026:
+            lines.append(self.summary)
+        elif state and year in GRAPH_YEARS and not graph_state_in_scope(state, year):
+            lines.append(
+                "Unvalidated. Figures may be wrong. Opt in only if you accept that risk."
+            )
+            args += ', backend="graph", allow_unvalidated=True'
+        lines.extend(
+            [
+                f"filing_status — {_choices(OTSFilingStatus)}",
+                f"standard_or_itemized — {_choices(OTSDeductionType)}",
+                f'backend — "auto" or "{engine}". on_error — {_choices(OTSErrorPolicy)}. Batch modes — cross, zip.',
+            ]
+        )
+        if year in GRAPH_YEARS:
+            lines.extend(
+                [
+                    "Report gross and taxable retirement amounts separately (taxable_pensions, taxable_ira_distributions), including zero. Married/Sep with benefits needs lived_with_spouse.",
+                    "Joint self-employment and wages — both filer_social_security_wages and spouse_social_security_wages are required, even if one is zero. For split rates set wrt to filer_self_employment_income or spouse_self_employment_income.",
+                    "High business income may require qbi_is_sstb. For credits check num_dependents, num_ctc_dependents, eitc_eligible and num_eitc_children. Separate parents may need separation facts.",
+                ]
+            )
+            if year >= 2025:
+                lines.append(
+                    "Age flags apply the senior deduction automatically when eligible."
+                )
+        if state and year != 2026:
+            lines.extend(self._state_interview())
+        lines.append("What this leaves out")
+        lines.append(
+            CARE_CREDIT
+            if state or year == 2026
+            else "Withholding, refunds and balances due. " + CARE_CREDIT
+        )
+        if year == 2026:
+            lines.append(
+                "Tax table steps may skip a target. Try on_step='closer' when solving."
+            )
+            lines.extend(line for line in self.omissions if line != CARE_CREDIT)
+        elif state:
+            lines.extend(self.omissions)
+        lines.append(
+            f"Print tf.check({args}, **inputs) before using a total. ok means computable only."
+        )
+        lines.append(
+            f"Use g = tf.guide({guide_args}), then print(g.field('filing_status')) or print(g.full()) for all warnings and sources."
+        )
+        return "\n".join(lines)
+
+    def _state_interview(self):
+        facts = state_facts.available(self.state, self.year)
+        if facts:
+            yield f"Supply state_facts=tf.state_facts.{self.state}(...). Check g.field(name) before entering an amount."
+            for f in facts:
+                if f.required_by:
+                    statuses = f.required_statuses or f.statuses
+                    when = (
+                        "All statuses"
+                        if len(statuses) == len(OTSFilingStatus)
+                        else ", ".join(statuses)
+                    )
+                    yield f"{when} — {f.name}"
+            conditional = [
+                f.name
+                for f in facts
+                if f.name in self.conditional_inputs and not f.required_by
+            ]
+            if conditional:
+                yield "Depending on your inputs — " + ", ".join(conditional)
+            if self.state == "CA":
+                yield "incentive_stock_option_gains requires alternative_minimum_tax from Schedule P."
+        if self.state == "IN" and facts:
+            yield "Use the January 1 county. Stop if spouses lived in different counties."
+        yield from (
+            line
+            for line in self.limitations
+            if line.startswith(("Nonzero general inputs", "Positive amounts refused"))
+        )
+
+    def full(self) -> str:
         """Render this checklist as Markdown."""
         place = _GUIDE_TITLES.get(self.state, self.state)
         lines = [
@@ -507,12 +619,13 @@ def _federal(year: int) -> TaxGuide:
             "`federal_total_tax` estimates Form 1040 line 24, including modeled self-employment, net investment income and Additional Medicare taxes. Ordinary employee payroll taxes are excluded.",
             "Withholding, payments and refundable credits affect your balance. This estimate cannot tell you your refund.",
             (
-                "Items with no input are left out of the result, without a warning or a record in `result.assumptions`. "
+                "Some items have no input and may be omitted silently. "
                 "They include adjustments to income other than the deductible half of self-employment tax "
                 "(a traditional IRA deduction while covered by a workplace plan also changes the Social Security "
                 "worksheet, Pub. 590-A, and is out of scope); "
-                "and Schedule 3 credits such as the education, child and dependent care and saver's credits."
+                "and Schedule 3 credits such as the education and saver's credits."
             ),
+            CARE_CREDIT,
             (
                 "Some situations are computed without their special treatment, also without a warning: "
                 "a nonresident or dual-status alien is computed as a full-year resident, which is outside scope."
@@ -809,23 +922,18 @@ def _state_omissions(year, state, form):
         "OR": "The state total excludes Portland-area local taxes and refundable credits.",
         "VA": "The refundable earned income credit is outside state_total_tax.",
         "IL": "The refundable Illinois Child Tax Credit is excluded. Check Schedule IL-E/EITC Step 5.",
-        "IN": "The total excludes credits, including the refundable earned income credit on IT-40 Schedule 5 line 6.",
-        "MA": "The refundable child and family credit on Form 1 line 46 is excluded.",
+        "IN": "The total excludes credits.",
         "ME": "The refundable Maine dependent exemption tax credit and earned income credit are excluded.",
-        "NJ": "The refundable child tax credit on NJ-1040 line 65 is excluded.",
-        "NY": "The refundable Empire State child credit is excluded. Check Form IT-213 and IT-201 line 63.",
-        "OH": "Ohio state tax excludes municipal and school district income taxes.",
-        "PA": "Pennsylvania state tax excludes local earned income tax on wages and net profits.",
     }
+    for jurisdiction, first, text in STATE_NOTICES.values():
+        if jurisdiction == state and year >= first:
+            yield text
+    if state == "NY":
+        yield NY_PENSION
     if state in extra:
         yield extra[state]
-    if year == 2025:
-        if state == "OR":
-            yield "The refundable kicker on Form OR-40 line 32 is excluded."
-        if state == "PA":
-            yield "The Working Pennsylvanians Tax Credit is excluded."
-        if state == "IA":
-            yield "The total stops before refundable child care credits."
+    if year == 2025 and state == "IA":
+        yield "The total stops before refundable child care credits."
     yield "This is an income tax estimate. It does not calculate a state refund or balance due."
 
 
@@ -936,7 +1044,8 @@ def guide(year: int | None = None, state: str | None = None) -> TaxGuide | Guide
     """Return the offline coverage index or a checklist for a specific return.
 
     Print tf.guide() to choose a year. Try tf.guide(2025, "OH") for state
-    inputs and tf.check(...) to review the facts before evaluating.
+    inputs and tf.check(...) to review the facts before evaluating. Print
+    the checklist for a summary, .field(name) for one input or .full() for details.
     """
     import inspect
 
@@ -1045,7 +1154,8 @@ def _guide(year, state):
             refusal_codes=codes,
             omissions=(
                 "Refunds and balances due are unavailable for 2026.",
-                "The estimate leaves out the charitable deduction for nonitemizers and the child and dependent care credit.",
+                "The estimate leaves out the charitable deduction for nonitemizers.",
+                CARE_CREDIT,
                 "Nonzero dependent_exemptions and state_adjustment are refused. State facts are unavailable.",
                 *(_state_omissions(year, state, {}) if state else ()),
             ),

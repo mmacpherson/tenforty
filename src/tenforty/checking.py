@@ -40,6 +40,11 @@ class Problem:
     message: str
     how_to_fix: str
 
+    @property
+    def affected_total(self) -> str:
+        """Which calculation is blocked."""
+        return "state_total_tax" if self.input.startswith("state") else "total_tax"
+
 
 @dataclass(frozen=True)
 class CheckResult:
@@ -50,10 +55,42 @@ class CheckResult:
     assumptions: tuple[Assumption, ...]
 
     @property
+    def blockers(self) -> tuple[Problem, ...]:
+        """Problems preventing computation."""
+        return self.problems
+
+    @property
+    def omissions(self) -> tuple[Assumption, ...]:
+        """Material omissions identified on a computable return."""
+        return tuple(a for a in self.assumptions if a.is_omission)
+
+    @property
+    def other_assumptions(self) -> tuple[Assumption, ...]:
+        """Conventions apart from the material omissions."""
+        return tuple(a for a in self.assumptions if not a.is_omission)
+
+    def __str__(self):
+        """Summarize what to resolve before using an estimate."""
+        from .briefing import section
+
+        return "\n".join(
+            [
+                f"ok={self.ok} (computable only). {self.guidance}",
+                section("Blockers", self.blockers),
+                section("Material omissions", self.omissions)
+                if self.ok
+                else "Material omissions pending computation",
+                section("Assumptions", self.other_assumptions)
+                if self.ok
+                else "Assumptions pending computation",
+            ]
+        )
+
+    @property
     def guidance(self) -> str:
         """Tell callers what remains to check."""
         if self.ok:
-            return "Review the assumptions before using the estimate."
+            return "Review the omissions and assumptions before using the estimate."
         return "Fix the listed problems and check again. An answer can reveal more requirements."
 
 
@@ -75,6 +112,8 @@ class _Review:
                 )
             elif code == "federal_pending_guidance":
                 fix = "Wait for final instructions before estimating this return."
+            elif code == "federal_out_of_scope":
+                fix = "No supported way to model this return. Do not recode inputs to imitate it."
             elif key in _SIGNATURE.parameters:
                 fix = f"Check {key} against the return."
             else:
@@ -298,12 +337,17 @@ class _Review:
 
 
 def check(*args, **kwargs) -> CheckResult:
-    """Check the same inputs as evaluate_return, without raising for return problems.
+    """print(tf.guide(year=2025, state="OH"))
+    print(tf.check(year=2025, state="OH", w2_income=60_000))
+    print(tf.evaluate_return(year=2025, state="OH", w2_income=60_000))
+
+    Use import tenforty as tf. Check the same inputs as evaluate_return, without raising for return problems.
 
     Read problems for codes, inputs, messages and how to fix them. Check again
     after corrections. Some requirements depend on earlier answers. A successful
-    check includes the actual assumptions from the estimate.
-    """
+    check means computable only. Read blockers, omissions and other_assumptions
+    for the affected totals and next steps.
+    """  # noqa: D205, D400, D415 - open help with runnable Python
     try:
         result = evaluate_return(*args, **kwargs)
     except _INPUT_ERRORS as error:
