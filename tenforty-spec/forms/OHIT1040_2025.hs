@@ -64,7 +64,7 @@ ohIT1040_2025 = form "oh_it1040" 2025 $ do
   -- Line 4: Ohio Adjusted Gross Income
   l4 <-
     keyOutput "L4" "oh_agi" "Ohio adjusted gross income" $
-      (l1 .+. roundE l2 .+. smallerOf taxableExemptRounded exemptRounded) `subtractNotBelowZero` (roundE l3 .+. otherDeducted .+. businessDeduction)
+      (l1 .+. roundE l2 .+. smallerOf taxableExemptRounded exemptRounded) `subtractNotBelowZero` (roundE l3 .+. roundE (importForm us1040L6b) .+. otherDeducted .+. businessDeduction)
 
   -- Modified AGI, which sets the exemption amount and the credit limits, adds
   -- the deduction back (instructions p.8).

@@ -86,7 +86,7 @@ orForm40_2024 = form "or_40" 2024 $ do
 
   l20 <-
     interior "L20" "or_total_subtractions" $
-      sumOf [l13, l14, l15, l16, l17, l18, l19, otherExempt]
+      sumOf [l13, l14, roundE (importForm us1040L6b), l15, l16, l17, l18, l19, otherExempt]
 
   -- Line 21: Oregon taxable income before deductions
   l21 <-

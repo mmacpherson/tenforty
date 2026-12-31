@@ -6,6 +6,13 @@ in any year. The facts model is `tenforty.state_facts.IN`.
 
 See the [2025 checklist](../guides/indiana-2025.md) or [2024 checklist](../guides/indiana-2024.md) before gathering figures.
 
+## Social Security benefits
+
+For `social_security_benefits`, the graph subtracts the amount included in
+federal adjusted gross income (Form 1040 line 6b) on Schedule 2 line 5.
+See the [2024 instructions](https://forms.in.gov/Download.aspx?id=16353)
+and [2025 instructions](https://forms.in.gov/Download.aspx?id=16933).
+
 ## Quick start
 
 For full-year Indiana residents. Every Indiana return requires `county_code`

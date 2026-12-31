@@ -86,7 +86,7 @@ northCarolinaD400 year taxRate standardDeduction source = form "nc_d400" year $ 
   otherPositive <- interior "Schedule1IncomePositive" "schedule_1_income_positive" (ifPos otherRounded otherRounded (dollars 0))
   taxableOtherRounded <- interior "TaxableOtherIncomeRounded" "taxable_other_income_rounded" (roundE taxableOther)
   exemptOther <- interior "ExemptOtherIncome" "exempt_other_income" (otherPositive `subtractNotBelowZero` taxableOtherRounded)
-  l8Total <- interior "L8Total" "total_deductions" (roundE l8 .+. exemptOther)
+  l8Total <- interior "L8Total" "total_deductions" (roundE l8 .+. roundE (importForm us1040L6b) .+. exemptOther)
 
   qualifyingChildren <- factFor CountUnit "QualifyingChildren" "qualifying_children" "ctc-qualifying-children" allFilingStatuses [Python, Raw] "CTC qualifying-child count (D-400 line 10a)"
   l9 <-

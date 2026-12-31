@@ -524,20 +524,17 @@ applies it.
 
 ## Retirement income
 
-Social Security benefits, IRA distributions, pensions and unemployment
-compensation reach a state return as federally taxed. **State figures with
-retirement income are provisional:** tenforty has not researched each state's
-own exclusions, subtractions and credits for this income and applies none of
-them, except where the state return reads a federal line that already
-applies the rule. Each 2024-2025 state return with an income tax and a
-positive retirement or unemployment input records
-`state.retirement_income.not_applied` (see the table under
-[Reported assumptions](#reported-assumptions)).
+Enter Social Security once as `social_security_benefits`. The graph calculates
+the taxable part on federal line 6b. The states below that subtract it still
+use federal AGI for tests that call for the federal amount. For pension,
+IRA and unemployment amounts, check `state.retirement_income.not_applied`
+for provisions outside the calculation.
 
 | Class | States | What happens |
 |---|---|---|
-| Applies the rule from a federal line | NY (IT-201 line 27 subtracts Form 1040 line 6b); MA (Form 1 has no Social Security line; line 4 takes Form 1040 lines 4b and 5b) | Social Security needs no record; other inputs record it |
-| Starts from federal AGI or taxable income | AL, AR, AZ, CA, CO, CT, DC, DE, GA, HI, IA, ID, IL, IN, KS, KY, LA, MD, ME, MI, MN, MO, MT, NC, ND, NE, NM, OH, OK, OR, RI, SC, UT, VA, VT, WI, WV | The income is taxed as federally; the record says the state's provisions are not applied |
+| Subtracts federal line 6b | AZ, CA, IL, IN, ME, NC, NY, OH, OR, VA | No omission notice for Social Security. Other retirement income may still trigger one. |
+| Massachusetts | MA | Form 1 has no Social Security line. Retirement distributions have separate rules. |
+| Starts from federal AGI or taxable income | AL, AR, CO, CT, DC, DE, GA, HI, IA, ID, KS, KY, LA, MD, MI, MN, MO, MT, ND, NE, NM, OK, RI, SC, UT, VT, WI, WV | Check the notice for unmodeled exclusions. The 2025 Georgia and Iowa opt-in graphs have separate rules. |
 | Builds its own income | MS (no Social Security line; taxable IRA and pension amounts are left out as qualified retirement income, recorded because an early distribution is taxable; unemployment is refused); NJ (no Social Security line; taxable IRA and pension amounts are refused); PA (none of the four reaches the return) | Left-out income is refused where the state taxes it, recorded otherwise (value `not_included`) |
 | No individual income tax | AK, FL, NV, SD, TN, TX, WA, WY; NH (interest and dividends only) | Nothing to apply |
 

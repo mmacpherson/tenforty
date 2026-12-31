@@ -1,5 +1,12 @@
 ## [Unreleased]
 
+- **Social Security in 2024 and 2025.** Arizona, California, Illinois,
+  Indiana, Maine, North Carolina, Ohio, Oregon and Virginia now subtract
+  the benefits included on federal Form 1040 line 6b. This can lower state
+  tax and change income-tested deductions or credits. Enter benefits once
+  with `social_security_benefits`. Virginia also uses the subtraction in
+  its age deduction test. Pension and IRA limits remain separate.
+
 - **Federal estimates for 2024 and 2025.** If qualified business income is
   positive and taxable income before the deduction exceeds the Form 8995
   limit, pass `qbi_is_sstb=True` for a specified service trade or business

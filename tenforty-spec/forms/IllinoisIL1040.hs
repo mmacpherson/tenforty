@@ -92,8 +92,8 @@ illinoisIL1040 year = form "il_1040" (ilYear year) $ do
     interior "L4" "total_income" $
       sumOf [l1, l2, roundE l3]
 
-  -- Lines 5 and 6: Social Security, retirement income and an Illinois refund,
-  -- raw; inside schedule_1_income they are the part not taxable_other_income.
+  -- IL-1040 line 5 includes federal line 6b. The raw retirement
+  -- subtraction is additional to that amount and the Schedule 1 split.
   l5 <- rawFact DollarsUnit "L5" "retirement_subtraction" "Social Security benefits and certain retirement income not in schedule_1_income"
   l6 <- rawFact DollarsUnit "L6" "il_tax_refund" "Illinois Income Tax overpayment not in schedule_1_income"
   otherIncome <- factFor DollarsUnit "Schedule1Income" "schedule_1_income" "other-schedule-1-income" allFilingStatuses [Python, Raw] "Federal Schedule 1 other income"
@@ -113,7 +113,7 @@ illinoisIL1040 year = form "il_1040" (ilYear year) $ do
 
   l8 <-
     interior "L8" "total_subtractions" $
-      sumOf [roundE l5, roundE l6, roundE l7, exemptObligations, exemptOther]
+      sumOf [roundE (importForm us1040L6b), roundE l5, roundE l6, roundE l7, exemptObligations, exemptOther]
 
   -- Line 9: Illinois base income.
   l9 <-

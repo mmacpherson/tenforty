@@ -2826,9 +2826,15 @@ _RETIREMENT_INCOME_INPUTS: tuple[str, ...] = (
     "taxable_pensions",
     "unemployment_compensation",
 )
+_BENEFIT_SUBTRACTIONS = frozenset(
+    {"AZ", "CA", "IL", "IN", "ME", "NC", "OH", "OR", "VA"}
+)
 _STATE_APPLIES_RETIREMENT_RULE: dict[str, frozenset[str]] = {
-    # IT-201 line 27 subtracts federal Form 1040 line 6b.
-    "NY": frozenset({"social_security_benefits"}),
+    # State subtractions linked to federal Form 1040 line 6b.
+    **{
+        state: frozenset({"social_security_benefits"})
+        for state in _BENEFIT_SUBTRACTIONS | {"NY"}
+    },
     # Form 1 builds income from its own lines and has none for Social Security.
     "MA": frozenset({"social_security_benefits"}),
     # Form 80-105 builds income from its own lines and has none for Social
@@ -2881,6 +2887,13 @@ def _state_retirement_text(
             "taxable amount or basis) was not applied or researched, so "
             "Massachusetts tax may be overstated or understated."
         )
+    elif taxed and engine == "graph" and state in _BENEFIT_SUBTRACTIONS:
+        parts.append(
+            f"{', '.join(taxed)} reach {state} income at their federal taxable "
+            f"amounts, through federal adjusted gross income. {state}'s own "
+            "exclusions, subtractions, credits or different taxable amount or basis "
+            "for these inputs may change the result. State tax may be overstated or understated."
+        )
     elif taxed:
         parts.append(
             f"{', '.join(taxed)} reach {state} income at their federal taxable "
@@ -2889,6 +2902,16 @@ def _state_retirement_text(
             "unemployment compensation (exclusions, subtractions, credits, or a "
             "different taxable amount or basis) was not applied or researched, "
             "so state tax may be overstated or understated."
+        )
+    if (
+        state == "ME"
+        and engine == "graph"
+        and ("taxable_pensions" in taxed or "taxable_ira_distributions" in taxed)
+    ):
+        parts.append(
+            "Maine taxes the taxable pension or IRA income here without the Schedule 1S "
+            "line 4 deduction, so tax may be too high. All Social Security received, "
+            "taxable or not, reduces each recipient's nonmilitary pension deduction cap."
         )
     if untaxed_gross:
         parts.append(

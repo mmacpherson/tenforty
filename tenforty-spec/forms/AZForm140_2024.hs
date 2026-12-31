@@ -89,7 +89,7 @@ azForm140_2024 = form "az_140" 2024 $ do
   -- Line 35: Total subtractions
   l35 <-
     interior "L35" "total_subtractions" $
-      sumOf [l24, l25, l26, l27, l28, l29, l30, l31, l32, l33, l34, otherExempt]
+      sumOf [l24, roundE (importForm us1040L6b), l25, l26, l27, l28, l29, l30, l31, l32, l33, l34, otherExempt]
 
   -- Line 36: Arizona gross income (Line 19 minus Line 35)
   l36 <-

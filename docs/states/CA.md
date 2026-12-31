@@ -4,6 +4,13 @@ Graph computes California Form 540 for full-year residents in 2024 and 2025,
 and the default, `backend="auto"`, sends these returns to graph. OTS computes earlier years.
 Part-year residents and nonresidents (Form 540NR) are not covered.
 
+## Social Security benefits
+
+For `social_security_benefits`, the graph subtracts the amount included in
+federal adjusted gross income (Form 1040 line 6b) on Schedule CA, Part I, section A, line 6, column B.
+See the [2024 instructions](https://www.ftb.ca.gov/forms/2024/2024-540-ca-instructions.html)
+and [2025 instructions](https://www.ftb.ca.gov/forms/2025/2025-540-ca-instructions.html).
+
 ## Quick start
 
 Use this for a full-year California resident who cannot be claimed as someone

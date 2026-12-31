@@ -4,6 +4,13 @@ Graph computes the Ohio IT 1040, with the Schedule of Business Income and part
 of the Schedule of Credits, for full-year residents in 2024 and 2025, and
 the default, `backend="auto"`, sends these returns to graph. OTS computes earlier years.
 
+## Social Security benefits
+
+For `social_security_benefits`, the graph subtracts the amount included in
+federal adjusted gross income (Form 1040 line 6b) on Schedule of Adjustments line 16.
+See the [2024 instructions](https://dam.assets.ohio.gov/image/upload/tax.ohio.gov/forms/ohio_individual/individual/2024/it1040-booklet.pdf)
+and [2025 instructions](https://dam.assets.ohio.gov/image/upload/tax.ohio.gov/forms/ohio_individual/individual/2025/it1040-booklet.pdf).
+
 ## Quick start
 
 Use this for a full-year Ohio resident who is not claimed as someone else's

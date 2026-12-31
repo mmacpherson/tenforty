@@ -7,6 +7,14 @@ facts. No
 backend computes Oregon before 2024. The state facts model is
 `state_facts.OR`.
 
+## Social Security benefits
+
+For `social_security_benefits`, the graph subtracts the amount included in
+federal adjusted gross income (Form 1040 line 6b) on Form OR-40 line 11.
+See the [2024 instructions](https://www.oregon.gov/dor/forms/FormsPubs/form-or-40-inst_101-040-1_2024.pdf)
+and [2025 instructions](https://www.oregon.gov/dor/forms/FormsPubs/form-or-40-inst_101-040-1_2025.pdf).
+Oregon still uses federal AGI and federal tax to limit its federal tax subtraction.
+
 ## Quick start
 
 Use this for a full-year Oregon resident. `state_total_tax` is Form OR-40 line

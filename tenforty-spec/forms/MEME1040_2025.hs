@@ -73,7 +73,7 @@ meme1040_2025 = form "me_1040me" 2025 $ do
 
   l15 <-
     interior "L15" "me_total_subtractions" $
-      sumOf [l8, l9, l10, l11, l12, l13, l14, otherSubtracted]
+      sumOf [l8, l9, roundE (importForm us1040L6b), l10, l11, l12, l13, l14, otherSubtracted]
 
   -- Line 16: Maine adjusted gross income
   l16 <-

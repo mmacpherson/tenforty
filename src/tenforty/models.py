@@ -1203,9 +1203,8 @@ class TaxReturnInput(BaseModel):
             "and Forms 2555, 4563 or 8815, excluded adoption benefits or "
             "Puerto Rico income, which need Pub. 915's worksheet; see "
             "docs/coverage.md. Graph backend, 2024-2025; OTS refuses a nonzero "
-            "value. State returns do not apply a state's own Social Security "
-            "subtraction except New York's (IT-201 line 27, from line 6b); a "
-            "state return with benefits records that in assumptions."
+            "value. The AZ, CA, IL, IN, ME, NC, NY, OH, OR and VA graphs subtract "
+            "the federal taxable amount on line 6b. Enter benefits only once."
         ),
     )
     ira_distributions: float = Field(
