@@ -21,7 +21,7 @@ from dataclasses import dataclass
 from typing import Any
 
 import pytest
-from hypothesis import given, settings
+from hypothesis import example, given, settings
 from hypothesis import strategies as st
 from pydantic import ValidationError
 
@@ -783,6 +783,7 @@ def _inputs() -> st.SearchStrategy[dict[str, Any]]:
 
 @pytest.mark.requires_ots_reference
 @given(kwargs=_inputs())
+@example(kwargs={"year": 2025, "w2_income": 0, "qualified_tips": 1})
 @settings(max_examples=300)
 def test_random_returns_are_refused_publicly(kwargs):
     """Bounded, as each example runs OTS: more examples add runtime, not coverage."""
@@ -796,6 +797,14 @@ def test_random_returns_are_refused_publicly(kwargs):
     ):
         assert type(public_outcome[1]) is ValidationError
         assert str(public_outcome[1]) == str(reference_outcome[1])
+        return
+    # Released wage validation runs before either route selects an engine.
+    if kwargs["year"] == 2025 and kwargs.get("qualified_tips", 0) > kwargs["w2_income"]:
+        for kind, error in (public_outcome, reference_outcome):
+            assert kind == "raise"
+            assert type(error) is UnsupportedInputError
+            assert error.code == "unsupported_input"
+            assert error.identifier == "w2_income"
         return
     if reference_outcome[0] == "raise":
         error = reference_outcome[1]
