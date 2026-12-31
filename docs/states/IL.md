@@ -94,9 +94,11 @@ refundable Illinois Child Tax Credit in Step 5. Both credits are outside
 The graph reports `il.earned_income_credit.not_included` for a positive
 federal credit and for a possible Illinois credit even when federal
 eligibility is false or unanswered. It checks the stated EIC child count.
-Without one, it checks all possible columns for stated federal eligibility,
-the dependent count for unanswered eligibility with dependents, and
-otherwise the no-child column. This is a reminder to check the schedule.
+Without a child count, a federal Yes prompts a check of all possible
+columns. For a No or an unanswered question, the estimate checks both
+the no-child column and the column for the number of dependents claimed.
+Separate filers need a qualifying child, so the no-child column never
+applies to them. This is a reminder to check the schedule.
 The estimate cannot determine Illinois eligibility from the federal answer.
 
 Schedule IL-E/EITC page 1 and Step 4, Table 1, give these income limits.

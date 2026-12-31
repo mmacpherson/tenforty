@@ -1394,8 +1394,9 @@ def omitted_state_eic_possible(tax_input: TaxReturnInput, credit: float | None) 
             counts = (tax_input.num_eitc_children,)
         elif tax_input.eitc_eligible is True:
             counts = range(int(route is not None), 4)
-        elif tax_input.eitc_eligible is None and tax_input.num_dependents:
-            counts = (min(tax_input.num_dependents, 3),)
+        elif tax_input.num_dependents:
+            children = min(tax_input.num_dependents, 3)
+            counts = (children,) if route is not None else (0, children)
         elif route is not None:
             return False
         else:

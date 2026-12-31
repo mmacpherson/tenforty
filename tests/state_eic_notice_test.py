@@ -51,6 +51,8 @@ def test_refundable_eic_notice_in_single_and_batch(
         wanted = expected if amount == 20_000 or (state == "ME" and eligible) else None
         if state == "ME" and eligible:
             wanted = "not_subtracted"
+        if state == "IL" and eligible is False and count is None and amount == 20_000:
+            wanted = "not_subtracted"
         assert len(records) == int(wanted is not None)
         if wanted == "not_subtracted" and state == "IA" and year == 2025:
             assert records[0].id == "ia.ia_1040.line_25.earned_income_credit_refundable"
@@ -217,3 +219,24 @@ def test_illinois_separate_parent_and_dependent(year):
         assert bool(records) == expected
         if expected:
             assert "separated-spouse" in records[0].text
+
+
+@pytest.mark.parametrize("year", [2024, 2025])
+@pytest.mark.parametrize("status", ["Head_of_House", "Married/Sep"])
+@pytest.mark.parametrize("eligible", [False, None])
+def test_illinois_itin_family_without_a_child_count(year, status, eligible):
+    """A federal No can reflect an ITIN even with no child count supplied."""
+    args = dict(
+        year=year,
+        state="IL",
+        filing_status=status,
+        num_dependents=2,
+        eitc_eligible=eligible,
+    )
+    result = tf.evaluate_return(**args, w2_income=30_000)
+    [notice] = _notices(result.assumptions, "IL")
+    assert "ITIN" in notice.text and "Child Tax Credit" in notice.text
+    if status == "Married/Sep":
+        assert "separated-spouse" in notice.text
+    explicit = tf.evaluate_return(**args, w2_income=30_000, num_eitc_children=0)
+    assert not _notices(explicit.assumptions, "IL")
