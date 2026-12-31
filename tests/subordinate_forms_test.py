@@ -84,12 +84,14 @@ def test_se_tax_monotonicity(se_income, se_increment):
     r1 = evaluate_return(
         year=2024,
         self_employment_income=se_income,
+        qbi_is_sstb=False,
         filing_status="Single",
         backend="graph",
     )
     r2 = evaluate_return(
         year=2024,
         self_employment_income=se_income + se_increment,
+        qbi_is_sstb=False,
         filing_status="Single",
         backend="graph",
     )
