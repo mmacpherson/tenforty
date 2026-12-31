@@ -2398,13 +2398,13 @@ def evaluate_return(
 
     ``backend`` is "auto" (the default), "ots", or "graph". The year picks the
     engine: OTS for 2018-2023, graph from 2024. "auto" computes a 2018-2023
-    return on OTS and a 2024-2025 return on graph when it is federal-only or
+    return on OTS and a 2024-2026 return on graph when it is federal-only or
     its state is in graph scope (``tenforty.graph_scope``). "ots" computes a
     2018-2023 return on OTS; for 2024 or later it raises
     ``UnsupportedReturnError`` with code "graph_only_year". "graph" computes a
-    2024-2025 return on graph; a state return outside graph scope, which graph
-    is not yet validated for, raises ``UnsupportedReturnError`` naming the
-    reasons, unless ``allow_unvalidated=True``. An explicit backend is never
+    2024-2026 return on graph. A state outside graph scope raises
+    ``UnsupportedReturnError``. Only 2024 and 2025 allow a caller to opt in
+    with ``allow_unvalidated=True``. An explicit backend is never
     reinterpreted. A request no backend can serve raises
     ``UnsupportedReturnError`` before evaluation, whatever ``on_error`` says. A
     computation that fails raises under ``on_error="raise"``; under "warn" or

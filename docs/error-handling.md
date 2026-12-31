@@ -184,9 +184,9 @@ graph scope without `allow_unvalidated=True`. The message names what is
 supported and which backend to use instead.
 
 `backend="ots"` for 2024 or later raises it with `code == "graph_only_year"`
-and `details == {"tax_year": <year>}`, on every public entry point and
+and `details["tax_year"]` set to the requested year, on every public entry point and
 whatever `on_error` says: from 2024 the graph backend is the only engine
-tenforty runs. [Tax years 2024 and later are graph-only](backends.md#tax-years-2024-and-later-are-graph-only)
+tenforty runs. For 2026 batches, `details["row_index"]` gives the zero-based position of the first affected row. [Tax years 2024 and later are graph-only](backends.md#tax-years-2024-and-later-are-graph-only)
 has the message and the remedy.
 
 `UnsupportedInputError` is the subclass raised when a backend does not compute

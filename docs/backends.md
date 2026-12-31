@@ -42,8 +42,8 @@ graph's 2024 and 2025 figures differ from OTS's.
 From 2024 the graph backend is the only engine tenforty runs. An explicit
 `backend="ots"` for 2024 or later raises `tenforty.UnsupportedReturnError` (a
 `ValueError`) with `code == "graph_only_year"` and
-`details == {"tax_year": <year>}`, before anything is evaluated and whatever
-`on_error` says. For a federal-only return or a state in graph scope the
+`details["tax_year"]` set to the requested year, before anything is evaluated and whatever
+`on_error` says. In a 2026 batch, `details["row_index"]` also gives the zero-based position of the first affected row. For a federal-only return or a state in graph scope the
 message is:
 
 > Tax year 2024 is graph-only: from 2024 the graph backend is the only engine
@@ -118,8 +118,8 @@ exemptions and deductions.
 
 ### Graph scope
 
-The graph backend is validated for the returns in the table. Graph requests
-outside scope need `allow_unvalidated=True`.
+For 2024 and 2025, graph requests outside scope need `allow_unvalidated=True`.
+For 2026, see the [provisional federal estimate](guides/federal-2026.md).
 
 | Return | Default (`backend="auto"`) | `backend="graph"` |
 |---|---|---|
@@ -129,8 +129,10 @@ outside scope need `allow_unvalidated=True`.
 | 2024 in MD | Raises: the local income tax is not a public input | Raises, naming the reason, unless `allow_unvalidated=True` |
 | 2025 in MD | Raises: Form 502CG is pending and the local income tax is not a public input | Raises, naming the reasons, unless `allow_unvalidated=True` |
 | 2024–2025 in AL, AR, CO, CT, DC, DE, GA, HI, IA, ID, KS, KY, LA, MN, MO, MT, ND, NE, NH, NM, OK, RI, SC, UT, VT, WI or WV | Raises, naming the reasons | Raises, naming the reasons, unless `allow_unvalidated=True` |
+| 2026, federal only or AK, FL, NV, SD, TN, TX, WA, WY | Provisional graph estimate | Provisional graph estimate |
+| 2026, any other state or DC | Raises `state_year_unavailable` | Raises even with `allow_unvalidated=True` |
 
-- <a id="graph-coverage"></a>**Graph coverage.** Graph has forms for every
+- <a id="graph-coverage"></a>**Graph coverage.** For 2024 and 2025, graph has forms for every
   state and DC, but a 2024–2025 state is validated, and in graph scope, only
   when its known graph-side defects are closed and official values support it.
   The other states stay out for a named reason: an open defect, missing

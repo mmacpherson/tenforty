@@ -67,10 +67,16 @@ def _form_refusal_text(year: int) -> str:
     )
 
 
-def _assert_graph_only(error: pytest.ExceptionInfo, year: int, text: str) -> None:
+def _assert_graph_only(
+    error: pytest.ExceptionInfo, year: int, text: str, *, batch: bool = False
+) -> None:
     assert error.type is UnsupportedReturnError
     assert error.value.code == GRAPH_ONLY_YEAR_CODE
-    assert error.value.details == {"tax_year": year}
+    details = {"tax_year": year}
+    if batch and year == 2026:
+        details["row_index"] = 0
+        text = f"Row 0: {text}"
+    assert error.value.details == details
     assert str(error.value) == text
 
 
@@ -132,13 +138,13 @@ def test_enum_year_refuses_like_an_integer_year(year):
 
 
 @pytest.mark.parametrize("mode", ["cross", "zip"])
-def test_batch_explicit_ots_refuses_a_graph_only_year(mode):
+@pytest.mark.parametrize("year", GRAPH_ONLY_YEARS)
+def test_batch_explicit_ots_refuses_a_graph_only_year(mode, year):
     """A batch of several rows and states refuses before any row runs."""
-    year = GRAPH_ONLY_YEARS[-1]
     batch = {"year": year, "state": [None, "CA"], "w2_income": [40_000, 80_000]}
     with pytest.raises(UnsupportedReturnError) as error:
         tenforty.evaluate_returns(**batch, backend="ots", mode=mode)
-    _assert_graph_only(error, year, _refusal_text(year))
+    _assert_graph_only(error, year, _refusal_text(year), batch=True)
 
 
 @pytest.mark.parametrize("on_error", ["raise", "warn", "ignore"])
