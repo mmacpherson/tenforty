@@ -205,7 +205,7 @@ NEUTRAL = {
     "self_employment_income": 0.0,
     "qbi_w2_wages": 0.0,
     "qbi_ubia": 0.0,
-    "qbi_is_sstb": False,
+    "qbi_is_sstb": None,
     "rental_income": 0.0,
     "schedule_1_income": 0.0,
     "itemized_deductions": 0.0,
@@ -254,6 +254,8 @@ def _refuse(name: str, reason: str) -> NoReturn:
 def _check_neutral(name: str, value: Any) -> None:
     if name not in NEUTRAL:
         _refuse(name, "has no 2026 preparation policy")
+    if name == "qbi_is_sstb" and value is False:
+        return
     expected = NEUTRAL[name]
     if isinstance(expected, float):
         value, _ = _parse_amount(value, field=name)
@@ -1524,6 +1526,9 @@ def _prepare(
     *,
     sstb_supplied: bool = True,
 ) -> PreparedDevelopmentInputs:
+    if values["qbi_is_sstb"] is None:
+        values = dict(values, qbi_is_sstb=False)
+        sstb_supplied = False
     if (
         values["spouse_claimable_as_dependent"] is True
         and values["filing_status"] == "Married/Joint"

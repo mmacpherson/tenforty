@@ -124,6 +124,7 @@ def _natural_values(tax_input: TaxReturnInput) -> dict[str, object]:
         | _OTS_ONLY_DERIVED_FIELDS
         | {"federal_itemized"}
     )
+    values["qbi_is_sstb"] = bool(tax_input.qbi_is_sstb)
     values["standard_or_itemized"] = DEDUCTION_CHOICE_ENCODING[
         tax_input.standard_or_itemized
     ]
@@ -642,7 +643,7 @@ def require_form_8995(
     filer = tax_input.filer_self_employment_income
     spouse = tax_input.spouse_self_employment_income
     if not filer or not spouse:
-        if "qbi_is_sstb" not in tax_input.model_fields_set:
+        if tax_input.qbi_is_sstb is None:
             require_business_type(
                 tax_input.year.value,
                 tax_input.filing_status,
@@ -1893,8 +1894,7 @@ class GraphBackend:
         interpreted = InterpretedTaxReturn(**result)
         interpreted._federal_itemizes = itemizes
         if tax_input.splits_self_employment or (
-            tax_input.self_employment_income > 0
-            and "qbi_is_sstb" not in tax_input.model_fields_set
+            tax_input.self_employment_income > 0 and tax_input.qbi_is_sstb is None
         ):
             net = evaluator.eval(NET_QBI_NODE)
             require_form_8995(

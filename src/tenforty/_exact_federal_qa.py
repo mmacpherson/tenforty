@@ -219,7 +219,7 @@ def _details(model: TaxReturnInput) -> dict:
         "filer_claimable": model.filer_claimable_as_dependent,
         "spouse_claimable": model.spouse_claimable_as_dependent,
         "lived_with_spouse": bool(model.lived_with_spouse),
-        "sstb": model.qbi_is_sstb,
+        "sstb": bool(model.qbi_is_sstb),
         "split": model.splits_self_employment,
     }
 

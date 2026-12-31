@@ -873,7 +873,7 @@ class TaxReturnInput(BaseModel):
     )
     qbi_w2_wages: float = Field(default=0.0, ge=0.0)
     qbi_ubia: float = Field(default=0.0, ge=0.0)
-    qbi_is_sstb: bool = False
+    qbi_is_sstb: bool | None = None
     rental_income: float = Field(
         default=0.0,
         description=(

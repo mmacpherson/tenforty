@@ -109,3 +109,31 @@ def test_solve_checks_business_type_at_answer():
     with pytest.raises(tf.UnsupportedInputError, match="qbi_is_sstb"):
         tf.solve_for_income(**args)
     tf.solve_for_income(**args, qbi_is_sstb=False)
+
+
+def test_unanswered_service_flag():
+    """A null answer asks the same question as omission, per row."""
+    low = dict(year=2025, self_employment_income=5000)
+    high = dict(year=2025, self_employment_income=260000)
+    for call in (
+        tf.evaluate_return,
+        tf.marginal_rate,
+        tf.marginal_rates,
+        tf.solve_for_income,
+    ):
+        extra = (
+            {"target_tax": 10000, "output": "federal_adjusted_gross_income"}
+            if call is tf.solve_for_income
+            else {}
+        )
+        assert call(**low, **extra, qbi_is_sstb=None) == call(**low, **extra)
+        for answer in ({}, {"qbi_is_sstb": None}):
+            with pytest.raises(tf.UnsupportedInputError) as error:
+                call(**high, **extra, **answer)
+            assert error.value.identifier == "qbi_is_sstb"
+    batch = dict(year=2025, mode="zip", self_employment_income=[5000, 260000])
+    tf.evaluate_returns(**batch, qbi_is_sstb=[None, False])
+    with pytest.raises(tf.UnsupportedInputError) as error:
+        tf.evaluate_returns(**batch, qbi_is_sstb=[False, None])
+    assert error.value.identifier == "qbi_is_sstb"
+    assert error.value.details["row_index"] == 1

@@ -2175,15 +2175,10 @@ def _evaluate_with_engine(
 ) -> InterpretedTaxReturn:
     try:
         if engine == "ots":
-            natural = tax_input.model_dump(exclude={"year", "state"})
-            if (
-                tax_input.year.value in (2024, 2025)
-                and "qbi_is_sstb" not in tax_input.model_fields_set
-                and tax_input.self_employment_income > 0
-            ):
-                natural.pop("qbi_is_sstb")
             values = evaluate_natural_input_form(
-                tax_input.year, tax_input.state, natural
+                tax_input.year,
+                tax_input.state,
+                tax_input.model_dump(exclude={"year", "state"}),
             )
             itemizes = values.pop(FEDERAL_ITEMIZES, None)
             result = InterpretedTaxReturn(**values)
@@ -2321,7 +2316,7 @@ def evaluate_return(
     self_employment_income: float = 0.0,
     qbi_w2_wages: float = 0.0,
     qbi_ubia: float = 0.0,
-    qbi_is_sstb: bool = False,
+    qbi_is_sstb: bool | None = None,
     rental_income: float = 0.0,
     schedule_1_income: float = 0.0,
     itemized_deductions: float = 0.0,
@@ -2419,7 +2414,7 @@ def _evaluate_return(
     self_employment_income: float,
     qbi_w2_wages: float,
     qbi_ubia: float,
-    qbi_is_sstb: bool,
+    qbi_is_sstb: bool | None,
     rental_income: float,
     schedule_1_income: float,
     itemized_deductions: float,
@@ -2559,7 +2554,7 @@ def evaluate_returns(
     self_employment_income: list[float] | float = 0.0,
     qbi_w2_wages: list[float] | float = 0.0,
     qbi_ubia: list[float] | float = 0.0,
-    qbi_is_sstb: list[bool] | bool = False,
+    qbi_is_sstb: list[bool | None] | bool | None = None,
     rental_income: list[float] | float = 0.0,
     schedule_1_income: list[float] | float = 0.0,
     itemized_deductions: list[float] | float = 0.0,
@@ -2656,7 +2651,7 @@ def _evaluate_returns(
     self_employment_income: list[float] | float,
     qbi_w2_wages: list[float] | float,
     qbi_ubia: list[float] | float,
-    qbi_is_sstb: list[bool] | bool,
+    qbi_is_sstb: list[bool | None] | bool | None,
     rental_income: list[float] | float,
     schedule_1_income: list[float] | float,
     itemized_deductions: list[float] | float,
@@ -3528,8 +3523,7 @@ def _graph_facts(
 def _require_form_8995_at(tax_input: TaxReturnInput) -> None:
     """Check business type and the two-business limit at a rate or solve point."""
     if not tax_input.splits_self_employment and not (
-        tax_input.self_employment_income > 0
-        and "qbi_is_sstb" not in tax_input.model_fields_set
+        tax_input.self_employment_income > 0 and tax_input.qbi_is_sstb is None
     ):
         return
     from .backends.graph import GraphBackend
@@ -3635,7 +3629,7 @@ def marginal_rate(
         self_employment_income=self_employment_income,
         qbi_w2_wages=qbi_w2_wages,
         qbi_ubia=qbi_ubia,
-        **({} if qbi_is_sstb is None else {"qbi_is_sstb": qbi_is_sstb}),
+        qbi_is_sstb=qbi_is_sstb,
         rental_income=rental_income,
         schedule_1_income=schedule_1_income,
         itemized_deductions=itemized_deductions,
@@ -3778,7 +3772,7 @@ def marginal_rates(
         self_employment_income=self_employment_income,
         qbi_w2_wages=qbi_w2_wages,
         qbi_ubia=qbi_ubia,
-        **({} if qbi_is_sstb is None else {"qbi_is_sstb": qbi_is_sstb}),
+        qbi_is_sstb=qbi_is_sstb,
         rental_income=rental_income,
         schedule_1_income=schedule_1_income,
         itemized_deductions=itemized_deductions,
@@ -3989,7 +3983,7 @@ def solve_for_income(
         self_employment_income=self_employment_income,
         qbi_w2_wages=qbi_w2_wages,
         qbi_ubia=qbi_ubia,
-        **({} if qbi_is_sstb is None else {"qbi_is_sstb": qbi_is_sstb}),
+        qbi_is_sstb=qbi_is_sstb,
         rental_income=rental_income,
         schedule_1_income=schedule_1_income,
         itemized_deductions=itemized_deductions,
