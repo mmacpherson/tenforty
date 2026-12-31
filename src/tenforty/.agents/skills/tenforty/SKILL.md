@@ -5,6 +5,14 @@ description: Estimate US federal and state income tax or compare household scena
 
 # Estimate and compare
 
+```python
+import tenforty as tf
+
+print(tf.guide(year=2025, state="OH"))
+print(tf.check(year=2025, state="OH", w2_income=60_000))
+print(tf.evaluate_return(year=2025, state="OH", w2_income=60_000))
+```
+
 1. Ask about residency first, then year, state and the decision. Explain
    where the calculation runs. Leave out names, addresses and identifying
    numbers. Stop if the return is outside scope. Never switch year or state.

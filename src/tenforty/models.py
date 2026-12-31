@@ -2120,6 +2120,9 @@ class Assumption(BaseModel):
                 "not_researched",
                 "not_tracked",
             )
+            or self.id.endswith(
+                (".us_obligation_interest_taxed", ".no_us_obligation_income")
+            )
             or self.id == "federal.retirement_distributions.no_additional_tax"
             or self.id in OUTSIDE
             or (self.id == RETIREMENT and self.value != "supplied_adjustment")
@@ -2307,6 +2310,7 @@ class InterpretedTaxReturn(BaseModel):
             return "Computation failed. No estimate available."
         return "\n".join(
             [
+                "Return estimate",
                 section("Material omissions", self.omissions),
                 *(f"{name}={getattr(self, name)}" for name in NUMERIC_OUTPUT_FIELDS),
                 section("Assumptions", self.other_assumptions),

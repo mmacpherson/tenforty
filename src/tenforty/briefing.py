@@ -14,8 +14,41 @@ RETIREMENT = "state.retirement_income.not_applied"
 NY_PENSION = "No input applies the IT-201 pension exclusions. Leave the pension unchanged. Do not recode inputs to imitate line 26 or 29."
 
 
+def treasury_warning(state, year):
+    """State routes that report taxable interest without the Treasury subtraction."""
+    if year == 2023 and state in ("NC", "OH"):
+        return "U.S. Treasury interest stays in this state estimate. Check the subtraction separately."
+    if year not in (2024, 2025):
+        return None
+    field = {
+        "CA": "income_subtractions",
+        "IL": "other_subtractions",
+        "MI": "subtractions",
+    }.get(state)
+    if field:
+        return f"U.S. Treasury interest is state exempt. Include it once in {field}. Keep federal taxable_interest unchanged."
+    if state in (
+        "AZ",
+        "IN",
+        "MA",
+        "ME",
+        "MS",
+        "NC",
+        "NJ",
+        "NY",
+        "OH",
+        "OR",
+        "PA",
+        "VA",
+    ):
+        return "U.S. Treasury interest stays in this state estimate. Check the subtraction separately."
+    return None
+
+
 def action(note):
     """Give one step that preserves the household's actual inputs."""
+    if note.id.endswith(".us_obligation_interest_taxed") and note.input_path:
+        return f"Include qualifying interest once in {note.input_path}. Keep federal taxable_interest unchanged."
     if note.id == RETIREMENT:
         if note.state == "NY":
             return NY_PENSION

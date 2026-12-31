@@ -3,6 +3,8 @@
 import inspect
 import re
 from importlib.metadata import version
+from importlib.resources import files
+from pathlib import Path
 
 import pytest
 from pydantic import ValidationError
@@ -73,6 +75,16 @@ def test_installed_walkthrough():
     lines = inspect.getdoc(tf).splitlines()[:3]
     for fn in (tf.check, tf.evaluate_return):
         assert inspect.getdoc(fn).splitlines()[:3] == lines
+    for doc in (
+        Path(__file__).resolve().parents[1] / "README.md",
+        files(tf).joinpath(".agents/skills/tenforty/SKILL.md"),
+    ):
+        example = (
+            doc.read_text("utf-8")
+            .split("import tenforty as tf", 1)[1]
+            .split("```", 1)[0]
+        )
+        assert example.strip().splitlines() == lines
     outputs = []
     exec("\n".join(lines), {"tf": tf, "print": outputs.append})
     _, review, result = outputs
@@ -508,3 +520,83 @@ def test_state_notices_use_the_checklist_text(state):
         assert note in result.omissions
         assert note.message in str(guide) and note.message in guide.full()
         assert note.affected_total == "state_total_tax" and note.how_to_fix
+
+
+@pytest.mark.requires_graph
+@pytest.mark.parametrize("year", [2024, 2025])
+def test_california_joint_check_has_one_omission_block(year):
+    """Each example call labels its own report and prints each omission once."""
+    args = dict(
+        year=year,
+        state="CA",
+        filing_status="Married/Joint",
+        w2_income=160000,
+        num_dependents=2,
+        incentive_stock_option_gains=50000,
+        state_facts=tf.state_facts.CA(alternative_minimum_tax=2000),
+    )
+    review = tf.check(**args)
+    assert review.ok and review.omissions
+    for report, label in [
+        (review, "Input check"),
+        (tf.evaluate_return(**args), "Return estimate"),
+    ]:
+        text = str(report)
+        assert text.startswith(label)
+        assert text.count("Material omissions") == 1
+        assert all(text.count(note.message) == 1 for note in report.omissions)
+
+
+@pytest.mark.requires_graph
+def test_blocked_review_keeps_independent_omissions():
+    """Only give warnings established by the supplied facts."""
+    args = dict(
+        year=2025,
+        state="NY",
+        num_dependents=1,
+        w2_income=45000,
+        pensions=20000,
+        taxable_pensions=20000,
+        tax_exempt_interest=50,
+    )
+    review = tf.check(**args)
+    assert not review.ok
+    assert {a.code for a in review.omissions} == {
+        "federal.form_2441.care_credit_excluded",
+        "state.retirement_income.not_applied",
+    }
+    assert "Form 2441" in str(review) and "Line 29" in str(review)
+    complete = tf.check(
+        **args, state_facts=tf.state_facts.NY(taxable_exempt_interest=0)
+    )
+    assert complete.ok
+    assert all(a in complete.omissions for a in review.omissions)
+    assert not tf.check(**dict(args, num_dependents=0, taxable_pensions=None)).omissions
+    assert not tf.check(**dict(args, num_dependents="bad", pensions="bad")).omissions
+
+
+@pytest.mark.parametrize("year", [2024, 2025, 2026])
+def test_field_explains_federal_count(year):
+    """Preserve both the interview question and the federal input definition."""
+    field = tf.guide(year, "TX").field("num_dependents")
+    assert "qualifying children and qualifying relatives" in field
+    assert tf.models.TaxReturnInput.model_fields["num_dependents"].description in field
+
+
+@pytest.mark.requires_graph
+@pytest.mark.parametrize("year", [2023, 2024, 2025])
+def test_treasury_prompt_tracks_state_notices(year):
+    """Expose the Treasury question even before the household runs a check."""
+    states = "NC OH" if year == 2023 else "AZ CA IL IN MA ME MI MS NC NJ NY OH OR PA VA"
+    for state in states.split():
+        args = dict(year=year, state=state, w2_income=80000, taxable_interest=12500)
+        if state == "IN":
+            args["state_facts"] = tf.state_facts.IN(county_code=49)
+        review = tf.check(**args)
+        assert review.ok, review.problems
+        note = next(a for a in review.omissions if "us_obligation" in a.code)
+        guide = tf.guide(year, state)
+        for text in (str(guide), guide.full()):
+            assert "U.S. Treasury interest" in text
+            if note.input:
+                assert note.input.split(".")[-1] in text

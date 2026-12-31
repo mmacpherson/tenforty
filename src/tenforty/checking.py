@@ -61,7 +61,7 @@ class CheckResult:
 
     @property
     def omissions(self) -> tuple[Assumption, ...]:
-        """Material omissions identified on a computable return."""
+        """Known omissions, including those clear before computation."""
         return tuple(a for a in self.assumptions if a.is_omission)
 
     @property
@@ -75,10 +75,10 @@ class CheckResult:
 
         return "\n".join(
             [
-                f"ok={self.ok} (computable only). {self.guidance}",
+                f"Input check · ok={self.ok} (computable only). {self.guidance}",
                 section("Blockers", self.blockers),
                 section("Material omissions", self.omissions)
-                if self.ok
+                if self.ok or self.omissions
                 else "Material omissions pending computation",
                 section("Assumptions", self.other_assumptions)
                 if self.ok
@@ -98,6 +98,7 @@ class _Review:
     def __init__(self, values):
         self.values = values
         self.problems = {}
+        self.known = []
         self.next = next_call(values["year"], values["state"])
 
     def add(self, code, key, message, fix=None):
@@ -180,6 +181,7 @@ class _Review:
         if base is None:
             return
         year = base.year.value
+        self.known_omissions(base, data, route, models)
         if row is None:
             for group in (
                 *RETIREMENT_DISTRIBUTION_PAIRS,
@@ -238,6 +240,63 @@ class _Review:
                     )
         if route == "graph" and year in (2024, 2025):
             self.state_checks(row, base, context, models)
+
+    def known_omissions(self, base, values, route, models):
+        """Check independent facts without completing an invalid return."""
+        from .return_notices import household_notices
+
+        def valid_group(*names):
+            try:
+                return TaxReturnInput(
+                    year=base.year,
+                    filing_status=base.filing_status,
+                    **{name: values[name] for name in names if name in values},
+                )
+            except ValidationError:
+                return None
+
+        year = base.year.value
+        if year not in (2024, 2025, 2026):
+            return
+        # These notices depend only on the supplied inputs, never on tax lines.
+        for group in (
+            ("num_dependents", "w2_income"),
+            (
+                "num_dependents",
+                "self_employment_income",
+                "filer_self_employment_income",
+                "spouse_self_employment_income",
+            ),
+            ("rental_income",),
+            ("schedule_1_income",),
+        ):
+            part = valid_group(*group)
+            if part:
+                for note in household_notices(
+                    year, base.filing_status.value, vars(part), None
+                ):
+                    if note.is_omission and note not in self.known:
+                        self.known.append(note)
+        if route != "graph" or year == 2026 or not base.state or models is None:
+            return
+        state = base.state.value
+        if state in state_facts._STATE_RETIREMENT_REFUSALS:
+            return
+        context = state_facts.fact_row(base.year, base.state, base.filing_status, route)
+        supplied = state_facts.active_facts(models.get(state), context)
+        amounts = {}
+        for gross, taxable in RETIREMENT_DISTRIBUTION_PAIRS:
+            pair = valid_group(gross, taxable)
+            if pair and getattr(pair, taxable) is not None:
+                amounts.update(
+                    {gross: getattr(pair, gross), taxable: getattr(pair, taxable)}
+                )
+        if amounts:
+            note = state_facts.state_retirement_income_assumption(
+                context, amounts, supplied
+            )
+            if note and note.is_omission:
+                self.known.append(note)
 
     def projection(self, base):
         """Collect the 2026 questions whose triggers need no calculated lines."""
@@ -383,7 +442,7 @@ def check(*args, **kwargs) -> CheckResult:
         else:
             review.attempt(evaluate_return, *args, **known)
         review.collect()
-        return CheckResult(False, tuple(review.problems.values()), ())
+        return CheckResult(False, tuple(review.problems.values()), tuple(review.known))
     if result.assumptions is None:
         bound = _SIGNATURE.bind(*args, **kwargs)
         bound.apply_defaults()

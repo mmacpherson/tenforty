@@ -180,15 +180,16 @@ class TaxGuide:
         matches = [q.prompt for q in self.questions if name in q.inputs]
         if not matches and self.state:
             return guide(self.year).field(name)
-        if not matches:
+        if self.state is None or self.year == 2026:
             from .models import TaxReturnInput
 
             field = TaxReturnInput.model_fields.get(name)
-            if not field:
-                raise ValueError(
-                    f"Unknown field {name!r}. See tf.guide({self.year}).full()"
-                )
-            matches.append(field.description or str(field.annotation))
+            if field and field.description and field.description not in matches:
+                matches.append(_online_paths(public_text(field.description)))
+        if not matches:
+            raise ValueError(
+                f"Unknown field {name!r}. See tf.guide({self.year}).full()"
+            )
         return "\n".join(
             [name, *matches, *(f"{title} {url}" for title, url in self.sources)]
         )
@@ -889,6 +890,10 @@ def _state_omissions(year, state, form):
         if state == "WA":
             yield "Washington capital gains excise tax is not included."
         return
+    from .briefing import treasury_warning
+
+    if warning := treasury_warning(state, year):
+        yield warning
     if year in OTS_YEARS:
         yield "No separate state facts are available. Do not rely on this estimate for state pension or IRA adjustments."
         return

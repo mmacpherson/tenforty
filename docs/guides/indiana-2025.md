@@ -25,6 +25,7 @@ Ask a few relevant questions at a time. Leave out names and identifying numbers.
 
 ## What this leaves out
 
+- U.S. Treasury interest stays in this state estimate. Check the subtraction separately.
 - Pensions and IRA distributions. taxable_pensions, taxable_ira_distributions reach IN income at their federal taxable amounts. Check Indiana Schedule 2 for the civil service annuity deduction and the military retirement or survivor benefit deduction (Information Bulletin 6). The estimate leaves out this relief. Where it reduces tax, the state estimate is too high. Treat the state figures as provisional.
 - Indiana state tax excludes the refundable earned income credit. Check Schedule IN-EIC and IT-40 Schedule 5 line 6.
 - The total excludes credits.

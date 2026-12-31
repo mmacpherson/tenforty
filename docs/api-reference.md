@@ -70,7 +70,9 @@ spouse and check the full-year residency limit before estimating.
 ### Check a return
 
 Pass the same arguments to `check` and `evaluate_return`. A successful
-check means the inputs are computable. Read `review.blockers` (also called
+check means the inputs are computable. Even a blocked check can report
+omissions that follow from the facts already supplied. Check again after
+fixing blockers to get the complete set for the estimate. Read `review.blockers` (also called
 `problems`), `review.omissions` and `review.other_assumptions`. The last two
 partition the complete `assumptions` tuple on both the check and the result.
 Each entry gives a `code`, `input`, `message`, `affected_total` and `how_to_fix`.
