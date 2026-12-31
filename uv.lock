@@ -2903,7 +2903,7 @@ wheels = [
 
 [[package]]
 name = "tenforty"
-version = "2025.16"
+version = "2026.1"
 source = { editable = "." }
 dependencies = [
     { name = "polars" },

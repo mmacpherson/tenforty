@@ -151,6 +151,42 @@ def test_federal_projection_uses_only_packaged_identity(monkeypatch, tmp_path):
         Graph.from_json(str(GRAPH))
 
 
+def _write_wheel(archive, member):
+    with zipfile.ZipFile(archive, "w") as wheel:
+        for name in released_files(SPEC / "generated/released.json"):
+            wheel.writestr("tenforty/forms/" + name, b"")
+        for name in FEDERAL_FILES:
+            wheel.writestr("tenforty/federal/" + name, b"")
+        wheel.writestr(member, b"")
+
+
+def test_version_in_wheel_metadata_directory(tmp_path):
+    """A distribution version can contain the year of a provisional estimate."""
+    archive = tmp_path / "tenforty-2026.1-py3-none-any.whl"
+    _write_wheel(archive, "tenforty-2026.1.dist-info/licenses/LICENSE.txt")
+    check_archive(archive)
+
+
+@pytest.mark.parametrize(
+    "member",
+    [
+        "tenforty-2026.1.dist-info/2026.bin",
+        "tenforty-2026.2.dist-info/METADATA",
+        "other-2026.1.dist-info/METADATA",
+        "tenforty/tenforty-2026.1.dist-info/METADATA",
+        "tenforty/forms/us_tax_graph_2026.json",
+        "tenforty-2026.1.dist-info/entry_points.txt",
+        "tenforty-2026.1.dist-info/fixtures/rows.txt",
+    ],
+)
+def test_versioned_wheel_still_rejects_unexpected_files(tmp_path, member):
+    """Only the exact metadata root is exempt from the year check."""
+    archive = tmp_path / "tenforty-2026.1-py3-none-any.whl"
+    _write_wheel(archive, member)
+    with pytest.raises(ValueError, match="Unexpected development or CLI file"):
+        check_archive(archive)
+
+
 @pytest.mark.parametrize(
     "member",
     [
@@ -169,12 +205,7 @@ def test_federal_projection_uses_only_packaged_identity(monkeypatch, tmp_path):
 def test_extra_archive_member(tmp_path, member):
     """Unexpected data or commands fail the same check run on CI artifacts."""
     archive = tmp_path / "example.whl"
-    with zipfile.ZipFile(archive, "w") as wheel:
-        for name in released_files(SPEC / "generated/released.json"):
-            wheel.writestr("tenforty/forms/" + name, b"")
-        for name in FEDERAL_FILES:
-            wheel.writestr("tenforty/federal/" + name, b"")
-        wheel.writestr(member, b"")
+    _write_wheel(archive, member)
     with pytest.raises(ValueError, match="Unexpected"):
         check_archive(archive)
 

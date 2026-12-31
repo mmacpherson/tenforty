@@ -1,5 +1,17 @@
 ## [Unreleased]
 
+## [2026.1] - 2026-12-30
+
+**Pass `year=2026` for the return you’re about to file.** The default is
+still 2025. **Every 2026 figure is provisional.** Some IRS instructions
+are still drafts. Check `result.assumptions` for the sources your estimate uses.
+
+- For 2024 and later, `backend="ots"` now raises `UnsupportedReturnError`.
+  Omit `backend` to use the graph engine.
+- If you’re a high-income business owner, a 2024 or 2025 estimate may now
+  ask for `qbi_is_sstb`. Pass `True` if the business is a specified service
+  trade or business and `False` otherwise.
+
 ### Added — provisional 2026 estimates and marginal rates in Python
 
 - Pass `year=2026` for a federal estimate. State estimates are available
