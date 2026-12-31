@@ -20,6 +20,7 @@ class CA(StateFacts):
     taxable_other_income: float | None = None
     state_wages: float | None = None
     income_subtractions: float | None = None
+    income_subtractions_exclude_social_security: bool | None = None
     income_additions: float | None = None
     itemized_deductions: float | None = None
     spouse_claims_itemized_deductions: bool | None = None

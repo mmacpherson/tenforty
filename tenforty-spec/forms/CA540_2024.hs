@@ -27,7 +27,7 @@ ca540_2024 = form "ca_540" 2024 $ do
   (publicColumnB, publicColumnC) <- scheduleCaPublicEntries "https://www.ftb.ca.gov/forms/2024/2024-540-ca-instructions.html"
   -- The rest of Part I, as state facts that leave out the entries above.
   (otherColumnB, otherColumnC) <- scheduleCaOtherColumns "https://www.ftb.ca.gov/forms/2024/2024-540-ca-instructions.html"
-  let columnB = roundE (importForm caScheduleCaTotalSub) .+. publicColumnB .+. otherColumnB
+  let columnB = roundE (importForm caScheduleCaTotalSub) .+. roundE (importForm us1040L6b) .+. publicColumnB .+. otherColumnB
       columnC = roundE (importForm caScheduleCaTotalAdd) .+. publicColumnC .+. otherColumnC
 
   -- Line 14: Schedule CA line 27, column B. A negative column total moves to

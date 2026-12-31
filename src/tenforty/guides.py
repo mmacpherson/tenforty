@@ -484,9 +484,9 @@ def _federal(year: int) -> TaxGuide:
                 "federally: the Social Security Benefits Worksheet, Form 1040 lines 4a-6b and Schedule 1 line 7. "
                 "The credit for the elderly (Schedule R) is computed for a filer or spouse 65 or older; "
                 "the under-65 disability route and nontaxable veterans' and other non-Code pensions (line 13b, taken as 0) are not. "
-                "State returns take this income as federally taxed: a state's own exclusions, subtractions and credits "
-                "for it are not applied, and result.assumptions records state.retirement_income.not_applied, "
-                "so state figures with retirement income are provisional."
+                "AZ, CA, IL, IN, ME, NC, NY, OH, OR and VA subtract the federally taxable "
+                "Social Security benefits. Check state.retirement_income.not_applied in "
+                "result.assumptions for other state provisions the estimate leaves out."
             ),
             (
                 f"See docs/coverage.md ({COVERAGE_URL}) for each item's effect on the estimate."

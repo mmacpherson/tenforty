@@ -3,6 +3,13 @@
 Graph computes Arizona Form 140 for full-year residents in 2024 and 2025, and
 the default, `backend="auto"`, sends these returns to graph. OTS computes earlier years.
 
+## Social Security benefits
+
+For `social_security_benefits`, the graph subtracts the amount included in
+federal adjusted gross income (Form 1040 line 6b) on Form 140 line 30.
+See the [2024 instructions](https://azdor.gov/sites/default/files/document/FORMS_INDIVIDUAL_2024_140i.pdf)
+and [2025 instructions](https://azdor.gov/sites/default/files/document/FORMS_INDIVIDUAL_2025_140i.pdf).
+
 ## Quick start
 
 Use this for a full-year Arizona resident. Arizona has no city or county income
