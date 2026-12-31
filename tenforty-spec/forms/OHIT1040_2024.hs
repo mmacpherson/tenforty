@@ -22,7 +22,7 @@ ohIT1040_2024 = form "oh_it1040" 2024 $ do
   l2 <- rawFact DollarsUnit "L2" "oh_additions" "Ohio additions to federal AGI"
 
   -- Line 3: Deductions from federal AGI (from Schedule of Adjustments)
-  l3 <- rawFact DollarsUnit "L3" "oh_deductions" "Ohio deductions from federal AGI"
+  l3 <- rawFact DollarsUnit "L3" "oh_deductions" "Ohio deductions from federal AGI. Exclude benefits already subtracted from federal Form 1040 line 6b."
 
   -- Schedule of Adjustments line 1 adds interest on other states' obligations,
   -- which the federal return excludes; Ohio obligations stay exempt.
@@ -64,7 +64,7 @@ ohIT1040_2024 = form "oh_it1040" 2024 $ do
   -- Line 4: Ohio Adjusted Gross Income
   l4 <-
     keyOutput "L4" "oh_agi" "Ohio adjusted gross income" $
-      (l1 .+. roundE l2 .+. smallerOf taxableExemptRounded exemptRounded) `subtractNotBelowZero` (roundE l3 .+. otherDeducted .+. businessDeduction)
+      (l1 .+. roundE l2 .+. smallerOf taxableExemptRounded exemptRounded) `subtractNotBelowZero` (roundE l3 .+. roundE (importForm us1040L6b) .+. otherDeducted .+. businessDeduction)
 
   -- Modified AGI, which sets the exemption amount and the credit limits, adds
   -- the deduction back (instructions p.8).

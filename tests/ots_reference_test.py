@@ -6,6 +6,7 @@ years from ``OTS_REFERENCE_FROM_YEAR``. The public selector refuses
 batch and raw form.
 """
 
+import json
 import math
 
 import pytest
@@ -76,3 +77,27 @@ def test_the_entry_leaves_the_shipped_catalog_in_place():
     """After an entry call the active catalog is the package's again."""
     ots_reference.evaluate_return(year=REFERENCE_YEAR, w2_income=1.0, backend="ots")
     assert REFERENCE_YEAR not in ots_catalog().years
+
+
+@pytest.mark.requires_ots_reference
+@pytest.mark.parametrize("year", [2024, 2025])
+@pytest.mark.parametrize("status", ["Single", "Married/Joint"])
+@pytest.mark.parametrize("supplied", [True, False])
+def test_reference_preserves_omitted_dividend_breakdown(year, status, supplied):
+    """Carry a missing box 1b and an explicit zero through both reference calls."""
+    args = dict(
+        year=year,
+        filing_status=status,
+        backend="ots",
+        w2_income=75000,
+        ordinary_dividends=2000,
+    )
+    if supplied:
+        args["qualified_dividends"] = 0
+    key = "federal.form_1040.line_3a.none_qualified"
+    scalar = ots_reference.evaluate_return(**args)
+    frame = ots_reference.evaluate_returns(**args)
+    assert (key in {a.id for a in scalar.assumptions}) == (not supplied)
+    assert (key in {json.loads(s)["id"] for s in frame["assumptions"][0]}) == (
+        not supplied
+    )

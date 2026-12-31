@@ -73,7 +73,11 @@ def _record(result):
 
 def _joint(year, **inputs):
     return evaluate_return(
-        year=year, backend="graph", filing_status="Married/Joint", **inputs
+        year=year,
+        backend="graph",
+        filing_status="Married/Joint",
+        qbi_is_sstb=False,
+        **inputs,
     )
 
 
@@ -226,6 +230,7 @@ def test_other_filing_statuses_record_nothing(year, status):
         backend="graph",
         filing_status=status,
         self_employment_income=300_000,
+        qbi_is_sstb=False,
         w2_income=150_000,
     )
     assert JOINT_SCHEDULE_SE_ID not in _ids(result)
@@ -311,6 +316,7 @@ def test_batch_rows_agree_with_scalar(on_error):
             "Single",
             "Married/Joint",
         ],
+        "qbi_is_sstb": [False] * 5,
         "self_employment_income": [RECORDS_AT, NO_RECORD_AT, 300_000.0, 300_000.0, 0.0],
         "w2_income": [0.0, 0.0, 150_000.0, 150_000.0, 150_000.0],
     }

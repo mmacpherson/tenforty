@@ -85,12 +85,11 @@ def test_ordinary_lines(loaded, row):
     provisional = bool(row.get("PROV_f1040_24a"))
     if provisional:
         assert not expected["f1040_24a"]
-        with pytest.raises(DevelopmentRefusalError) as refusal:
-            result_2026(loaded, facts, **args)
-        guard = "us_form_6251_SeparateAdjustment"
-        assert (refusal.value.stage, refusal.value.field) == ("evaluate", guard)
         prepared = _prepare_case(loaded, facts, args)
-        prepared = replace(prepared, allow_nonzero=(*prepared.allow_nonzero, guard))
+        result = result_2026(loaded, facts, **args)
+        assert result.federal_total_tax == pytest.approx(
+            float(expected["prov_f1040_24a"]), abs=ABS, rel=0
+        )
     elif args["schedule_1_income"] < 0:
         prepared = _control(
             loaded, facts, args, "schedule_1_income", "us_schedule_1_L8z"
@@ -194,3 +193,33 @@ def test_ordinary_scope_boundaries(loaded):
             )
         assert refusal.value.field == error
         assert refusal.value.row_index == 1
+
+
+@pytest.mark.parametrize(
+    "status,standard,threshold,base,lower,upper",
+    [
+        ("Q", 32200, 403550, 82048, 24, 32),
+        ("Q", 32200, 512450, 116896, 32, 35),
+        ("H", 24150, 105700, 16155, 22, 24),
+        ("H", 24150, 201750, 39207, 24, 32),
+        ("H", 24150, 256200, 56631, 32, 35),
+        ("M", 16100, 256225, 58448, 32, 35),
+    ],
+)
+@pytest.mark.parametrize("offset", [-1, 0, 1, 1000])
+def test_schedule_boundaries(
+    loaded, status, standard, threshold, base, lower, upper, offset
+):
+    """Published schedule rows for line 16, ordinary-2026/evidence.md."""
+    wages = threshold + standard + offset
+    facts, args = ordinary_request(loaded, dict(status=status, W=str(wages)))
+    bound = SCALAR.bind(**args)
+    bound.apply_defaults()
+    lines = _evaluate_prepared(
+        loaded,
+        _prepare(loaded, facts, bound.arguments),
+        additional_outputs={"taxable": NODES["f1040_15"], "regular": NODES["f1040_16"]},
+    )
+    assert lines["taxable"] == threshold + offset
+    percent = lower if offset < 0 else upper
+    assert lines["regular"] == (100 * base + offset * percent) / 100

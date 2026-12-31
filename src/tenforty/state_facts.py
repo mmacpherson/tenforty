@@ -650,12 +650,6 @@ def spouse_eligibility_assumption(
 
 
 QBI_LOSS_CARRYFORWARD_ID = "federal.form_8995.qbi_loss_carryforward_not_tracked"
-QBI_JOINT_THRESHOLD = {2024: 383_900, 2025: 394_600}
-"""Form 8995's taxable income limit for a joint return: "Use this form if your
-taxable income, before your qualified business income deduction, is at or below
-$191,950 ($383,900 if married filing jointly)" (2024 Form 8995, p. 1) and
-"$197,300 ($394,600 if married filing jointly)" (2025). Above it Form 8995-A
-applies (i8995 2025 p. 1, Exception 2)."""
 
 
 def qbi_loss_carryforward_assumption(
@@ -2135,7 +2129,12 @@ _STATE_EIC_LINES = {
         "Illinois IL-1040",
         29,
         29,
-        "Illinois can allow a credit even without a federal credit.",
+        (
+            "Illinois allows filers without a qualifying child from age 18, including "
+            "ages 18 to 24 and 65 or older. A filer, spouse or child can use an "
+            "Individual Taxpayer Identification Number (ITIN). Other federal tests still apply. "
+            "Check Schedule IL-E/EITC even if the federal credit is zero."
+        ),
     ),
     "MA": (
         "Massachusetts Form 1",
@@ -2175,7 +2174,9 @@ def screen_state_eic(row: FactRow, federal_eic: float | None) -> bool:
     return row.state in _STATE_EIC_LINES
 
 
-def state_eic_notice(row: FactRow, *, undetermined: bool) -> Assumption:
+def state_eic_notice(
+    row: FactRow, *, undetermined: bool, has_dependents: bool
+) -> Assumption:
     if row.state == "ME":
         ident = ME_EARNED_INCOME_CREDIT_ID
         text = _ME_EARNED_INCOME_CREDIT_TEXT
@@ -2187,6 +2188,14 @@ def state_eic_notice(row: FactRow, *, undetermined: bool) -> Assumption:
         text = f"state_total_tax excludes the refundable earned income credit on {form} line {line}."
         if caveat:
             text += " " + caveat
+        if row.state == "IL":
+            if row.status == "Married/Sep":
+                text += " A separate filer must have a qualifying child and satisfy the federal separated-spouse test."
+            if has_dependents:
+                text += (
+                    " If you qualify for the Illinois credit with a dependent child under 12, "
+                    "also check the refundable Illinois Child Tax Credit in Step 5, excluded from state_total_tax."
+                )
         if row.state == "NJ" and row.status == "Married/Sep":
             text += (
                 " A separate filer must have a qualifying child who lived with "
@@ -2834,9 +2843,15 @@ _RETIREMENT_INCOME_INPUTS: tuple[str, ...] = (
     "taxable_pensions",
     "unemployment_compensation",
 )
+_BENEFIT_SUBTRACTIONS = frozenset(
+    {"AZ", "CA", "IL", "IN", "ME", "NC", "OH", "OR", "VA"}
+)
 _STATE_APPLIES_RETIREMENT_RULE: dict[str, frozenset[str]] = {
-    # IT-201 line 27 subtracts federal Form 1040 line 6b.
-    "NY": frozenset({"social_security_benefits"}),
+    # State subtractions linked to federal Form 1040 line 6b.
+    **{
+        state: frozenset({"social_security_benefits"})
+        for state in _BENEFIT_SUBTRACTIONS | {"NY"}
+    },
     # Form 1 builds income from its own lines and has none for Social Security.
     "MA": frozenset({"social_security_benefits"}),
     # Form 80-105 builds income from its own lines and has none for Social
@@ -2889,6 +2904,13 @@ def _state_retirement_text(
             "taxable amount or basis) was not applied or researched, so "
             "Massachusetts tax may be overstated or understated."
         )
+    elif taxed and engine == "graph" and state in _BENEFIT_SUBTRACTIONS:
+        parts.append(
+            f"{', '.join(taxed)} reach {state} income at their federal taxable "
+            f"amounts, through federal adjusted gross income. {state}'s own "
+            "exclusions, subtractions, credits or different taxable amount or basis "
+            "for these inputs may change the result. State tax may be overstated or understated."
+        )
     elif taxed:
         parts.append(
             f"{', '.join(taxed)} reach {state} income at their federal taxable "
@@ -2897,6 +2919,16 @@ def _state_retirement_text(
             "unemployment compensation (exclusions, subtractions, credits, or a "
             "different taxable amount or basis) was not applied or researched, "
             "so state tax may be overstated or understated."
+        )
+    if (
+        state == "ME"
+        and engine == "graph"
+        and ("taxable_pensions" in taxed or "taxable_ira_distributions" in taxed)
+    ):
+        parts.append(
+            "Maine taxes the taxable pension or IRA income here without the Schedule 1S "
+            "line 4 deduction, so tax may be too high. All Social Security received, "
+            "taxable or not, reduces each recipient's nonmilitary pension deduction cap."
         )
     if untaxed_gross:
         parts.append(
@@ -3647,6 +3679,9 @@ FORM_8615_THRESHOLD: Mapping[int, int] = {
 Form 8615, Who Must File, each year; tests/fixtures/claimable-dependent/evidence.md)."""
 
 FORM_8615_UNEARNED_INPUTS: tuple[str, ...] = (
+    "taxable_ira_distributions",
+    "taxable_pensions",
+    "unemployment_compensation",
     "taxable_interest",
     "ordinary_dividends",
     "rental_income",

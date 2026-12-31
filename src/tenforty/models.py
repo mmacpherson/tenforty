@@ -551,6 +551,7 @@ def separate_parent_route(
 class TaxReturnInput(BaseModel):
     model_config = ConfigDict(allow_inf_nan=False)
 
+    _ordinary_raised: bool = PrivateAttr(default=False)
     _state_facts: dict[str, object] = PrivateAttr(default_factory=dict)
     """The state facts active for this return (tenforty.state_facts), set by the
     public API after validation; read by the graph backend's fact lowerings."""
@@ -783,7 +784,7 @@ class TaxReturnInput(BaseModel):
     short_term_capital_gains: float = Field(
         default=0.0,
         description=(
-            "Net short-term capital gain or loss (federal Schedule D), taken "
+            "Net short-term capital gain or loss after any carryover (federal Schedule D), taken "
             "unchanged as the state amount. OTS NJ enters it with "
             "long_term_capital_gains on NJ-1040 line 19: no NJ basis, "
             "taxability or business-property difference on Schedule NJ-DOP is "
@@ -803,7 +804,7 @@ class TaxReturnInput(BaseModel):
     long_term_capital_gains: float = Field(
         default=0.0,
         description=(
-            "Net long-term capital gain or loss (federal Schedule D). OTS NJ "
+            "Net long-term capital gain or loss after any carryover (federal Schedule D). OTS NJ "
             "nets it with short_term_capital_gains on NJ-1040 line 19, and OTS "
             "PA on PA-40 line 5 (see "
             "short_term_capital_gains)."
@@ -878,7 +879,7 @@ class TaxReturnInput(BaseModel):
     )
     qbi_w2_wages: float = Field(default=0.0, ge=0.0)
     qbi_ubia: float = Field(default=0.0, ge=0.0)
-    qbi_is_sstb: bool = False
+    qbi_is_sstb: bool | None = None
     rental_income: float = Field(
         default=0.0,
         description=(
@@ -1023,7 +1024,8 @@ class TaxReturnInput(BaseModel):
             "2018-2023) and, for 2025, the Schedule 1-A senior "
             "deduction: $6,000 reduced by 6% of modified AGI over $75,000 ($150,000 "
             "married filing jointly), not for married filing separately. The senior "
-            "deduction is taken with either the standard or itemized deduction and "
+            "deduction assumes a valid Social Security number for each person claiming it. "
+            "It is taken with either the standard or itemized deduction and "
             "is added back for the AMT. A filer who can be claimed as a dependent "
             "takes the box on line 4b of the Standard Deduction Worksheet for "
             "Dependents (see filer_claimable_as_dependent). The NJ graph adds the $1,000 NJ-1040 line 7 exemption, as "
@@ -1197,7 +1199,7 @@ class TaxReturnInput(BaseModel):
         default=0.0,
         ge=0.0,
         description=(
-            "Net Social Security and tier 1 railroad retirement benefits: the "
+            "Enter benefits only once. Net Social Security and tier 1 railroad retirement benefits: the "
             "total of box 5 of every Form SSA-1099 and RRB-1099 (on a joint "
             "return, both spouses' benefits), Form 1040 line 6a. The taxable "
             "part, line 6b, is computed with the Social Security Benefits "
@@ -1208,9 +1210,8 @@ class TaxReturnInput(BaseModel):
             "and Forms 2555, 4563 or 8815, excluded adoption benefits or "
             "Puerto Rico income, which need Pub. 915's worksheet; see "
             "docs/coverage.md. Graph backend, 2024-2025; OTS refuses a nonzero "
-            "value. State returns do not apply a state's own Social Security "
-            "subtraction except New York's (IT-201 line 27, from line 6b); a "
-            "state return with benefits records that in assumptions."
+            "value. The AZ, CA, IL, IN, ME, NC, NY, OH, OR and VA graphs subtract "
+            "the federal taxable amount on line 6b. Enter benefits only once."
         ),
     )
     ira_distributions: float = Field(
@@ -1304,7 +1305,8 @@ class TaxReturnInput(BaseModel):
         default=0.0,
         description=(
             "Bargain element of incentive stock options exercised and held "
-            "(Form 6251 line 2i), an AMT adjustment federally. The PA graph adds "
+            "(Form 6251 line 2i), an AMT adjustment federally. The estimate excludes "
+            "any prior-year minimum tax credit from Form 8801. The PA graph adds "
             "it to PA-40 line 1a compensation, where PA taxes the spread at "
             "exercise (PA Personal Income Tax Guide, Gross Compensation), and "
             "refuses a negative value."
@@ -1475,6 +1477,20 @@ class TaxReturnInput(BaseModel):
         if self.num_ctc_dependents is None:
             return self.num_dependents
         return self.num_ctc_dependents
+
+    @property
+    def eic_answers_supplied(self) -> bool:
+        """Whether the caller has started answering the credit questions."""
+        return any(
+            value is not None
+            for value in (
+                self.eitc_eligible,
+                self.num_eitc_children,
+                self.apart_last_six_months,
+                self.separation_agreement_or_decree,
+                self.separate_homes_at_year_end,
+            )
+        )
 
     @property
     def separate_eic_route(self) -> str | None:
@@ -1810,11 +1826,124 @@ class TaxReturnInput(BaseModel):
         # qualified dividends is specified, ordinary dividends would be zero,
         # and that will give an incorrect result.
         if self.qualified_dividends > self.ordinary_dividends:
+            self._ordinary_raised = True
             self.ordinary_dividends = self.qualified_dividends
         return self
 
 
 SPECIAL_RATE_GAIN_INPUTS = ("collectibles_gain", "unrecaptured_section_1250_gain")
+
+
+# Rev. Proc. 2023-34 and 2024-40, pp. 15 and 17. Only joint returns
+# double these amounts, even when the ordinary rates use the joint schedule.
+BUSINESS_LOSS_LIMIT = {2024: 305_000, 2025: 313_000}
+QBI_THRESHOLD = {2024: 191_950, 2025: 197_300}
+
+
+def qbi_threshold(year: int, status: OTSFilingStatus) -> int:
+    """Return the taxable income ceiling for Form 8995 before the QBI deduction."""
+    return QBI_THRESHOLD[year] * (2 if status == OTSFilingStatus.MARRIED_JOINT else 1)
+
+
+def require_released_amounts(
+    tax_input: TaxReturnInput, row_index: int | None = None
+) -> None:
+    """Check released-year input limits before any backend error policy applies."""
+    year = tax_input.year.value
+    if year not in BUSINESS_LOSS_LIMIT:
+        return
+
+    def refuse(field: str, reason: str) -> None:
+        prefix = "" if row_index is None else f"Row {row_index}: "
+        raise UnsupportedInputError(
+            f"{prefix}{field}: {reason}",
+            code="unsupported_input",
+            identifier=field,
+            details={"row_index": row_index},
+        )
+
+    if tax_input.incentive_stock_option_gains < 0:
+        refuse(
+            "incentive_stock_option_gains",
+            "Supply a nonnegative exercise adjustment for incentive stock options. This estimate cannot apply a negative adjustment.",
+        )
+    if year == 2025 and (tax_input.qualified_tips or tax_input.qualified_overtime):
+        if Fraction(str(tax_input.qualified_tips)) + Fraction(
+            str(tax_input.qualified_overtime)
+        ) > Fraction(str(tax_input.w2_income)):
+            refuse(
+                "w2_income",
+                "Wages must include all qualified_tips and qualified_overtime.",
+            )
+
+    # Form 461 line 2 uses both Schedule C amounts before half of SE tax.
+    # Only known business profits can offset losses of uncertain character.
+    if (
+        min(
+            tax_input.self_employment_income,
+            tax_input.schedule_1_income,
+            tax_input.rental_income,
+        )
+        >= 0
+    ):
+        return
+    limit = BUSINESS_LOSS_LIMIT[year] * (
+        2 if tax_input.filing_status == OTSFilingStatus.MARRIED_JOINT else 1
+    )
+    field = "self_employment_income"
+    if tax_input.splits_self_employment:
+        first, second = (
+            tax_input.filer_self_employment_income,
+            tax_input.spouse_self_employment_income,
+        )
+        net = Fraction(str(first)) + Fraction(str(second))
+        field = (
+            "filer_self_employment_income"
+            if first < 0
+            else "spouse_self_employment_income"
+        )
+    else:
+        net = Fraction(str(tax_input.self_employment_income))
+    capacity = limit + net
+    if capacity < 0:
+        refuse(
+            field,
+            f"The combined Schedule C loss exceeds the ${limit:,} limit. This estimate cannot apply the excess business loss adjustment on Form 461.",
+        )
+    capacity += min(0, Fraction(str(tax_input.schedule_1_income)))
+    if capacity < 0:
+        refuse(
+            "schedule_1_income",
+            "The business share of other losses for Form 461 is outside this estimate.",
+        )
+    if capacity + Fraction(str(tax_input.rental_income)) < 0:
+        refuse(
+            "rental_income",
+            "This estimate excludes rental losses large enough to require a Form 461 adjustment if the rental is a trade or business.",
+        )
+
+
+def require_business_type(
+    year: int,
+    status: OTSFilingStatus,
+    pre_qbi: float,
+    net: float,
+    row_index: int | None = None,
+) -> None:
+    """Check a missing service-business answer at the Form 8995 threshold."""
+    threshold = qbi_threshold(year, status)
+    if net > 0 and pre_qbi > threshold:
+        prefix = "" if row_index is None else f"Row {row_index}: "
+        raise UnsupportedInputError(
+            f"{prefix}Taxable income before the QBI deduction exceeds ${threshold:,}. Supply qbi_is_sstb=True for a specified service trade or business or False otherwise.",
+            code="required_fact",
+            identifier="qbi_is_sstb",
+            details={
+                "row_index": row_index,
+                "threshold": threshold,
+                "missing": ["qbi_is_sstb"],
+            },
+        )
 
 
 def require_modeled_special_rate_gains(tax_input: TaxReturnInput) -> None:
@@ -1856,6 +1985,7 @@ def with_fields_set(
     fields = TaxReturnInput.model_fields
     return TaxReturnInput.model_construct(
         _fields_set={name for name in supplied if name in fields},
+        _ordinary_raised=tax_input._ordinary_raised,
         **{name: getattr(tax_input, name) for name in fields},
     )
 
@@ -1978,7 +2108,10 @@ class InterpretedTaxReturn(BaseModel):
             "determined zero; NaN is a failed computation."
         ),
     )
-    federal_total_tax: float = 0.0
+    federal_total_tax: float = Field(
+        default=0.0,
+        description="Federal total tax after nonrefundable credits and before refundable credits and payments.",
+    )
 
     state_adjusted_gross_income: float = 0.0
     state_taxable_income: float = 0.0

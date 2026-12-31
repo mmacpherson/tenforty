@@ -666,6 +666,7 @@ def test_explicit_false_is_the_default(
         w2_income=wages,
         taxable_interest=interest,
         self_employment_income=business,
+        qbi_is_sstb=False,
         filer_65_or_older=age,
         filer_blind=blind,
     )
@@ -705,6 +706,7 @@ def test_the_limited_deduction_never_exceeds_the_full_one(
         w2_income=wages,
         taxable_interest=interest,
         self_employment_income=business,
+        qbi_is_sstb=False,
         filer_65_or_older=age,
         filer_blind=blind,
         standard_or_itemized="Standard",

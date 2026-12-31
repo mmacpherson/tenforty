@@ -38,6 +38,39 @@ passing `"auto"` or `"graph"`) uses the graph engine.
 
 ### Federal and state calculations
 
+- **Illinois 2024 and 2025.** A reminder to check the refundable state
+  earned income credit can now appear even when the federal credit is
+  zero or unknown. Illinois allows ITINs and covers childless filers
+  age 18 or older. The reminder also flags the related child tax credit
+  for families with dependents. Tax figures are unchanged.
+
+- **Social Security in 2024 and 2025.** Arizona, California, Illinois,
+  Indiana, Maine, North Carolina, Ohio, Oregon and Virginia now subtract
+  the benefits included on federal Form 1040 line 6b. This can lower state
+  tax and change income-tested deductions or credits. Enter benefits once
+  with `social_security_benefits`. Virginia also uses the subtraction in
+  its age deduction test. Pension and IRA limits remain separate.
+  With positive benefits and California `income_subtractions`, exclude the
+  benefits from that amount and set `income_subtractions_exclude_social_security=True`
+  in `state_facts.CA`. With positive benefits, use `social_security_benefits`
+  for rates and solves in place of the raw state benefit lines in Arizona,
+  Illinois, Maine, Oregon and Virginia.
+
+- **2024 and 2025 disclosures.** Check `assumptions` for filing status
+  conditions, allowed losses, missing business and dividend details,
+  retirement and investment tax treatment, and credit eligibility. Returns
+  also flag potential local taxes or credits outside the state total in
+  Indiana, Massachusetts, New Jersey, New York, Ohio, Oregon and Pennsylvania.
+  These notices leave the figures unchanged.
+
+- **Federal estimates for 2024 and 2025.** If qualified business income is
+  positive and taxable income before the deduction exceeds the Form 8995
+  limit, pass `qbi_is_sstb=True` for a specified service trade or business
+  or `False` otherwise. The estimate now refuses losses that may require
+  Form 461 and negative incentive stock option adjustments. For 2025,
+  qualified tips and overtime together cannot exceed W-2 wages. These
+  checks also apply to batches, marginal rates and income solves.
+
 - **Oregon 2024 and 2025.** Separate filers now see the spouse eligibility
   conditions when Oregon uses the standard deduction increase for the
   spouse’s age. Tax figures are unchanged.

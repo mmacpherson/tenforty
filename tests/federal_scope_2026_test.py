@@ -52,10 +52,11 @@ def test_reported_tips_are_in_wages(loaded):
     )
 
 
-def _blocked(loaded, facts, args, field):
+def _blocked(loaded, facts, args, field, expected_field=None):
     result_2026(loaded, facts, **args)
-    with pytest.raises(DevelopmentRefusalError):
+    with pytest.raises(DevelopmentRefusalError) as refusal:
         result_2026(loaded, facts, **(args | {field: args.get(field, 0) + 1}))
+    assert refusal.value.field == (expected_field or field)
     with pytest.raises(DevelopmentRefusalError) as err:
         marginal_rate_2026(loaded, facts, wrt=field, **args)
     assert err.value.field == field
@@ -68,7 +69,15 @@ def _blocked(loaded, facts, args, field):
 def test_benefits_need_new_facts(loaded, status):
     """A first benefit needs worksheet confirmations and possibly residence facts."""
     facts, args = _retirement(loaded, status=status)
-    _blocked(loaded, facts, args, "social_security_benefits")
+    _blocked(
+        loaded,
+        facts,
+        args,
+        "social_security_benefits",
+        "lived_with_spouse"
+        if status == "M"
+        else "retirement.AgeRouteOnlyNoDisabilityCredit",
+    )
 
 
 @pytest.mark.parametrize(
@@ -80,7 +89,15 @@ def test_claimable_exclusions(loaded, axis):
     facts, args = _retirement(loaded)
     del facts.ordinary["NotClaimable"]
     facts.ordinary["ClaimableStatusVerified"] = True
-    _blocked(loaded, facts, args | {"filer_claimable_as_dependent": True}, axis)
+    _blocked(
+        loaded,
+        facts,
+        args | {"filer_claimable_as_dependent": True},
+        axis,
+        "retirement.AgeRouteOnlyNoDisabilityCredit"
+        if axis == "social_security_benefits"
+        else axis,
+    )
 
 
 @pytest.mark.parametrize("axis", ["qualified_tips", "qualified_overtime"])
@@ -93,7 +110,7 @@ def test_wages_fully_allocated(loaded, axis, wages, tips, ot):
         loaded,
         dict(status="S", W=wages, taxable_interest="50000", tips=tips, overtime=ot),
     )
-    _blocked(loaded, facts, args, axis)
+    _blocked(loaded, facts, args, axis, "w2_income")
 
 
 @pytest.mark.parametrize(
@@ -110,7 +127,7 @@ def test_special_gains_fully_allocated(loaded, axis):
         in_sd18="4000",
         in_sd19="6000",
     )
-    _blocked(loaded, facts, args, axis)
+    _blocked(loaded, facts, args, axis, "long_term_capital_gains")
 
 
 def test_separate_without_eic_children(loaded):
@@ -178,7 +195,7 @@ def test_no_positive_qbi_needs_no_business_type(loaded, profit):
 
     assert tax(qbi_is_sstb=True) == tax(qbi_is_sstb=False) == tax()
     if not profit:
-        _blocked(loaded, facts, args, "self_employment_income")
+        _blocked(loaded, facts, args, "self_employment_income", "qbi_is_sstb")
     with pytest.raises(DevelopmentRefusalError) as err:
         tax(self_employment_income=1)
     assert err.value.field == "qbi_is_sstb"

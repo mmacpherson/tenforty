@@ -87,7 +87,7 @@ def test_ots_business_inputs_apply_the_form_8995a_phase_in(
         self_employment_income=100_000.0,
         taxable_interest=160_514.775,
         backend="ots",
-        **extra,
+        **({"qbi_is_sstb": False} | extra),
     )
 
     assert result.federal_taxable_income == pytest.approx(
@@ -115,7 +115,7 @@ def test_ots_above_range_uses_the_full_wage_limit_and_excludes_sstb(
         self_employment_income=250_000.0,
         long_term_capital_gains=60_000.0,
         backend="ots",
-        **extra,
+        **({"qbi_is_sstb": False} | extra),
     )
 
     assert result.federal_taxable_income == pytest.approx(

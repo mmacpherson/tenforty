@@ -148,6 +148,15 @@ Each appears in `result.assumptions` when it applies.
 | `schedule_1_income` | Ignored | Read with the required fact | PA taxes some of it, by source |
 | W-2 box 16, Schedule SP facts | Not accepted | `state_wages`, `spouse_eligibility_income`, `separated_from_spouse` | Graph-only state facts |
 
+## Outside the state total in 2024 and 2025
+
+With wages or business profits, check [local earned income tax](https://dced.pa.gov/local-government/local-income-tax-information/local-withholding-tax-faqs/)
+where you work and live. The state total excludes it. For 2025 it also
+excludes the [Working Pennsylvanians Tax Credit](https://www.pa.gov/agencies/revenue/resources/tax-types-and-information/personal-income-tax/working-pennsylvanians-tax-credit).
+The department calculates 10% of the federal earned income credit after you
+file both returns and claim the federal credit. A note flags a possible
+credit even when a parent has left the federal eligibility questions open.
+
 ## Known gaps
 
 - **Filer someone can claim as a dependent**: the state's own rule for

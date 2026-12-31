@@ -213,16 +213,15 @@ these inputs. These parts of it are not computed:
   line 13b applies, leaving it out can overstate the credit and understate
   total tax (a binding tax limit or another credit can absorb the
   difference).
-- **State retirement provisions.** State returns take this income as
-  federally taxed: no state's own Social Security, pension, IRA or
-  unemployment exclusion, subtraction, credit or different taxable amount is
-  applied, except that Ohio's retirement income credit applies when
-  `state_facts.OH(retirement_income=...)` is given, New York subtracts the federally taxable benefits
-  (IT-201 line 27) and Massachusetts, Mississippi and New Jersey have no
-  Social Security line. The untaxed part of a gross distribution never
-  reaches a state return. Each served state with an income tax records
-  `state.retirement_income.not_applied`; **state tax can be overstated or
-  understated, and state figures with retirement income are provisional**. New Jersey
+- **State retirement provisions.** The graphs for Arizona, California,
+  Illinois, Indiana, Maine, North Carolina, New York, Ohio, Oregon and
+  Virginia subtract federally taxable Social Security benefits. Federal
+  AGI tests still use the federal amount. Massachusetts, Mississippi and
+  New Jersey have no Social Security line. Ohio's retirement income credit
+  applies when `state_facts.OH(retirement_income=...)` is given.
+  Check `state.retirement_income.not_applied` for other state rules,
+  including pension and IRA exclusions. State tax can be overstated or
+  understated when these rules are omitted. New Jersey
   refuses positive taxable IRA or pension amounts, and Mississippi refuses
   unemployment compensation, which their returns would otherwise leave out.
   [State facts](state-facts.md) has the table.

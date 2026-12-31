@@ -108,11 +108,13 @@ def test_separated_parent():
         num_dependents=1,
     )
     s = POLK | dict(partner_senior=False)
-    with pytest.raises(DevelopmentRefusalError):
+    with pytest.raises(DevelopmentRefusalError) as refusal:
         evaluate_iowa(f, s)
+    assert refusal.value.field == "apart_last_six_months"
     written = s | dict(separation_agreement_or_decree=True)
-    with pytest.raises(DevelopmentRefusalError):
+    with pytest.raises(DevelopmentRefusalError) as refusal:
         evaluate_iowa(f, written)
+    assert refusal.value.field == "apart_last_six_months"
     a = evaluate_iowa(f, s | dict(apart_last_six_months=True))
     b = evaluate_iowa(f, written | dict(separate_homes_at_year_end=True))
     assert a["L25"] == b["L25"] > 0

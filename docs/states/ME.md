@@ -5,6 +5,13 @@ and the default, `backend="auto"`, sends these returns to graph. OTS has no Main
 in any year, so every `backend="ots"` Maine return is refused and there is no
 OTS result to compare.
 
+## Social Security benefits
+
+For `social_security_benefits`, the graph subtracts the amount included in
+federal adjusted gross income (Form 1040 line 6b) on Schedule 1S line 3.
+See the [2024 instructions](https://www3.maine.gov/revenue/sites/maine.gov.revenue/files/inline-files/24_Form%201040ME_Sch%201S_ff.pdf)
+and [2025 instructions](https://www3.maine.gov/revenue/sites/maine.gov.revenue/files/inline-files/25_1040me_sch_1s_fillable.pdf).
+
 ## Quick start
 
 This example estimates Maine income tax (1040ME line 24) for a full-year
@@ -253,9 +260,9 @@ Sizes are rough.
   [2024 Form 1040ME instructions](https://www.maine.gov/revenue/sites/maine.gov.revenue/files/inline-files/24_1040me_book_gen_instr.pdf);
   tenforty-s48h.93). Not computed; worth up to the Maine tax on the income
   taxed elsewhere.
-- **Pension income deduction** (Schedule 1S line 4; tenforty-s48h.124). No
-  input carries pension or IRA income (Form 1040 lines 4b and 5b), so none is
-  deducted. Up to $45,864 (2024) or $48,216 (2025) per person, less Social
+- **Pension income deduction** (Schedule 1S line 4; tenforty-s48h.124). The estimate
+  taxes federal lines 4b and 5b without this deduction. The worksheet needs
+  each person's eligible pension and total Social Security, taxable or not. Up to $45,864 (2024) or $48,216 (2025) per person, less Social
   Security received, worth up to about $3,280 or $3,450 of tax each; military
   retirement pay is fully deductible. A 2025 phase-out starts at federal AGI of
   $125,000 Single, $187,500 head of household, $250,000 joint.

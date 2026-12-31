@@ -179,14 +179,20 @@ def test_only_confirmed_variants_can_use_the_lower_floor():
                     with pytest.raises(DevelopmentRefusalError) as err:
                         admit_and_prepare(loaded, replace(req, **{bucket: invalid}))
                     assert key in err.value.field
-        with pytest.raises(DevelopmentRefusalError):
+        with pytest.raises(DevelopmentRefusalError) as refusal:
             admit_and_prepare(loaded, replace(req, variant=None))
+        assert refusal.value.field == (
+            "confirmations.NoCredits"
+            if req.filing_status in ("Single", "Married/Joint")
+            else "variant"
+        )
         for owner, fields in req.variant_amounts.items():
             for key in fields:
                 broken = dict(req.variant_amounts)
                 broken[owner] = {k: v for k, v in fields.items() if k != key}
-                with pytest.raises(DevelopmentRefusalError):
+                with pytest.raises(DevelopmentRefusalError) as refusal:
                     admit_and_prepare(loaded, replace(req, variant_amounts=broken))
+                assert refusal.value.field == f"variant_amounts.{owner}.{key}"
         if row["child_count"] != "0":
             for name, value in [
                 ("provisional_earned_income", Decimal("15000.01")),
@@ -196,10 +202,20 @@ def test_only_confirmed_variants_can_use_the_lower_floor():
             ]:
                 broken = dict(req.variant_amounts)
                 broken["return"] = dict(broken["return"], **{name: value})
-                with pytest.raises(DevelopmentRefusalError):
+                with pytest.raises(DevelopmentRefusalError) as refusal:
                     evaluate_development_lines(
                         loaded, replace(req, variant_amounts=broken)
                     )
+                assert (
+                    refusal.value.field
+                    == (
+                        {
+                            "provisional_earned_income": "refunds_L18a",
+                            "qualifying_children": "count_total",
+                            "supplied_limit": "us_form_8812_Mismatch",
+                        }[name]
+                    )
+                )
 
 
 def test_eic_lookup_matches_every_published_interval():

@@ -71,10 +71,11 @@ def test_investment_contract():
     req = _request(loaded, "Single", {"primary": {1: 75000, 5: 75000}}, 0, 0, 0)
     admit_and_prepare(loaded, req)
     for name in req.confirmations:
-        with pytest.raises(DevelopmentRefusalError):
+        with pytest.raises(DevelopmentRefusalError) as refusal:
             admit_and_prepare(
                 loaded, replace(req, confirmations={**req.confirmations, name: False})
             )
+        assert refusal.value.field == f"confirmations.{name}"
     for name in req.variant_amounts["return"]:
         rest = dict(req.variant_amounts["return"])
         del rest[name]
@@ -83,10 +84,11 @@ def test_investment_contract():
             {**rest, name: -1},
             {**rest, name: Decimal("0.01000000000000000000000000000001")},
         ):
-            with pytest.raises(DevelopmentRefusalError):
+            with pytest.raises(DevelopmentRefusalError) as refusal:
                 admit_and_prepare(
                     loaded, replace(req, variant_amounts={"return": amounts})
                 )
+            assert refusal.value.field == f"variant_amounts.return.{name}"
 
 
 @pytest.mark.parametrize("status", ["Single", "Married/Joint"])

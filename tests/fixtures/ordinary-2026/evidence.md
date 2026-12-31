@@ -43,10 +43,9 @@ lines. Signed phase-out differences and draft chart columns are diagnostic.
 
 Form 6251 lines 4–7 use [26 USC § 55(d)(2) and (4)(A)(ii)(IV)](https://www.law.cornell.edu/uscode/text/26/55)
 for the 50% substitution and Rev. Proc. 2025-32 for thresholds.
-**Provisional controls only.** Above $640,200 on a separate return the
-draft Form 6251 instructions p. 8 add half the excess up to $70,100.
-The five affected rows use PROV_ columns for the affected lines only.
-Private preparation refuses these returns. All 326 rows have zero AMT,
+The five separate returns above $640,200 use the original PROV_ cells.
+[Final instructions](../mfs-amt-2026/evidence.md) confirm the adjustment.
+All 326 rows have zero AMT,
 so this evidence cannot establish the positive-AMT path.
 
 ## Assertions by input
@@ -83,3 +82,16 @@ The 305 admitted rows also compare the scalar result to line 24a.
 | [p1040--dft.pdf](https://www.irs.gov/pub/irs-dft/p1040--dft.pdf) | 407bc35ab09aaf034689341d7469b9b082cd2ceaa652e38ca5874c1dd1c3f12e |
 | [p1040.pdf](https://www.irs.gov/pub/irs-pdf/p1040.pdf) | c2d2ddd8a3f7a6b4cf7d77b468ff69931e3ef134d855335580e61095b78fe0e9 |
 | [rp-25-32.pdf](https://www.irs.gov/pub/irs-drop/rp-25-32.pdf) | e9ada115fb43a4af5ea326ca91edd40ab0bf29b9be01d2c13d7b8fa96214635b |
+
+## Published rate schedule boundaries
+
+The line 16 tests use [Rev. Proc. 2025-32](https://www.irs.gov/pub/irs-drop/rp-25-32.pdf)
+retrieved 2026-12-30 UTC (SHA-256 in the source table above). The printed
+breakpoints, tax at the breakpoint and adjacent rates come from Table 1
+on page 10 for surviving spouses, Table 2 on pages 10–11 for heads of
+household and Table 4 on pages 11–12 for married separate filers. Page 18
+gives the standard deductions. Use wages equal to taxable income plus
+the deduction. Check line 16 in cents by applying the lower rate one
+dollar below each breakpoint and the higher rate one and a thousand
+dollars above. These are checks of the published schedule, with no
+whole-return tax or Medicare amount inferred from the implementation.

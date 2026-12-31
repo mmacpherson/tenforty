@@ -212,7 +212,7 @@ def test_autodiff_matches_finite_difference(filing_status, wrt, incomes):
     switches opening Tax Table rows at 5, 15 and 25). Kinks at the point itself
     are pinned directly in graph_autodiff_ties_test.py.
     """
-    case = dict(year=2024, filing_status=filing_status, **incomes)
+    case = dict(year=2024, filing_status=filing_status, qbi_is_sstb=False, **incomes)
     # Leave room for a symmetric step without pushing the input negative.
     case[wrt] = max(case[wrt], _STEP)
 
@@ -239,7 +239,7 @@ def test_marginal_rate_within_bounds(filing_status, wrt, incomes):
     # buys more refundable credit and the marginal rate can dip below zero.
     assume(sum(incomes.values()) >= 50_000.0)
 
-    case = dict(year=2024, filing_status=filing_status, **incomes)
+    case = dict(year=2024, filing_status=filing_status, qbi_is_sstb=False, **incomes)
 
     lower_bound = (
         _RECLASSIFICATION_FLOOR
@@ -477,6 +477,7 @@ def test_se_tax_gradient_tracks_wage_base_across_the_region(w2: float, coupled: 
         filing_status="Single",
         w2_income=w2,
         self_employment_income=_COUPLING_SE_INCOME,
+        qbi_is_sstb=False,
     )
     analytical = GraphBackend().gradient(
         TaxReturnInput(**case), "us_schedule_se_L10_se_tax", "w2_income"

@@ -52,7 +52,7 @@ caScheduleCA_2025 = form "ca_schedule_ca" 2025 $ do
 
   -- Line 20a: Social Security benefits (CA doesn't tax)
   -- Import from federal 1040 if available, or manual input
-  sSocSec <- keyInput "S20a" "ss_subtraction" "Social Security benefits (CA exempt)"
+  sSocSec <- keyInput "S20a" "ss_subtraction" "Social Security benefits (CA exempt). Exclude benefits already subtracted from federal Form 1040 line 6b."
 
   -- Line 21: CA lottery winnings (CA doesn't tax)
   sCALottery <- keyInput "S21" "ca_lottery" "California lottery winnings"

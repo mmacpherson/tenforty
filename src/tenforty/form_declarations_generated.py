@@ -8,7 +8,7 @@ DECLARATIONS_BY_YEAR = {
         r"""
 {
   "2024": {
-    "manifest_sha256": "42bfa2bcd05fa3b63e714ae039b4ec7c32399ebee39d64efe911381b92639ccf",
+    "manifest_sha256": "e24d61ccbb91051958dee195a8245262309a0d71bc0c6e7346c68f735472a15f",
     "forms": {
       "AZ": {
         "form": "az_140",
@@ -342,7 +342,7 @@ DECLARATIONS_BY_YEAR = {
             "whole_dollars": false
           },
           {
-            "description": "Schedule CA (540) Part I line 27, column B (subtractions from federal income), less the column B amounts tenforty enters itself from other inputs: the part of a positive schedule_1_income that is not taxable_other_income (a state tax refund, unemployment, California lottery winnings, Social Security), and the amount by which state_wages falls short of w2_income. Leave those out: they are already subtracted, and included here they would be subtracted twice, which tenforty cannot detect because this is one total. Everything else in column B belongs here, such as interest on U.S. obligations (U.S. savings bonds, Treasury bills, notes and bonds) inside taxable_interest (line 2, column B). California lottery winnings are not: they are inside schedule_1_income (federal Schedule 1 line 8b), so leave them out of taxable_other_income instead. Supplying this fact, 0 included, states that column B is complete, which ends the ca.schedule_ca.line_2.us_obligation_interest_taxed record. Signed: the form's rule moves a negative column B to Form 540 line 16 as a positive amount ('If column B is a negative number, transfer the amount as a positive number to Form 540, line 16'). Zero if absent.",
+            "description": "Schedule CA (540) Part I line 27, column B (subtractions from federal income), less the column B amounts tenforty enters itself from other inputs: federal Form 1040 line 6b, the part of a positive schedule_1_income that is not taxable_other_income (a state tax refund, unemployment, California lottery winnings, Social Security), and the amount by which state_wages falls short of w2_income. Leave those out: they are already subtracted, and included here they would be subtracted twice, which tenforty cannot detect because this is one total. Everything else in column B belongs here, such as interest on U.S. obligations (U.S. savings bonds, Treasury bills, notes and bonds) inside taxable_interest (line 2, column B). California lottery winnings are not: they are inside schedule_1_income (federal Schedule 1 line 8b), so leave them out of taxable_other_income instead. Supplying this fact, 0 included, states that column B is complete, which ends the ca.schedule_ca.line_2.us_obligation_interest_taxed record. Signed: the form's rule moves a negative column B to Form 540 line 16 as a positive amount ('If column B is a negative number, transfer the amount as a positive number to Form 540, line 16'). Zero if absent.",
             "field": "income_subtractions",
             "kind": "state",
             "node": "ca_540_ScheduleCaColumnB",
@@ -374,6 +374,41 @@ DECLARATIONS_BY_YEAR = {
               "Raw"
             ],
             "unit": "Dollars",
+            "whole_dollars": false
+          },
+          {
+            "description": "Set True when income_subtractions excludes the taxable benefits on federal Form 1040 line 6b. Required when you supply income_subtractions and positive social_security_benefits.",
+            "field": "income_subtractions_exclude_social_security",
+            "kind": "state",
+            "node": "ca_540_NetOfBenefits",
+            "policies": [
+              {
+                "absence": "zero",
+                "status": "Single"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Joint"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Sep"
+              },
+              {
+                "absence": "zero",
+                "status": "Head_of_House"
+              },
+              {
+                "absence": "zero",
+                "status": "Widow(er)"
+              }
+            ],
+            "source": "https://www.ftb.ca.gov/forms/2024/2024-540-ca-instructions.html",
+            "surfaces": [
+              "Python",
+              "Raw"
+            ],
+            "unit": "Bool",
             "whole_dollars": false
           },
           {
@@ -3502,7 +3537,7 @@ DECLARATIONS_BY_YEAR = {
     }
   },
   "2025": {
-    "manifest_sha256": "0c70b2e3674c89bb3c0212c06aee8c272443a11fa7aa6de00d59e41a96418a33",
+    "manifest_sha256": "c84a538adab9a88adaa7a98d6bf215dcf139903c3f6499cf4df562733cce5db4",
     "forms": {
       "AZ": {
         "form": "az_140",
@@ -3836,7 +3871,7 @@ DECLARATIONS_BY_YEAR = {
             "whole_dollars": false
           },
           {
-            "description": "Schedule CA (540) Part I line 27, column B (subtractions from federal income), less the column B amounts tenforty enters itself from other inputs: the part of a positive schedule_1_income that is not taxable_other_income (a state tax refund, unemployment, California lottery winnings, Social Security), and the amount by which state_wages falls short of w2_income. Leave those out: they are already subtracted, and included here they would be subtracted twice, which tenforty cannot detect because this is one total. Everything else in column B belongs here, such as interest on U.S. obligations (U.S. savings bonds, Treasury bills, notes and bonds) inside taxable_interest (line 2, column B). California lottery winnings are not: they are inside schedule_1_income (federal Schedule 1 line 8b), so leave them out of taxable_other_income instead. Supplying this fact, 0 included, states that column B is complete, which ends the ca.schedule_ca.line_2.us_obligation_interest_taxed record. Signed: the form's rule moves a negative column B to Form 540 line 16 as a positive amount ('If column B is a negative number, transfer the amount as a positive number to Form 540, line 16'). Zero if absent.",
+            "description": "Schedule CA (540) Part I line 27, column B (subtractions from federal income), less the column B amounts tenforty enters itself from other inputs: federal Form 1040 line 6b, the part of a positive schedule_1_income that is not taxable_other_income (a state tax refund, unemployment, California lottery winnings, Social Security), and the amount by which state_wages falls short of w2_income. Leave those out: they are already subtracted, and included here they would be subtracted twice, which tenforty cannot detect because this is one total. Everything else in column B belongs here, such as interest on U.S. obligations (U.S. savings bonds, Treasury bills, notes and bonds) inside taxable_interest (line 2, column B). California lottery winnings are not: they are inside schedule_1_income (federal Schedule 1 line 8b), so leave them out of taxable_other_income instead. Supplying this fact, 0 included, states that column B is complete, which ends the ca.schedule_ca.line_2.us_obligation_interest_taxed record. Signed: the form's rule moves a negative column B to Form 540 line 16 as a positive amount ('If column B is a negative number, transfer the amount as a positive number to Form 540, line 16'). Zero if absent.",
             "field": "income_subtractions",
             "kind": "state",
             "node": "ca_540_ScheduleCaColumnB",
@@ -3868,6 +3903,41 @@ DECLARATIONS_BY_YEAR = {
               "Raw"
             ],
             "unit": "Dollars",
+            "whole_dollars": false
+          },
+          {
+            "description": "Set True when income_subtractions excludes the taxable benefits on federal Form 1040 line 6b. Required when you supply income_subtractions and positive social_security_benefits.",
+            "field": "income_subtractions_exclude_social_security",
+            "kind": "state",
+            "node": "ca_540_NetOfBenefits",
+            "policies": [
+              {
+                "absence": "zero",
+                "status": "Single"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Joint"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Sep"
+              },
+              {
+                "absence": "zero",
+                "status": "Head_of_House"
+              },
+              {
+                "absence": "zero",
+                "status": "Widow(er)"
+              }
+            ],
+            "source": "https://www.ftb.ca.gov/forms/2025/2025-540-ca-instructions.html",
+            "surfaces": [
+              "Python",
+              "Raw"
+            ],
+            "unit": "Bool",
             "whole_dollars": false
           },
           {

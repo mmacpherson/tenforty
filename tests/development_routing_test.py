@@ -292,16 +292,23 @@ def test_living_answer(routes):
 
 
 def test_preserve_supplied_business_type(routes):
-    """2025 defaults the service flag. The private high-income route requires it."""
+    """Both years distinguish an omitted service flag from an explicit False."""
     facts = _facts(routes, 300000, business=True)
     args = dict(w2_income=300000, self_employment_income=5000, eitc_eligible=False)
     explicit = args | dict(qbi_is_sstb=False)
-    assert routes.scalar(facts, 2025, **args) == evaluate_return(2025, **explicit)
+    with pytest.raises(UnsupportedInputError, match="qbi_is_sstb"):
+        routes.scalar(facts, 2025, **args)
+    assert routes.scalar(facts, 2025, **explicit) == evaluate_return(2025, **explicit)
     with pytest.raises(DevelopmentRefusalError) as error:
         routes.scalar(facts, 2026, **args)
     assert error.value.field == "qbi_is_sstb"
     with pytest.raises(BatchRefusal) as batch:
-        routes.batch(facts, [2025, 2026], **args)
+        routes.batch(
+            facts,
+            [2025, 2026],
+            **(args | {"self_employment_income": [0, 5000]}),
+            mode="zip",
+        )
     assert (batch.value.row_index, batch.value.field) == (1, "qbi_is_sstb")
     frame = routes.batch(facts, [2025, 2026], **explicit)
     assert frame["qbi_is_sstb"].to_list() == [False, False]

@@ -4,6 +4,13 @@ Graph computes the Ohio IT 1040, with the Schedule of Business Income and part
 of the Schedule of Credits, for full-year residents in 2024 and 2025, and
 the default, `backend="auto"`, sends these returns to graph. OTS computes earlier years.
 
+## Social Security benefits
+
+For `social_security_benefits`, the graph subtracts the amount included in
+federal adjusted gross income (Form 1040 line 6b) on Schedule of Adjustments line 16.
+See the [2024 instructions](https://dam.assets.ohio.gov/image/upload/tax.ohio.gov/forms/ohio_individual/individual/2024/it1040-booklet.pdf)
+and [2025 instructions](https://dam.assets.ohio.gov/image/upload/tax.ohio.gov/forms/ohio_individual/individual/2025/it1040-booklet.pdf).
+
 ## Quick start
 
 Use this for a full-year Ohio resident who is not claimed as someone else's
@@ -157,6 +164,15 @@ dividends). Tax-exempt interest on OTS is reported as
   other Schedule of Credits lines (lump sum, child care, displaced worker and
   the rest), use tax, school district tax and payments are raw graph inputs
   only.
+
+## Outside the state total in 2024 and 2025
+
+Wages, business profits or Ohio taxable income can also leave local tax
+to pay. The result flags municipal and school district income taxes separately
+from the state calculation. Check the [Ohio Finder](https://thefinder.tax.ohio.gov/)
+for the addresses involved and the SD 100 filing rules on pages 56–57 of
+the [2024 booklet](https://dam.assets.ohio.gov/image/upload/tax.ohio.gov/forms/ohio_individual/individual/2024/it1040-booklet.pdf)
+or [2025 booklet](https://dam.assets.ohio.gov/image/upload/tax.ohio.gov/forms/ohio_individual/individual/2025/it1040-booklet.pdf).
 
 ## Known gaps
 

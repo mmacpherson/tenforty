@@ -658,13 +658,6 @@ SUBORDINATE_FORM_ENTRIES = [
 ]
 
 
-QBI_THRESHOLDS = {
-    2024: {"joint": 383_900.0, "other": 191_950.0},
-    2025: {"joint": 394_600.0, "other": 197_300.0},
-}
-"""Form 8995-A taxable income thresholds, by year and filing status kind."""
-
-
 REFUSED_RETURNS = {
     (OTSState.MI, year): (
         "OTS Michigan applies no personal exemption: tenforty's MI_1040 map "

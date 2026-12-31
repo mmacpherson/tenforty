@@ -524,20 +524,25 @@ applies it.
 
 ## Retirement income
 
-Social Security benefits, IRA distributions, pensions and unemployment
-compensation reach a state return as federally taxed. **State figures with
-retirement income are provisional:** tenforty has not researched each state's
-own exclusions, subtractions and credits for this income and applies none of
-them, except where the state return reads a federal line that already
-applies the rule. Each 2024-2025 state return with an income tax and a
-positive retirement or unemployment input records
-`state.retirement_income.not_applied` (see the table under
-[Reported assumptions](#reported-assumptions)).
+Enter Social Security once as `social_security_benefits`. The graph calculates
+the taxable part on federal line 6b. The states below that subtract it still
+use federal AGI for tests that call for the federal amount. For pension,
+IRA and unemployment amounts, check `state.retirement_income.not_applied`
+for provisions outside the calculation.
+
+California's `income_subtractions` excludes taxable benefits. With positive
+benefits, confirm this by setting `income_subtractions_exclude_social_security=True`
+when supplying the total. For rate and solve calls with benefits, vary
+`social_security_benefits`. The raw benefit lines in Arizona, Illinois,
+Maine, Oregon and Virginia overlap that input and are refused. The raw
+North Carolina and Ohio deduction totals must exclude these benefits,
+as must Indiana's other deductions. The graph already subtracts line 6b.
 
 | Class | States | What happens |
 |---|---|---|
-| Applies the rule from a federal line | NY (IT-201 line 27 subtracts Form 1040 line 6b); MA (Form 1 has no Social Security line; line 4 takes Form 1040 lines 4b and 5b) | Social Security needs no record; other inputs record it |
-| Starts from federal AGI or taxable income | AL, AR, AZ, CA, CO, CT, DC, DE, GA, HI, IA, ID, IL, IN, KS, KY, LA, MD, ME, MI, MN, MO, MT, NC, ND, NE, NM, OH, OK, OR, RI, SC, UT, VA, VT, WI, WV | The income is taxed as federally; the record says the state's provisions are not applied |
+| Subtracts federal line 6b | AZ, CA, IL, IN, ME, NC, NY, OH, OR, VA | No omission notice for Social Security. Other retirement income may still trigger one. |
+| Massachusetts | MA | Form 1 has no Social Security line. Retirement distributions have separate rules. |
+| Starts from federal AGI or taxable income | AL, AR, CO, CT, DC, DE, GA, HI, IA, ID, KS, KY, LA, MD, MI, MN, MO, MT, ND, NE, NM, OK, RI, SC, UT, VT, WI, WV | Check the notice for unmodeled exclusions. The 2025 Georgia and Iowa opt-in graphs have separate rules. |
 | Builds its own income | MS (no Social Security line; taxable IRA and pension amounts are left out as qualified retirement income, recorded because an early distribution is taxable; unemployment is refused); NJ (no Social Security line; taxable IRA and pension amounts are refused); PA (none of the four reaches the return) | Left-out income is refused where the state taxes it, recorded otherwise (value `not_included`) |
 | No individual income tax | AK, FL, NV, SD, TN, TX, WA, WY; NH (interest and dividends only) | Nothing to apply |
 
@@ -642,7 +647,7 @@ does not mean the return makes no assumptions.
 | `vt.in111.line_4.blind_standard_deduction_not_applied` | VT, 2024-2025, with `filer_blind`, or `spouse_blind` on a married return: the blind boxes of the Vermont standard deduction ($1,200 per federal box for 2024, $1,250 for 2025, IN-111 line 4) are not applied; Vermont tax can be overstated | graph (`not_applied`) | not yet an input |
 | `wi.form_1.line_15.blind_worker_transportation_credit_not_computed` | WI, 2024-2025, with `filer_blind`, or `spouse_blind` on a Married/Joint return: the blind worker transportation services credit (line 15) depends on transportation expenses tenforty has no input for, so it is not computed | graph (`not_computed`) | not yet an input |
 | `state.blindness.provision_not_researched` | A state return with a blind flag set where the state's blindness provisions were not researched. No served state-year carries it now; it remains for a state-year added without research. tenforty applies none of the state's own; the federal additional standard deduction reaches the state only through federal figures the state return reads | graph (`not_researched`) | not yet an input |
-| `state.retirement_income.not_applied` | A 2024-2025 return for a state with an income tax where `social_security_benefits`, `taxable_ira_distributions`, `taxable_pensions` or `unemployment_compensation` is positive and the state return does not apply its own rule from a federal line, or where `ira_distributions` or `pensions` exceeds its taxable amount (the untaxed part does not reach the state, which may tax some of it); the text names the inputs and says state tax may be overstated or understated. Not recorded for Social Security in NY (IT-201 line 27 subtracts line 6b), MA (Form 1 has no Social Security line) or NJ and MS (their returns build income without it). State figures with this record are provisional | OTS and graph (`federal_treatment`; `not_included` on graph MS, NJ and PA, which build their own income) | not yet an input |
+| `state.retirement_income.not_applied` | A 2024-2025 return for a state with an income tax where `social_security_benefits`, `taxable_ira_distributions`, `taxable_pensions` or `unemployment_compensation` is positive and the state return does not apply its own rule from a federal line, or where `ira_distributions` or `pensions` exceeds its taxable amount (the untaxed part does not reach the state, which may tax some of it); the text names the inputs and says state tax may be overstated or understated. Not recorded for Social Security in AZ, CA, IL, IN, ME, NC, NY, OH, OR and VA (the state graphs subtract federal line 6b), MA (Form 1 has no Social Security line) or NJ and MS (their returns build income without it). State figures with this record are provisional | OTS and graph (`federal_treatment`; `not_included` on graph MS, NJ and PA, which build their own income) | not yet an input |
 | `federal.retirement_distributions.no_additional_tax` | A 2024-2025 return with a positive `taxable_ira_distributions` or `taxable_pensions`: no 10% additional tax on early distributions (Form 5329) and no excise tax on a missed required minimum distribution is added | OTS and graph (`qualified`) | not yet an input |
 | `state.claimable_dependent.follows_federal_figure` | CO, IA, MT and SC (federal taxable income) and NM and UT (federal deduction), 2024-2025 graph, with `filer_claimable_as_dependent`, or `spouse_claimable_as_dependent` on a Married/Joint return: the state return takes the federal Standard Deduction Worksheet for Dependents through that figure; the state's own rule for a dependent filer was not researched and is not applied | graph (`follows_federal`) | not yet an input |
 | `state.claimable_dependent.provision_not_researched` | Every other taxing state return with a flag that counts, graph and OTS: whether the state has its own rule for a dependent filer (a reduced deduction, exemption or credit) was not researched, and none is applied. On the graph the text adds the federal figure that reaches MO and OR (federal income tax) or MA, MD, ME and VA (the federal itemize election) | OTS and graph (`not_researched`) | not yet an input |

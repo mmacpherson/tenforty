@@ -275,6 +275,13 @@ The tests: `tests/ots_nj_gains_business_test.py` and
 `tests/parity/backend_parity_test.py` (report 10), and
 `tests/parity/nj_retirement_exclusion_parity_test.py` (retirement exclusions).
 
+## Outside the state total in 2024 and 2025
+
+With dependents and New Jersey taxable income of $80,000 or less, the
+result flags the refundable credit for a child age five or younger unless you
+file separately. See NJ-1040 line 65 in the [2024 instructions](https://www.nj.gov/treasury/taxation/pdf/other_forms/tgi-ee/2024/1040i.pdf)
+and [2025 instructions](https://www.nj.gov/treasury/taxation/pdf/current/1040i.pdf).
+
 ## Known gaps
 
 - **Filer someone can claim as a dependent**: the state's own rule for

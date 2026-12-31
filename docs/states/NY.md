@@ -179,6 +179,14 @@ deduction, see [IT-201-I, pp. 33 and 36](https://www.tax.ny.gov/pdf/2025/inc/it2
   $213,793 at this AGI, or $12,828. That is $430 less than the OTS mapping
   produces without the dependents.
 
+## Outside the state total in 2024 and 2025
+
+The result flags the refundable Empire State child credit when dependents
+and income leave room for it. Check IT-201 line 63 and the qualifying child
+and income rules in [2024 IT-213-I](https://www.tax.ny.gov/forms/html-instructions/2024/it/it213i-2024.htm)
+and [2025 IT-213-I](https://www.tax.ny.gov/forms/html-instructions/2025/it/it213i-2025.htm).
+The estimate does not know each child's age.
+
 ## Known gaps
 
 - **Filer someone can claim as a dependent**: the state's own rule for

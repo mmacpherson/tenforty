@@ -67,7 +67,6 @@ REFERENCE_OTS: OtsCatalog = SHIPPED_OTS.extended(
             for entry in maps.NATURAL_FORM_ENTRIES
         },
         subordinate=build_subordinate_config(maps.SUBORDINATE_FORM_ENTRIES),
-        qbi_thresholds=maps.QBI_THRESHOLDS,
         refused_returns=maps.REFUSED_RETURNS,
     )
 )

@@ -88,34 +88,46 @@ def test_only_business_owner_consumes_social_security_base(owner, workers):
     for attr in ("confirmations", "spouse_confirmations"):
         flags = getattr(req, attr)
         for flag in flags:
-            with pytest.raises(DevelopmentRefusalError):
+            with pytest.raises(DevelopmentRefusalError) as refusal:
                 admit_and_prepare(
                     loaded,
                     replace(
                         req, **{attr: {k: v for k, v in flags.items() if k != flag}}
                     ),
                 )
+            assert refusal.value.field == f"{attr}.{flag}"
     for worker in workers:
         for key in (1, 3, 5):
             partial = {k: v for k, v in boxes[worker].items() if k != key}
-            with pytest.raises(DevelopmentRefusalError):
+            with pytest.raises(DevelopmentRefusalError) as refusal:
                 admit_and_prepare(
                     loaded, replace(req, w2_boxes=boxes | {worker: partial})
                 )
-        with pytest.raises(DevelopmentRefusalError):
+            assert refusal.value.field == f"w2_boxes.{worker}.{key}"
+        with pytest.raises(DevelopmentRefusalError) as refusal:
             admit_and_prepare(
                 loaded, replace(req, w2_boxes=boxes | {worker: boxes[worker] | {3: 0}})
             )
+        assert refusal.value.field == f"w2_boxes.{worker}.3"
     other = "spouse" if owner == "primary" else "primary"
     extra = {other: {"schedule_c_profit": 10000}}
-    for invalid in (
-        replace(req, variant=None),
-        replace(req, w2_boxes={}),
-        replace(req, variant_amounts=req.variant_amounts | extra),
-        replace(req, variant_amounts=extra | {"return": {"provisional_line_13b": 1}}),
+    for expected_field, invalid in (
+        ("confirmations.NoAdditionalDeductions", replace(req, variant=None)),
+        ("w2_boxes." + sorted(workers)[0], replace(req, w2_boxes={})),
+        (
+            f"variant_amounts.{other}",
+            replace(req, variant_amounts=req.variant_amounts | extra),
+        ),
+        (
+            f"variant_amounts.{owner}",
+            replace(
+                req, variant_amounts=extra | {"return": {"provisional_line_13b": 1}}
+            ),
+        ),
     ):
-        with pytest.raises(DevelopmentRefusalError):
+        with pytest.raises(DevelopmentRefusalError) as refusal:
             admit_and_prepare(loaded, invalid)
+        assert refusal.value.field == expected_field
     with pytest.raises(DevelopmentRefusalError) as err:
         evaluate_development_return(loaded, req)
     assert err.value.field == "se_scope_Mismatch"
@@ -127,7 +139,7 @@ def test_joint_box_bounds():
     req = _request(loaded, "primary", BOXES, 10000, 1)
     for amount in (Decimal("26819.99"), Decimal("300000.01"), Decimal("26820.001")):
         wage = max(amount, Decimal(30000))
-        with pytest.raises(DevelopmentRefusalError):
+        with pytest.raises(DevelopmentRefusalError) as refusal:
             admit_and_prepare(
                 loaded,
                 _request(
@@ -138,12 +150,18 @@ def test_joint_box_bounds():
                     1,
                 ),
             )
+        assert refusal.value.field == (
+            "w2_boxes.primary.1" if amount.as_tuple().exponent < -2 else "box1"
+        )
     for spouse in (
         {1: 60000, 3: 140000.01, 5: 140000.01},
         {1: 60000, 3: 59000, 5: 59000},
     ):
-        with pytest.raises(DevelopmentRefusalError):
+        with pytest.raises(DevelopmentRefusalError) as refusal:
             admit_and_prepare(loaded, replace(req, w2_boxes=BOXES | {"spouse": spouse}))
+        assert refusal.value.field == (
+            "box5" if spouse[5] > spouse[1] else "w2_boxes.spouse.5"
+        )
 
 
 def test_joint_se_manifest():
@@ -344,8 +362,15 @@ def test_two_business_ownership(workers):
                 del amounts[who]
             else:
                 amounts[who] = {"schedule_c_profit": bad}
-            with pytest.raises(DevelopmentRefusalError):
+            with pytest.raises(DevelopmentRefusalError) as refusal:
                 admit_and_prepare(loaded, replace(req, variant_amounts=amounts))
+            assert refusal.value.field == (
+                f"variant_amounts.{who}"
+                if bad is None
+                else f"us_schedule_1_{label}Business"
+                if bad == 0
+                else f"variant_amounts.{who}.schedule_c_profit"
+            )
     joint = next(
         h
         for h in loaded.coverage["households"]

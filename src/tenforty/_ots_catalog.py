@@ -35,8 +35,7 @@ class OtsCatalog:
 
     ``module_years`` names each compiled extension module and the years it
     holds. ``forms`` are the generated templates, ``natural`` and
-    ``subordinate`` tenforty's maps onto them, ``qbi_thresholds`` the Form
-    8995-A phase-in thresholds by year, and ``refused_returns`` the returns OTS
+    ``subordinate`` tenforty's maps onto them, and ``refused_returns`` the returns OTS
     covers but computes wrongly for every caller, with the reason each is
     refused.
     """
@@ -45,7 +44,6 @@ class OtsCatalog:
     forms: Mapping[tuple[int, str], OTSForm]
     natural: Mapping[tuple[int, str], NaturalFormMapping]
     subordinate: Mapping[int, list[SubordinateFormConfig]]
-    qbi_thresholds: Mapping[int, Mapping[str, float]] = field(default_factory=dict)
     refused_returns: Mapping[tuple[OTSState, int], str] = field(default_factory=dict)
 
     @property
@@ -69,7 +67,6 @@ class OtsCatalog:
             forms=_merged(self.forms, other.forms),
             natural=_merged(self.natural, other.natural),
             subordinate=_merged(self.subordinate, other.subordinate),
-            qbi_thresholds=_merged(self.qbi_thresholds, other.qbi_thresholds),
             refused_returns=_merged(self.refused_returns, other.refused_returns),
         )
 

@@ -44,6 +44,7 @@ ACTIVE_CASE = dict(
     filing_status="Single",
     w2_income=250_000.0,
     self_employment_income=100_000.0,
+    qbi_is_sstb=False,
     taxable_interest=80_000.0,
     long_term_capital_gains=50_000.0,
     ordinary_dividends=40_000.0,

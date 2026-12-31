@@ -257,7 +257,8 @@ def test_earned_income_credit_is_30_percent_of_the_federal_credit(year):
     expected = math.floor(federal * 0.30 + 0.5)
     assert without.state_total_tax - with_credit.state_total_tax == expected
     assert [a.id for a in with_credit.assumptions] == [
-        "federal.form_8959.line_1.w2_box_1_used_as_box_5"
+        "federal.form_8959.line_1.w2_box_1_used_as_box_5",
+        "oh.local_income_tax",
     ]
 
 
@@ -492,4 +493,6 @@ def test_ots_reports_what_it_leaves_out(year, status, inputs, expected):
     """OTS computes Ohio without these lines; each record says so."""
     result = _oh(year, status, backend="ots", **inputs)
     ohio = [record.id for record in result.assumptions if record.state == "OH"]
+    if year in (2024, 2025):
+        expected = [*expected, "oh.local_income_tax"]
     assert sorted(ohio) == sorted(expected)

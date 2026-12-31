@@ -97,7 +97,7 @@ it into your project. The Python guides work offline without any extra tools.
 | `filer_social_security_wages`, `spouse_social_security_wages` | float \| None | None | Keyword-only, with the pair above. Each spouse's own W-2 box 3 plus box 7 (Social Security wages and tips), which use up that spouse's Social Security wage base before their self-employment earnings (Schedule SE line 8a). Never inferred from `w2_income`: when `w2_income` is nonzero both are required (zero allowed), else `UnsupportedInputError` with code `required_fact`; with no wages an omitted one is 0. `w2_income` stays the household's box 1 |
 | `qbi_w2_wages`               | float                    | 0.0                 | W-2 wages paid by the QBI business or aggregation |
 | `qbi_ubia`                   | float                    | 0.0                 | UBIA of qualified property for that business or aggregation |
-| `qbi_is_sstb`                | bool                     | False               | Whether that business or aggregation is an SSTB |
+| `qbi_is_sstb`                | bool or None             | None                | Required for positive QBI above the Form 8995 threshold in 2024 and 2025. Pass False for a business that is not a specified service trade or business. |
 | `rental_income`              | float                    | 0.0                 |                                    |
 | `schedule_1_income`          | float                    | 0.0                 |                                    |
 | `itemized_deductions`        | float                    | 0.0                 | **Deprecated; use `federal_itemized`.** An aggregate whose AMT treatment it does not state, so each backend applies its shipped convention (reported in `assumptions`); see [Itemized deductions](itemized-deductions.md) |
@@ -220,6 +220,28 @@ which is the graph's planning sensitivity (see
 NJ, NY, OH, OR and VA at full precision; OTS prints its bracket to 0.1%, so
 the two can differ in the last digit (NY 6.85% is 6.9 on OTS).
 
+
+### Reading the 2024 and 2025 assumptions
+
+Each record identifies a convention or an omission that can matter for
+this household. In a batch the records are JSON strings in each row's
+`assumptions` list. In particular:
+
+- A positive childless earned income credit can coexist with the age-65
+  standard deduction. When everyone who could pass the credit's age test
+  has the age box checked, the result names the January 1 birth date that
+  satisfies both tests. Check [2024 Publication 596](https://www.irs.gov/pub/irs-prior/p596--2024.pdf)
+  or [2025 Publication 596](https://www.irs.gov/pub/irs-prior/p596--2025.pdf),
+  Rule 11. Pass `eitc_eligible=False` if nobody meets the test.
+- Enter Schedule D gains and losses after any applicable carryover. Include
+  qualified dividends in ordinary dividends. The result flags an increase
+  to the ordinary amount or an omitted breakdown that affects taxable dividends.
+- Enter rental and other losses after applicable limits. A separate record
+  explains how passive rent, active business income and qualified pensions
+  enter the net investment income tax calculation when classification matters.
+- Check the business's own wages and property basis when the Form 8995-A
+  limitation reduces the deduction. Enter qualifying amounts with
+  `qbi_w2_wages` and `qbi_ubia`. Explicit zeros settle those questions.
 
 ## Marginal rates and solving for an input
 
