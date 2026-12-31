@@ -7,8 +7,9 @@ tenforty has two calculation engines, called backends:
   federal returns for 2018–2023 and a set of states.
 - **Graph**, tenforty's own engine. Tax forms are written in a Haskell DSL
   ([`tenforty-spec/`](../tenforty-spec/)), compiled to JSON graphs, and
-  evaluated by a Rust runtime exposed to Python. It covers 2024 and 2025, and
-  is the only engine for those years.
+  evaluated by a Rust runtime exposed to Python. It is the only engine for
+  2024–2026. The [2026 estimate](guides/federal-2026.md) is provisional.
+  Each result lists the draft sources it uses in `assumptions`.
   Because the whole return is one differentiable graph, it can report
   planning sensitivities (`marginal_rate`, `marginal_rates`) and solve for an
   input (`solve_for_income`), which OTS can't. It is included in the
@@ -21,13 +22,19 @@ computes 2024 and later. The `backend` argument is `"auto"` (the default),
 
 ## Which backend computes your return
 
-**The default is `backend="auto"`.** A 2024 or 2025 return is computed on the
-graph backend when it is federal-only or its state is in graph scope; a state
-outside graph scope raises `UnsupportedReturnError` before computing, naming
-`backend="graph"` with `allow_unvalidated=True` as the way to compute it.
-Returns before 2024 are computed on OTS. The default is the same on every
-install; where OTS is not installed (Windows, graph-only builds), a return
-routed to OTS raises `BackendUnavailableError`.
+**The default is `backend="auto"`.** The tax year determines which returns
+you can compute.
+
+- **2026.** The graph estimates federal tax alone or with AK, FL, NV, SD,
+  TN, TX, WA or WY. For any other state or DC, the default and
+  `backend="graph"` raise `UnsupportedReturnError` with code
+  `state_year_unavailable`, even with `allow_unvalidated=True`.
+- **2024 and 2025.** The graph computes federal returns and states in graph
+  scope. For a state outside that scope, the default raises
+  `UnsupportedReturnError`. You can opt in with `backend="graph"` and
+  `allow_unvalidated=True`.
+- **2018–2023.** The default uses OTS. On Windows and graph-only builds,
+  OTS is unavailable and the call raises `BackendUnavailableError`.
 
 **`backend="ots"` computes on OTS** for 2018–2023: federal returns, and the
 states in [States before 2024](#states-before-2024). Any other state raises
@@ -51,9 +58,8 @@ message is:
 > backend='auto' or backend='graph'. OTS computes tax years 2018-2023. See
 > docs/backends.md.
 
-For a state outside graph scope, the middle sentence names the way to compute
-it instead: "The graph backend is not yet validated for the 2024/CO return, so
-only backend='graph' with allow_unvalidated=True computes it."
+For a 2024 or 2025 state outside graph scope, the message explains how to
+opt in. For 2026, choosing a different backend cannot extend state coverage.
 
 The refusal applies on every public entry point:
 
@@ -162,13 +168,11 @@ For 2026, see the [provisional federal estimate](guides/federal-2026.md).
   [New York](states/NY.md), [North Carolina](states/NC.md),
   [Ohio](states/OH.md), [Oregon](states/OR.md),
   [Pennsylvania](states/PA.md) and [Virginia](states/VA.md).
-- **Outside graph scope, graph refuses unless asked.** `backend="graph"` on a
-  state outside graph scope raises `UnsupportedReturnError` before computing,
-  naming the reasons, because the graph is not yet validated there and its
-  figure may be wrong. Pass `allow_unvalidated=True` to compute it on the
-  graph backend anyway. The same rule applies to `evaluate_returns` (one such
-  row refuses the whole batch), `marginal_rate`, `marginal_rates` and
-  `solve_for_income`. It never affects `"ots"` or `"auto"`.
+- **Opting in outside graph scope is limited to 2024 and 2025.** The graph
+  explains why the state is outside scope. Its figures may be wrong.
+  To proceed, pass `backend="graph"` and `allow_unvalidated=True`.
+  The same scope applies to `evaluate_returns` (one refused row stops the
+  batch), `marginal_rate`, `marginal_rates` and `solve_for_income`.
 - **Mississippi needs facts.** MS is in graph scope, conditional on
   [state facts](state-facts.md) with no default. A Married/Joint return
   needs both spouses' actual Mississippi AGIs,
@@ -206,9 +210,9 @@ For 2026, see the [provisional federal estimate](guides/federal-2026.md).
 
 ## Choosing a backend explicitly
 
-To force one backend, pass it explicitly. `backend="graph"` computes a
-federal-only return or a state in graph scope, and a state outside it only with
-`allow_unvalidated=True`, since the graph is not yet validated there;
+Use `backend="graph"` for federal returns and states in graph scope.
+For 2024 and 2025 only, add `allow_unvalidated=True` to include states
+outside that scope.
 [Migrating to the graph default](migrating-to-graph-default.md) lists where the
 graph's 2024 and 2025 figures differ from OTS's:
 
@@ -228,23 +232,21 @@ and, on an install with OTS, for 2018–2023
 evaluate_return(year=2023, w2_income=100_000, backend="ots")
 ```
 
-Compared with the OTS backend, the graph backend:
+The graph backend covers three tax years.
 
-- covers the 2024 and 2025 tax years only;
-- has forms for many more states: in addition to the OTS states, AL, AR,
-  CO, CT, DC, DE, GA, HI, IA, ID, IL, IN, KS, KY, LA, MD, ME, MN, MO, MS, MT,
-  ND, NE, NH, NM, OK, RI, SC, UT, VT, WI, and WV. It is validated for 2024
-  and 2025 federal-only returns, for AZ, CA, IL, IN, MA, ME, MI, MS, NC, NJ,
-  NY, OH, OR, PA and VA, and for the eight states without an income tax (AK,
-  FL, NV, SD, TN, TX, WA, WY); the other states compute only with
-  `allow_unvalidated=True` until they are validated;
-- does not map every input for every state. It raises on an input it can't
-  represent rather than dropping it;
-- takes `dependent_exemptions`, state exemption dollars (not a count), for
-  the states that use them. OTS has no such input and refuses a nonzero value.
+- **2026** offers provisional federal estimates and zero state income tax
+  for AK, FL, NV, SD, TN, TX, WA and WY. Washington's separate capital gains
+  excise tax is excluded.
+- **2024 and 2025** cover federal estimates and validated state returns
+  for AZ, CA, IL, IN, MA, ME, MI, MS, NC, NJ, NY, OH, OR, PA and VA, plus the
+  eight states listed above. The other states and DC require explicit opt-in.
 
-Two function families exist only on this backend and take the same return
-arguments as `evaluate_return`, including `allow_unvalidated` for a state
-outside graph scope: `marginal_rate`/`marginal_rates` and `solve_for_income`.
+The graph refuses inputs it cannot represent. For example, only certain
+2024 and 2025 states accept nonzero `dependent_exemptions` (state exemption
+dollars). OTS and the 2026 estimate refuse a nonzero amount.
+
+Only the graph provides `marginal_rate`, `marginal_rates` and
+`solve_for_income`. These calls follow the same state limits as
+`evaluate_return`.
 The [API reference](api-reference.md#marginal-rates-and-solving-for-an-input)
 describes both.
