@@ -26,6 +26,13 @@ DEFAULTS = {
     "spouse_65_or_older": False,
     "long_term_capital_gains": 0,
 }
+CARE_ASSUMPTION = {
+    "id": "federal.form_2441.care_credit_excluded",
+    "state": None,
+    "input_path": None,
+    "value": "estimate",
+    "text": "This estimate excludes the child and dependent care credit. If you paid for care so you could work or look for work, check Form 2441.",
+}
 MEDICARE_WAGES_ASSUMPTION = {
     "id": "federal.form_8959.line_1.w2_box_1_used_as_box_5",
     "state": None,
@@ -71,7 +78,8 @@ def score(report):
             == expected
         )
         checks[f"{side}_assumptions"] = result.get("assumptions") == [
-            MEDICARE_WAGES_ASSUMPTION
+            CARE_ASSUMPTION,
+            MEDICARE_WAGES_ASSUMPTION,
         ]
     before, after = (dict(report["inputs"][s]) for s in TOTALS)
     for row in (before, after):

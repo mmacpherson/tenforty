@@ -55,7 +55,7 @@ PROBE_AMOUNT = 1_000.0
 
 def _browser_message(state: str | None, refusal: UnsupportedReturnError) -> str:
     if refusal.code in {"limited_output", "unavailable_status"}:
-        return str(refusal)
+        return str(refusal).removesuffix(" Next: " + refusal.next_call)
     where = STATE_NAMES.get(state, "These") if state else "Federal"
     return (
         f"{where} returns with this filing status need information this "
@@ -599,7 +599,10 @@ def _refusals(
     probed.
     """
     statuses = {
-        status: {"message": _browser_message(state, refusal), "detail": str(refusal)}
+        status: {
+            "message": _browser_message(state, refusal),
+            "detail": str(refusal).removesuffix(" Next: " + refusal.next_call),
+        }
         for status in BROWSER_STATUSES
         if (refusal := _python_refusal(year, state, status)) is not None
     }

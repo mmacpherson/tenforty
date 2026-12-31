@@ -25,6 +25,7 @@ requires a connection.
 ```python
 import tenforty as tf
 
+print(tf.guide())
 print(tf.guide(year=2025))
 indiana = tf.guide(year=2025, state="IN")
 print(indiana.required_inputs)  # ('county_code',)
@@ -37,10 +38,13 @@ print(indiana.county_code("Tippecanoe County"))  # 79
 | 2025 | [Federal](guides/federal-2025.md) | [Indiana](guides/indiana-2025.md) |
 | 2024 | [Federal](guides/federal-2024.md) | [Indiana](guides/indiana-2024.md) |
 
-Calculation [coverage](backends.md) is broader. An unsupported return raises
-`UnsupportedReturnError`. A supported return without a guide raises `ValueError`.
+Print `tf.guide()` to list every year and the states it covers, including
+the opt-in states. Ask for `tf.guide(year=2025, state="OH")` or substitute
+any listed combination. Earlier years (2018–2023) require OpenTaxSolver.
+A state alone does not select a year. An unavailable combination raises
+`UnsupportedReturnError`. See [coverage](backends.md) for backend limits.
 
-`guide` returns a `TaxGuide`. Use `questions` to pair each `prompt` with its
+With a year, `guide` returns a `TaxGuide`. Use `questions` to pair each `prompt` with its
 `inputs`. A question with no `inputs` checks scope, such as the federal
 guide's first question, on residency. Federal names go to `evaluate_return`.
 Indiana names go inside `state_facts.IN(...)`. The lists `required_inputs`, `conditional_inputs` and
@@ -58,6 +62,24 @@ For Indiana, `county_codes` lists the 92 name and code pairs from CT-40.
 `county_code(name)` accepts either case and an optional “County” suffix.
 An unknown name raises `ValueError`. Confirm the January 1 county for each
 spouse and check the full-year residency limit before estimating.
+
+### Check a return
+
+Pass the same arguments to `check` and `evaluate_return`. A successful
+check includes the assumptions that the estimate makes. Otherwise, review
+each problem and check again. Some requirements only become clear after
+you answer earlier questions.
+
+```python
+import tenforty as tf
+
+inputs = dict(year=2025, state="IN", w2_income=50_000, num_dependents=1)
+review = tf.check(**inputs)
+for problem in review.problems:
+    print(problem.input, problem.code, problem.message, problem.how_to_fix)
+if review.ok:
+    print(review.assumptions)
+```
 
 ### Using an assistant
 

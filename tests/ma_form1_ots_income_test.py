@@ -182,7 +182,7 @@ def test_capital_gains_are_refused(year, name, gain):
         ots_reference.evaluate_return(
             backend="ots", year=year, state="MA", w2_income=7_000, **{name: gain}
         )
-    assert "tenforty-r91.14" in str(refusal.value)
+    assert "tenforty-" not in str(refusal.value)
 
 
 @pytest.mark.parametrize("year", [2024, 2025])

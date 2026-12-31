@@ -138,7 +138,7 @@ def test_the_refusal_names_the_problem_and_follows_graph_scope():
     assert "end the whole Python process" in messages[0]
     assert "a tenth of the tax" in messages[2]
     for case, message in zip(cases, messages, strict=True):
-        assert "tenforty-s48h.94" in message
+        assert "tenforty-" not in message
         names_graph = "backend='graph' computes it" in message
         assert names_graph is graph_state_in_scope(OTSState.NY, case["year"]), message
         if case["year"] < 2024:

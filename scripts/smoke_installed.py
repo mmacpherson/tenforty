@@ -76,6 +76,10 @@ def _check_guides() -> None:
     _require(
         "tf.guide(year=2025)" in help_text, "Package help omitted the offline guide"
     )
+    start = files(tenforty).joinpath("AGENTS_START_HERE.md")
+    _require(start.is_file(), "Missing AGENTS_START_HERE.md")
+    _require(tenforty.guide().states[2026], "Missing coverage index")
+    _require(not tenforty.check(year=2026, state="OH").ok, "Missing state refusal")
     skill = files(tenforty).joinpath(".agents/skills/tenforty/SKILL.md")
     _require(skill.is_file(), "Missing bundled tenforty skill")
     for year in (2024, 2025):

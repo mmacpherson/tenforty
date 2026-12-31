@@ -1,5 +1,18 @@
 # Error Handling
 
+Run `tf.check(**inputs)` to collect problems before estimating. For each
+problem, read `code`, `input`, `message` and `how_to_fix`. Check again after
+answering questions because a new answer may reveal another requirement.
+When `ok` is true, review `assumptions` before using the estimate.
+
+A return error’s `next_call` gives a guide call you can run with
+`import tenforty as tf`. If the year or state is unavailable, it points
+to the coverage list. Python’s ordinary error messages include this call.
+Pydantic validation errors keep their original type and structured errors.
+Their `str(error)` omits the call. Python 3.11 and later show it in a
+traceback note. On every supported version, use `error.next_call` or
+the problem’s `how_to_fix` in the check result.
+
 `tenforty` separates two kinds of error, and `on_error` governs only the
 second:
 

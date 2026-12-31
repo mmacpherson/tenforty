@@ -390,7 +390,7 @@ def test_graph_error_for_uncomputed_value_names_no_other_backend(
     message = str(refusal.value)
     assert "not yet computed by the graph backend" in message
     assert "backend='ots'" not in message
-    assert "no backend computes it yet (tenforty-example-pending)" in message
+    assert "no backend computes it yet" in message and "tenforty-" not in message
 
 
 @pytest.mark.requires_ots
@@ -456,7 +456,8 @@ def test_a_status_inapplicable_fact_refusal_names_its_path(year):
         )
     assert str(refusal.value) == (
         "state_facts.OH.spouses_both_have_qualifying_income applies only to "
-        "Married/Joint returns; no requested OH return has that filing status."
+        "Married/Joint returns; no requested OH return has that filing status. "
+        f'Next: tf.guide(year={year}, state="OH")'
     )
     assert refusal.value.code == "unsupported_input"
     assert refusal.value.identifier == f"state_facts.OH.{OH_FIELD}"
@@ -477,7 +478,7 @@ def test_a_year_inapplicable_fact_refusal_names_its_path():
         )
     assert str(refusal.value) == (
         "state_facts.OH.spouses_both_have_qualifying_income exists for "
-        "2024, 2025, not 2023."
+        "2024, 2025, not 2023. Next: tf.guide()"
     )
     assert refusal.value.code == "unsupported_input"
     assert refusal.value.identifier == f"state_facts.OH.{OH_FIELD}"
@@ -715,7 +716,7 @@ def test_ma_interest_reports_us_obligation_interest_as_taxed(backend):
     ).assumptions
     (record,) = [r for r in records if r.id == state_facts.MA_US_INTEREST_ID]
     assert record.value == "taxed"
-    assert "tenforty-s48h.91" in record.text
+    assert "tenforty-" not in record.text
 
 
 @pytest.mark.requires_ots

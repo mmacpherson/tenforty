@@ -41,6 +41,7 @@ from pydantic import (
 from .form_declarations_generated import DECLARATIONS_BY_YEAR
 from .form_manifest import FORMS_DIR, concept_fields, jurisdiction_form, manifest_for
 from .graph_scope import NO_INCOME_TAX_STATES, graph_state_in_scope
+from .guidance import public_text
 from .models import (
     Assumption,
     OTSFilingStatus,
@@ -129,7 +130,11 @@ def _fact_model(state: str, facts: dict[str, dict]) -> type[StateFacts]:
             constraints["ge"] = 0
         fields[name] = (
             annotation | None,
-            Field(default=None, description=fact["description"], **constraints),
+            Field(
+                default=None,
+                description=public_text(fact["description"]),
+                **constraints,
+            ),
         )
     validators = (
         {"_require_whole_dollars": field_validator(*whole)(_whole_dollar_entry)}
@@ -139,6 +144,8 @@ def _fact_model(state: str, facts: dict[str, dict]) -> type[StateFacts]:
     model = create_model(
         state,
         __base__=StateFacts,
+        __doc__=f"State inputs for {state}. Check tf.guide(year, '{state}') for requirements.\n\n"
+        + "\n".join(f"{k}: {public_text(v['description'])}" for k, v in facts.items()),
         __module__=__name__,
         __validators__=validators,
         **fields,
@@ -253,13 +260,13 @@ def _manifest_descriptor(
         convention=None,
         honoured_by=("graph",),
         required_by=("graph",) if required else (),
-        description=fact["description"],
-        source=fact["source"],
+        description=public_text(fact["description"]),
+        source=public_text(fact["source"]),
         required_statuses=None if required == statuses else required,
         required_when=tuple(
             RequiredCondition(
                 condition["id"],
-                condition["description"],
+                public_text(condition["description"]),
                 "graph",
                 condition["unless_standard"],
             )
@@ -2945,7 +2952,7 @@ def _state_retirement_text(
 
 
 def state_retirement_income_assumption(
-    row: FactRow, inputs: Mapping[str, object]
+    row: FactRow, inputs: Mapping[str, object], supplied: Mapping[str, object]
 ) -> Assumption | None:
     """Report retirement and unemployment income whose state treatment is not applied."""
     if not (row.state and row.year in (2024, 2025)):
@@ -2977,6 +2984,29 @@ def state_retirement_income_assumption(
     ]
     if not (taxed or untaxed_gross):
         return None
+    adjustment = {
+        "OH": "retirement_income",
+        "IL": "other_subtractions",
+        "MI": "subtractions",
+        "CA": "income_subtractions",
+    }.get(row.state)
+    if adjustment and supplied.get(adjustment) is not None:
+        if row.state == "OH":
+            taxed = [
+                name
+                for name in taxed
+                if name not in ("taxable_pensions", "taxable_ira_distributions")
+            ]
+            if not taxed and not untaxed_gross:
+                return None
+        else:
+            return Assumption(
+                id=STATE_RETIREMENT_INCOME_ID,
+                state=row.state,
+                input_path=None,
+                value="supplied_adjustment",
+                text=f"The {row.state} estimate uses your {adjustment} total. Include any allowed state retirement subtraction there. The estimate does not determine it separately.",
+            )
     value, text = _state_retirement_text(row.state, row.engine, taxed, untaxed_gross)
     return Assumption(
         id=STATE_RETIREMENT_INCOME_ID,
@@ -5072,7 +5102,12 @@ def recorded_assumptions(
                     state=row.state,
                     input_path=convention["input"] or None,
                     value=None,
-                    text=convention["message"],
+                    text=convention["message"].replace(
+                        "3.05% (2024) or 3% (2025)",
+                        "3.05% (2024)" if row.year == 2024 else "3% (2025)",
+                    )
+                    if row.state == "IN"
+                    else convention["message"],
                 )
             )
         for fact in form["facts"]:

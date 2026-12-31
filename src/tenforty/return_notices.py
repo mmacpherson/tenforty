@@ -86,6 +86,27 @@ def household_notices(
     year: int, status: str, values: Mapping, credit: float | None
 ) -> Iterator[Assumption]:
     """Describe the status and January 1 rules shared by all three years."""
+    if values["num_dependents"] and (
+        values["w2_income"] > 0
+        or any(
+            (values.get(k) or 0) > 0
+            for k in (
+                "self_employment_income",
+                "filer_self_employment_income",
+                "spouse_self_employment_income",
+            )
+        )
+    ):
+        yield _federal(
+            "form_2441.care_credit_excluded",
+            "This estimate excludes the child and dependent care credit. If you paid for care so you could work or look for work, check Form 2441.",
+        )
+    if values["rental_income"] > 0:
+        yield _federal(
+            "qbi.rental_profit_excluded",
+            "The qualified business income deduction excludes rental profit. If the rental qualifies as a trade or business, tax may be too high.",
+            "rental_income",
+        )
     if values["schedule_1_income"] > 0:
         yield _federal(
             "schedule_1.line_8z.no_passthrough_deduction",

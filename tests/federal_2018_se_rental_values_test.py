@@ -227,7 +227,7 @@ def test_self_employment_income_is_refused_before_2024(year, inputs, backend):
     with pytest.raises(UnsupportedInputError) as raised:
         tenforty.evaluate_return(year=year, backend=backend, **inputs)
     message = str(raised.value)
-    assert "tenforty-nt4h" in message
+    assert "tenforty-" not in message
     assert "cannot determine the Schedule SE and QBI amounts" in message
     assert "self_employment_income=50000.0" in message
     assert "backend='graph' covers 2024-2025 only" in message

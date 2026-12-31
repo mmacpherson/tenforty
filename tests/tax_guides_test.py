@@ -70,13 +70,13 @@ def test_run_guide_example(year, state):
     ("year", "state"),
     [(2023, None), (2025, "CA")],
 )
-def test_missing_guide_never_substitutes_another_year_or_jurisdiction(year, state):
-    """Only documented guides can be selected."""
-    with pytest.raises(ValueError, match="Guides cover"):
-        tf.guide(year=year, state=state)
+def test_guide_never_substitutes_another_year_or_jurisdiction(year, state):
+    """Each covered return has its own checklist."""
+    guide = tf.guide(year=year, state=state)
+    assert (guide.year, guide.state) == (year, state)
 
 
-@pytest.mark.parametrize(("year", "state"), [(2026, "IN"), (2023, "IN"), (2025, "CT")])
+@pytest.mark.parametrize(("year", "state"), [(2026, "IN"), (2023, "IN")])
 def test_unsupported_return_is_distinct_from_missing_guide(year, state):
     """An unsupported return gets the same refusal as the default route."""
     with pytest.raises(tf.UnsupportedReturnError):

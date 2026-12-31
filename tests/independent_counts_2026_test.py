@@ -160,7 +160,11 @@ def test_credit_populations(loaded, row):
     assert scalar.federal_child_tax_credit == expected["f1040_19"]
     assert scalar.total_tax == expected["f1040_24a"]
     if facts is None:
-        assert scalar.federal_earned_income_credit is None
+        # IRS EITC tables, 2026 maximum AGI. No eligibility answer can change it above the limit.
+        limit = 70244 if args["filing_status"] == "Married/Joint" else 62974
+        assert scalar.federal_earned_income_credit == (
+            0 if expected["f1040_11a"] >= limit else None
+        )
         variants = [r for r in ROWS if r["case_id"].startswith(row["case_id"] + "-R")]
         assert len(variants) == 2
         for variant in variants:

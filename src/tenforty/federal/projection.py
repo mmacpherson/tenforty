@@ -8,7 +8,7 @@ from functools import cache
 
 from pydantic import ValidationError
 
-from tenforty import core, return_notices, state_facts
+from tenforty import core, models, return_notices, state_facts
 from tenforty.errors import GraphDirectionalError
 from tenforty.federal import provisional
 from tenforty.federal.policy import RULES, SEPARATION_INPUTS, Estimate
@@ -210,6 +210,11 @@ def _point(*args, **kwargs):
     v, estimate, prepared = _prepare_projection(*args, **kwargs)
     loaded = _year()
     exact = _bound_runtime(loaded, prepared)
+    if estimate.eic is None and models.above_eic_limit(
+        2026, v["filing_status"], exact.eval("us_1040_L11a_agi")
+    ):
+        estimate.eic = False
+        prepared = replace(prepared, eic_ineligible=True)
     if estimate.route and estimate.eic is None and not v["schedule_1_income"]:
         count = v["num_eitc_children"]
 

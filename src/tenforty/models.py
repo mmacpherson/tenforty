@@ -32,6 +32,7 @@ from pydantic import (
 from pydantic_core import PydanticKnownError
 
 from . import _ots_form_models
+from .guidance import public_text
 
 try:
     from enum import StrEnum
@@ -286,8 +287,8 @@ class OTSBackendDeprecationWarning(FutureWarning):
 
 LEGACY_ITEMIZED_MESSAGE = (
     "itemized_deductions is deprecated and will be removed in the first release "
-    "after the NC, MD and ME itemized slices and the OTS AZ/CA/NY follow-ups "
-    "(tenforty-nuc6). It does not say how much of the amount the AMT allows, so "
+    "after the NC, MD and ME itemized slices and the OTS AZ/CA/NY follow-ups. "
+    "It does not say how much of the amount the AMT allows, so "
     "its AMT treatment is a backend convention, reported in result.assumptions. "
     "Pass federal_itemized=tenforty.FederalItemized(regular_tax=..., amt=...) "
     "instead; you must determine the amount the AMT allows yourself. "
@@ -1317,13 +1318,12 @@ class TaxReturnInput(BaseModel):
         description=(
             "Deprecated legacy escape hatch; avoid in new code. Its meaning depends "
             "on the state and the backend, and a nonzero value emits a "
-            "DeprecationWarning (tenforty-yu51). OTS CA: Schedule CA Part II "
+            "DeprecationWarning. OTS CA: Schedule CA Part II "
             "itemized-deduction addition (CA540_P2_Add_6). Graph CA refuses a nonzero "
             "value; California itemized deductions go in "
             "state_facts.CA(itemized_deductions=...). Graph AL: the Form 40 standard "
             "deduction amount (al_40_L12_std). Everywhere else OTS ignores it and "
-            "the graph refuses it. Named single-meaning inputs will replace it "
-            "(tenforty-tj2.1, tenforty-tj2.2)."
+            "the graph refuses it. Named single-meaning inputs will replace it."
         ),
     )
     incentive_stock_option_gains: float = Field(
@@ -2053,6 +2053,14 @@ def canonical_json(value: object) -> str:
     )
 
 
+# IRS EITC tables, three-or-more qualifying children, other and joint columns.
+# https://www.irs.gov/credits-deductions/individuals/earned-income-tax-credit/earned-income-and-earned-income-tax-credit-eitc-tables
+def above_eic_limit(year: int, status: str, agi: float) -> bool:
+    """Rule out every child count without assuming a count from dependents."""
+    limits = {2024: (59899, 66819), 2025: (61555, 68675), 2026: (62974, 70244)}
+    return agi >= limits[year][status == "Married/Joint"]
+
+
 class Assumption(BaseModel):
     """A convention that entered the selected engine's computation of a return.
 
@@ -2069,6 +2077,8 @@ class Assumption(BaseModel):
     input_path: str | None
     value: bool | int | FiniteFloat | str | None
     text: str
+
+    _public_wording = field_validator("text")(public_text)
 
     def to_json(self) -> str:
         """Canonical JSON of the complete record."""
@@ -2175,7 +2185,10 @@ class InterpretedTaxReturn(BaseModel):
     federal_taxable_income: float = 0.0
     federal_qbi_deduction: float = 0.0
     federal_amt: float = 0.0
-    federal_income_tax: float = 0.0
+    federal_income_tax: float = Field(
+        default=0.0,
+        description="Federal income tax after the child tax credit and other nonrefundable credits. Do not subtract the child credit again.",
+    )
     federal_se_tax: float = 0.0
     federal_niit: float = 0.0
     federal_additional_medicare_tax: float = 0.0
@@ -2204,7 +2217,10 @@ class InterpretedTaxReturn(BaseModel):
         description="Federal total tax after nonrefundable credits and before refundable credits and payments.",
     )
 
-    state_adjusted_gross_income: float = 0.0
+    state_adjusted_gross_income: float = Field(
+        default=0.0,
+        description="State income on the mapped return line. For Indiana this is IT-40 line 7 after exemptions.",
+    )
     state_taxable_income: float = 0.0
     state_total_tax: float = 0.0
     state_tax_bracket: float | None = None
@@ -2377,7 +2393,7 @@ def _ma_adjusted_gross_income(ots_lines: dict[str, Any]) -> float:
     Worksheet line 1 is Form 1 line 10 floored at zero (OTS computes it as
     ``ws[1] = NotLessThanZero(L[10])`` in every MA_1 year) and line 5 adds the
     Schedule B interest and dividends of Form 1 line 20, which line 21 taxes.
-    Gains are left out because the OTS map refuses them (tenforty-r91.14).
+    Gains are left out because the OTS map refuses them.
     Schedule Y deductions and exempt bank interest are zero for every input the
     MA_1 input map sets. OTS fills the worksheet only for the statuses eligible
     for No Tax Status, but prints lines 10 and 20 for all of them.

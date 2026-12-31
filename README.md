@@ -18,6 +18,11 @@ choose where your information goes, or open the browser calculator. There’s
 nothing to install for the calculator, and your figures stay on your device
 unless you share them.
 
+**Working with an assistant?** Ask it to start with `print(tf.guide())`,
+check your inputs with `tf.check(...)` and explain the assumptions in your
+result. The installed package includes `AGENTS_START_HERE.md`. You can
+also use `uvx library-skills` to find the optional skill.
+
 **Using Python?** Give `tenforty` a filing status and some income, and it
 estimates your federal and state tax. Give it lists of values, and it returns
 a table of what-if scenarios.
@@ -35,13 +40,16 @@ covers Windows, which computes 2024 through 2026, and building from source.
 
 ## Your first return
 
-See the [offline checklists][guides] for federal and Indiana inputs.
+See the [offline checklists][guides] for federal and state inputs.
 
 `evaluate_return` computes one return. Here is a married couple in California
 with two qualifying children and $100,000 of wages, for the 2025 tax year:
 
 ``` python
+import tenforty as tf
 from tenforty import evaluate_return
+
+print(tf.guide(year=2025, state="CA"))
 
 result = evaluate_return(
     year=2025,
@@ -51,6 +59,8 @@ result = evaluate_return(
     num_ctc_dependents=2,
     w2_income=100_000,
 )
+for assumption in result.assumptions:
+    print(assumption.text)
 result.federal_total_tax, result.state_total_tax, result.total_tax
 ```
 
@@ -83,13 +93,13 @@ in `result.assumptions`:
 
 <!-- readme-output: value -->
 ``` python
-['ca.form_540.line_46.renters_credit_not_claimed', 'ca.schedule_ca.line_1.federal_wages', 'federal.form_8959.line_1.w2_box_1_used_as_box_5']
+['ca.form_540.line_46.renters_credit_not_claimed', 'ca.schedule_ca.line_1.federal_wages', 'federal.form_2441.care_credit_excluded', 'federal.form_8959.line_1.w2_box_1_used_as_box_5']
 ```
 
 Each assumption's `text` explains the choice. Where `tenforty` accepts a
 different value, it tells you how to supply it. Here, California's renter's
 credit was not claimed, California wages were taken to equal federal wages,
-and W-2 box 5 Medicare wages were taken to equal box 1 for Form 8959. The
+the child and dependent care credit was left out, and W-2 box 5 Medicare wages were taken to equal box 1 for Form 8959. The
 [California page][ca] explains the state assumptions.
 
 

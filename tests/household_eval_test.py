@@ -52,16 +52,22 @@ def test_blind_interview_with_independent_key():
 
 @pytest.mark.requires_graph
 @pytest.mark.parametrize("side", ["before", "after"])
-def test_only_the_medicare_wages_assumption_is_accepted(side):
+def test_only_the_care_and_medicare_wages_assumptions_are_accepted(side):
     """Reject missing, duplicate or altered records independently on each side."""
     pair = {"before": BASE, "after": dict(BASE, long_term_capital_gains=12000)}
     report, _ = interview(json.dumps(pair))
     result = report["observed"][side]
     check = f"{side}_assumptions"
     assert score(report)[check]
-    (record,) = result.pop("assumptions")
+    care, record = result.pop("assumptions")
     assert not score(report)[check]
-    for invalid in ([], [record, record], [dict(record, value="unexpected")]):
+    for invalid in (
+        [],
+        [record],
+        [care],
+        [care, record, record],
+        [care, dict(record, value="unexpected")],
+    ):
         result["assumptions"] = invalid
         assert not score(report)[check]
 

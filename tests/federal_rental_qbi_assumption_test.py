@@ -34,7 +34,7 @@ def test_rental_return_reports_the_nonqualifying_assumption(year, backend):
     assert "p. 38" in record.text
     assert "backend='graph' covers 2024-2025" in record.text
     assert "may change the deduction and the tax" in record.text
-    assert "tenforty-iprv" in record.text
+    assert "tenforty-" not in record.text
     assert "over-taxed" not in record.text
 
 

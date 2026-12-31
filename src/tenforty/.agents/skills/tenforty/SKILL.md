@@ -9,8 +9,8 @@ description: Estimate US federal and state income tax or compare household scena
    runs and who can see the conversation. Request only relevant facts. Leave
    out identifying numbers, names and addresses.
 2. Read the installed version's checklist with `import tenforty as tf` and
-   `print(tf.guide(year=year))`. For a state, also try
-   `print(tf.guide(year=year, state=state))`. If a guide is missing, inspect
+   `print(tf.guide())`, then `print(tf.guide(year=year))`. For a state, use
+   `print(tf.guide(year=year, state=state))`. For details, inspect
    `help(tf.evaluate_return)` and `tf.state_facts.available(state, year)`.
    Respect unsupported returns. Never silently change the year or jurisdiction.
 3. Ask the relevant questions in ordinary language. Ask about residency first,
@@ -18,7 +18,8 @@ description: Estimate US federal and state income tax or compare household scena
    returns, so a nonresident, dual-status, part-year state or nonresident state
    return is outside scope. Check eligibility, defaults and scope before
    entering values. Distinguish missing facts from zero.
-   Show the household how its answers map to inputs. Flag unresolved facts.
+   Show the household how its answers map to inputs. Run `tf.check(**inputs)`
+   and resolve its problems before evaluating. Check again after each correction.
    Ask about the gaps in the guide's limitations that could apply to this
    household. A federal return with one is not refused. When one applies and
    is not already included through a documented workaround, say what the

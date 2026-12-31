@@ -279,7 +279,7 @@ def switch_on(monkeypatch):
 )
 def test_a_set_switch_refuses_public_state_planning(function, state, output, opt_in):
     """When set, every public planning function refuses; the opt-in does not lift it."""
-    with pytest.raises(UnsupportedReturnError, match=SWITCH_ID):
+    with pytest.raises(UnsupportedReturnError, match="not reliable"):
         function(**WITNESS, state=state, output=output, allow_unvalidated=opt_in)
 
 

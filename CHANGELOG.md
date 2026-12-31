@@ -12,6 +12,18 @@ are still drafts. Check `result.assumptions` for the sources your estimate uses.
   ask for `qbi_is_sstb`. Pass `True` if the business is a specified service
   trade or business and `False` otherwise.
 
+### Check coverage and inputs before estimating
+
+Print `tf.guide()` to choose a year and state. Run `tf.check(...)` with
+your return inputs to see problems together or review the assumptions
+behind a successful estimate. The installed package includes a short
+walkthrough in `AGENTS_START_HERE.md`.
+
+Above the highest applicable income limit, the graph reports zero federal
+earned income credit even without eligibility answers. New notices explain
+excluded rental and care deductions or credits. Retirement and Indiana
+interest notices now reflect the inputs and year selected.
+
 ### Added — provisional 2026 estimates and marginal rates in Python
 
 - Pass `year=2026` for a federal estimate. State estimates are available

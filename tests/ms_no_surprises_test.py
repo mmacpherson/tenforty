@@ -235,7 +235,7 @@ def test_us_obligation_interest_is_reported_only_where_tax_remains(year):
         )
         assert US_INTEREST in _ids(taxed)
         record = next(r for r in taxed.assumptions if r.id == US_INTEREST)
-        assert "tenforty-s48h.91" in record.text
+        assert "tenforty-" not in record.text
     untaxed = _ms(
         year,
         w2_income=10_000,

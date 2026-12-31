@@ -8,15 +8,19 @@ returns, are not computed.
 Start with the installed checklist. No connection is needed.
 
     import tenforty as tf
+    print(tf.guide())
     print(tf.guide(year=2025))
     print(tf.guide(year=2025, state="IN"))
 
-The guides cover federal and Indiana inputs for 2024 and 2025. See
+Use tf.state_facts for state inputs. Run tf.check(...) with the same
+arguments as tf.evaluate_return(...) to find problems and assumptions.
+See AGENTS_START_HERE.md in the package for a runnable example. See
 help(tf.evaluate_return) for a single estimate and help(tf.evaluate_returns)
 for comparisons. Review the assumptions returned with each estimate.
 """
 
 from . import state_facts  # noqa: F401
+from .checking import CheckResult, Problem, check  # noqa: F401
 from .core import (  # noqa: F401
     evaluate_return,
     evaluate_returns,

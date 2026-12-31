@@ -449,6 +449,8 @@ def test_independent_ms_returns(case, year, backend):
         )
         if claim.federal_earned_income_credit:
             expected.append("federal.schedule_eic.undetermined")
+    if dependents and agi > 0:
+        expected.append("federal.form_2441.care_credit_excluded")
     assert [a.id for a in result.assumptions] == sorted(expected)
 
 

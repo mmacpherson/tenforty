@@ -118,7 +118,7 @@ _MA_UNMAPPED_YEARS = range(2018, 2024)
 _MA_GAINS_REMEDY = (
     " OTS MA_1 has no Schedule D: Massachusetts gains need the Schedule B and D "
     "amounts and the No Tax Status test on them, which OTS does not compute "
-    "(its worksheet takes line 20 but no gain). Tracked in tenforty-r91.14."
+    "(its worksheet takes line 20 but no gain)."
 )
 
 OTS_STATE_INPUT_GAPS: tuple[StateInputGap, ...] = (
@@ -378,7 +378,7 @@ def require_ots_state_inputs(
             f"{gap.name}={value!r} is not yet mapped for {state.value} on OTS "
             f"({form_id} {year}). The state form uses it ({gap.form_line}), but "
             f"tenforty does not pass it to the {state.value} program, which would "
-            f"compute the state tax without it. Tracked in {gap.bead}.{gap.remedy}"
+            f"compute the state tax without it.{gap.remedy}"
         )
     for limit in OTS_STATE_DOMAIN_LIMITS:
         if limit.form_id != form_id or year not in limit.years:
@@ -387,5 +387,5 @@ def require_ots_state_inputs(
             raise UnsupportedInputError(
                 f"{limit.name}={natural_form_values.get(limit.name)!r} is outside "
                 f"what OTS computes for {state.value} ({form_id} {year}): "
-                f"{limit.reason}. Tracked in {limit.bead}."
+                f"{limit.reason}."
             )

@@ -58,6 +58,7 @@ from ..models import (
     TaxReturnInput,
     UnsupportedInputError,
     UnsupportedReturnError,
+    above_eic_limit,
     qbi_threshold,
     require_business_type,
     require_modeled_special_rate_gains,
@@ -1911,7 +1912,15 @@ class GraphBackend:
         _require_schedule_r_fact(tax_input, evaluator.eval(SCHEDULE_R_CREDIT_NODE))
 
         if not tax_input.eitc_determined and not _separate_credit_known_zero(tax_input):
-            result["federal_earned_income_credit"] = None
+            result["federal_earned_income_credit"] = (
+                0.0
+                if above_eic_limit(
+                    tax_input.year.value,
+                    tax_input.filing_status.value,
+                    result["federal_adjusted_gross_income"],
+                )
+                else None
+            )
 
         for field in _STATE_ZERO_FIELDS:
             result[field] = 0.0
@@ -2169,9 +2178,14 @@ class GraphBackend:
         final_results["federal_earned_income_credit"] = [
             credit
             if tax_input.eitc_determined or _separate_credit_known_zero(tax_input)
+            else 0.0
+            if above_eic_limit(tax_input.year.value, tax_input.filing_status.value, agi)
             else None
-            for credit, tax_input in zip(
-                final_results["federal_earned_income_credit"], tax_inputs, strict=True
+            for credit, tax_input, agi in zip(
+                final_results["federal_earned_income_credit"],
+                tax_inputs,
+                final_results["federal_adjusted_gross_income"],
+                strict=True,
             )
         ]
         final_results[FEDERAL_ITEMIZES] = [

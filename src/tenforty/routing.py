@@ -131,7 +131,6 @@ def _graph_remedy(year: int, state: OTSState | None) -> str:
 
 
 def _refuse_unvalidated(year: int, state: OTSState) -> UnsupportedReturnError:
-    reasons = ", ".join(exclusion_reasons(state, year))
     remedy = (
         f" Use backend='ots' for {year}/{state.value}, or pass"
         if ots_serves(year, state)
@@ -139,7 +138,7 @@ def _refuse_unvalidated(year: int, state: OTSState) -> UnsupportedReturnError:
     )
     return UnsupportedReturnError(
         f"The graph backend is not yet validated for the {state.value} {year} "
-        f"return ({reasons}), so backend='graph' refuses it rather than compute "
+        f"return, so backend='graph' refuses it rather than compute "
         f"a figure that may be wrong.{remedy} allow_unvalidated=True to compute "
         "it on the graph backend anyway."
     )
@@ -223,7 +222,7 @@ def _refuse(backend: str, year: int, state: OTSState | None) -> UnsupportedRetur
         )
         return UnsupportedReturnError(
             f"backend='auto' keeps the {state.value} {year} return off the graph "
-            f"backend, which is not yet validated for it ({', '.join(reasons)}), and "
+            f"backend, which is not yet validated for it, and "
             f"{other}. Use backend='graph' with "
             "allow_unvalidated=True to compute it on the graph backend anyway."
         )
@@ -282,7 +281,9 @@ def select_backend(
         return _ots_choice(tax_year, tax_state)
     if tax_year == 2026 and tax_state and not graph_covers(tax_year, tax_state):
         raise UnsupportedReturnError(
-            f"The 2026 state estimate is not yet available for {tax_state.value}.",
+            f"The 2026 state estimate is not yet available for {tax_state.value}. Available states: "
+            + ", ".join(sorted(s.value for s in NO_INCOME_TAX_STATES))
+            + ".",
             code="state_year_unavailable",
             identifier=tax_state.value,
             details={"year": tax_year},

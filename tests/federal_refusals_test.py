@@ -216,7 +216,7 @@ def test_released_validation(inputs):
                     assert caught.value.code == caught.value.errors()[0]["type"]
                     assert caught.value.details == {"row_index": 0}
                 else:
-                    assert not hasattr(caught.value, "code")
+                    assert caught.value.code == "invalid_input"
 
 
 @pytest.mark.parametrize(

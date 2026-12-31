@@ -684,7 +684,7 @@ def test_explicit_graph_selects_only_in_scope_returns(year, state):
 
     Out of scope, it refuses naming every exclusion reason and the opt-in.
     """
-    from tenforty.graph_scope import exclusion_reasons, graph_state_in_scope
+    from tenforty.graph_scope import graph_state_in_scope
 
     if graph_state_in_scope(state, year):
         assert routing.select_backend("graph", year, state) == "graph"
@@ -693,8 +693,7 @@ def test_explicit_graph_selects_only_in_scope_returns(year, state):
         routing.select_backend("graph", year, state)
     message = str(refusal.value)
     assert "allow_unvalidated=True" in message
-    for reason in exclusion_reasons(state, year):
-        assert reason in message
+    assert "not yet validated" in message and "tenforty-" not in message
 
 
 @pytest.mark.parametrize("on_error", ON_ERROR_POLICIES)
@@ -768,7 +767,7 @@ GRAPH_ONLY_FUNCTIONS = [
 @pytest.mark.parametrize("function", GRAPH_ONLY_FUNCTIONS)
 def test_graph_only_apis_refuse_unvalidated_states(function):
     """Autodiff and the solver apply the explicit-graph scope rule."""
-    with pytest.raises(UnsupportedReturnError, match=OUT_OF_SCOPE_2025_REASON):
+    with pytest.raises(UnsupportedReturnError, match="not yet validated"):
         function(year=2025, state=OUT_OF_SCOPE_2025, w2_income=50_000.0)
 
 

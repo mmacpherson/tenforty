@@ -443,7 +443,7 @@ def test_nonzero_input_on_a_missing_line_is_refused(
     message = str(raised.value)
     assert f"{name}=5000.0" in message
     assert str(year) in message
-    assert bead in message
+    assert bead not in message
     assert f"{name}=0" in message
     assert ots_calls == []
 

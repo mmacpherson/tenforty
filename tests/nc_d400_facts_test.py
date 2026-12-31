@@ -305,7 +305,7 @@ def test_ots_refuses_children_it_would_drop(year):
             year=year, state="NC", backend="ots", w2_income=50_000, num_dependents=1
         )
     assert "num_ctc_dependents=0" in str(refusal.value)
-    assert "tenforty-r91.12" in str(refusal.value)
+    assert "tenforty-" not in str(refusal.value)
     ots_reference.evaluate_return(
         year=year,
         state="NC",

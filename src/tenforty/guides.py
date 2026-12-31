@@ -3,8 +3,10 @@
 from dataclasses import dataclass
 
 from . import state_facts
-from .models import OTSFilingStatus
-from .routing import select_backend
+from .graph_scope import graph_state_in_scope
+from .guidance import public_text
+from .models import STATE_TO_FORM, OTSFilingStatus, OTSState
+from .routing import GRAPH_YEARS, OTS_YEARS, graph_covers, ots_serves, select_backend
 
 COVERAGE_URL = "https://github.com/mmacpherson/tenforty/blob/main/docs/coverage.md"
 
@@ -166,7 +168,9 @@ class TaxGuide:
         lines = [
             f"# {place} income tax for {self.year}",
             "",
-            self.summary,
+            self.summary
+            if self.year != 2026
+            else "Every 2026 estimate is provisional.",
             "",
             "## What to ask",
             "",
@@ -181,10 +185,14 @@ class TaxGuide:
             lines.append(
                 f"- {question.prompt} ({fields})" if fields else f"- {question.prompt}"
             )
+        if self.year == 2026:
+            lines.extend(["", self.summary])
         for heading, items in (
             ("Defaults to check", self.assumptions),
             ("What the estimate covers", self.limitations),
         ):
+            if not items:
+                continue
             lines.extend(["", f"## {heading}", ""])
             lines.extend(f"- {item}" for item in items)
         lines.extend(
@@ -196,7 +204,7 @@ class TaxGuide:
                 self.example,
                 "```",
                 "",
-                "## Official sources",
+                *(["## Official sources"] if self.sources else []),
                 "",
             ]
         )
@@ -272,7 +280,13 @@ def _federal(year: int) -> TaxGuide:
         ),
         Question(("filing_status",), f"How are you filing? Choose from {statuses}."),
         Question(
-            ("filer_65_or_older", "spouse_65_or_older"), "Who qualifies as 65 or older?"
+            ("filer_65_or_older", "spouse_65_or_older"),
+            (
+                "The age flags apply the senior deduction automatically where eligible. "
+                if year == 2025
+                else ""
+            )
+            + "Who qualifies as 65 or older?",
         ),
         Question(
             ("filer_blind", "spouse_blind"),
@@ -573,13 +587,220 @@ def _indiana(year: int) -> TaxGuide:
     )
 
 
-def guide(*, year: int, state: str | None = None) -> TaxGuide:
-    """Print or inspect an offline preparation checklist.
+@dataclass(frozen=True)
+class GuideIndex:
+    """Available state codes by year, separated by validation status."""
 
-    Use print(guide(year=2025, state="IN")) for Markdown. A missing guide
-    raises ValueError for a supported return. An unsupported return raises
-    UnsupportedReturnError, as in evaluate_return.
+    states: dict[int, tuple[str, ...]]
+    opt_in: dict[int, tuple[str, ...]]
+
+    def __str__(self):
+        """Show the supported returns and how to start an interview."""
+        lines = [
+            "# Choose a tax year and state",
+            "Federal estimates are available for each year below. The default is 2025. Every 2026 estimate is provisional.",
+            '2018-2023 require an installation with OpenTaxSolver. Opt-in states require `backend="graph"` and `allow_unvalidated=True` and may give incorrect results.',
+        ]
+        for year, codes in self.states.items():
+            lines.append(f"- **{year}** " + ", ".join(codes))
+            if self.opt_in[year]:
+                lines.append("  - Opt-in only — " + ", ".join(self.opt_in[year]))
+        lines.append(
+            'Next, call `tf.guide(year=2025)` for federal questions or `tf.guide(year=2025, state="OH")` for a state. Use your actual year and state. Then call `tf.check(...)` before estimating.'
+        )
+        return "\n".join(lines)
+
+
+def _index():
+    states, opt_in = {}, {}
+    for y in sorted(set(OTS_YEARS + GRAPH_YEARS)):
+        available, other = [], []
+        for code in OTSState:
+            if code == OTSState.NONE:
+                continue
+            if graph_covers(y, code):
+                (available if graph_state_in_scope(code, y) else other).append(
+                    code.value
+                )
+            elif ots_serves(y, code):
+                available.append(code.value)
+        states[y] = tuple(sorted(available))
+        opt_in[y] = tuple(sorted(other))
+    return GuideIndex(states, opt_in)
+
+
+_PENSIONS = {
+    "OH": "For the Ohio retirement income credit, pass the qualifying amount already in Ohio AGI as retirement_income. Include distributions received on account of retirement. Exclude Social Security and amounts already deducted. See Ohio Schedule of Credits, line 2.",
+    "IL": "Illinois subtracts qualifying federally taxed retirement income on IL-1040 line 5. To model it here, add the eligible pension or IRA amount to other_subtractions once. This is an estimate shortcut, not an instruction to put it on Schedule M. Social Security is already subtracted.",
+    "MI": "Work out the allowed retirement or pension deduction using Form 4884. Include it in subtractions with the rest of Schedule 1, following the exclusions below. Do not assume the entire pension qualifies.",
+}
+
+
+def _fact_question(fact, year):
+    from .form_manifest import concept_fields, jurisdiction_form
+
+    row = next(
+        (
+            f
+            for f in jurisdiction_form(year, fact.state)["facts"]
+            if f.get("field") == fact.name
+        ),
+        {},
+    )
+    kind = {
+        "number": "dollar amount",
+        "integer": "whole number",
+        "boolean": "True or False",
+    }.get(fact.value_type, fact.value_type)
+    constraints = dict(fact.constraints)
+    if constraints.get("multiple_of") == 1:
+        kind = "whole dollars"
+    if "ge" in constraints:
+        kind += f", at least {constraints['ge']}"
+    allowed = dict(fact.supported_values).get("graph")
+    if allowed is not None:
+        kind += ", allowed values " + ", ".join(map(str, allowed))
+    if fact.required_by:
+        when = (
+            "Required"
+            + (" for " + ", ".join(fact.required_statuses or fact.statuses))
+            + "."
+        )
+    elif fact.required_when:
+        when = " ".join(c.description for c in fact.required_when)
+    else:
+        when = ""
+    triggers = [
+        concept_fields(year)[concept][0]
+        for cond in row.get("required_when", ())
+        for concept in cond.get("concepts", ())
+    ]
+    if triggers:
+        when += " Check when nonzero: " + ", ".join(triggers) + "."
+    if fact.required_statuses is None:
+        when += " No default."
+    elif fact.name == "state_wages":
+        when += " Defaults to federal wages."
+    elif any(policy["absence"] == "zero" for policy in row.get("policies", ())):
+        when += (
+            " Defaults to zero when optional."
+            if kind != "True or False"
+            else " Defaults to False when optional."
+        )
+    elif fact.baselines:
+        when += (
+            " Default where applicable: "
+            + ", ".join(str(v) for v in dict.fromkeys(v for _, v in fact.baselines))
+            + "."
+        )
+    else:
+        when += (
+            " Otherwise omitted."
+            if when
+            else " Optional. Leave unset if it does not apply."
+        )
+    return Question(
+        (fact.name,),
+        public_text(
+            f"**{fact.name}** ({kind}). {fact.description} {when} Source — {fact.source}"
+        ),
+    )
+
+
+def _state_guide(year, state):
+    from .form_manifest import jurisdiction_form
+    from .ots_state_gaps import OTS_STATE_DOMAIN_LIMITS, OTS_STATE_INPUT_GAPS
+
+    facts = state_facts.available(state, year)
+    opt_in = year in GRAPH_YEARS and not graph_state_in_scope(state, year)
+    summary = (
+        f"Full-year residents. Start with tf.guide(year={year}) for federal inputs."
+    )
+    if opt_in:
+        summary = (
+            '**Unvalidated state estimate. Figures may be wrong. Pass backend="graph", allow_unvalidated=True only if you accept that risk.** '
+            + summary
+        )
+    if facts:
+        summary += f" Pass state_facts=tf.state_facts.{state}(...) with the fields below. An omitted fact can trigger a refusal. Run tf.check with the complete return."
+    else:
+        summary += " No separate state_facts fields are available."
+    limits = []
+    if year in GRAPH_YEARS:
+        form = jurisdiction_form(year, state) or {}
+        for entry in (
+            *form.get("rejections", ()),
+            *form.get("unavailable_statuses", ()),
+        ):
+            limits.append(public_text(entry["message"]))
+        if state in state_facts._STATE_RETIREMENT_REFUSALS:
+            names, reason = state_facts._STATE_RETIREMENT_REFUSALS[state]
+            limits.append(
+                "Positive amounts refused for " + ", ".join(names) + ". " + reason
+            )
+        if state in _PENSIONS:
+            summary += " " + _PENSIONS[state]
+    else:
+        for gap in (*OTS_STATE_INPUT_GAPS, *OTS_STATE_DOMAIN_LIMITS):
+            if year in gap.years and gap.form_id == STATE_TO_FORM.get(OTSState(state)):
+                limits.append(
+                    public_text(
+                        f"Check {gap.name} before filing. OTS may refuse it. "
+                        + (gap.form_line if hasattr(gap, "form_line") else gap.reason)
+                    )
+                )
+    required = tuple(
+        f.name
+        for f in facts
+        if f.required_statuses is None and len(f.statuses) == len(OTSFilingStatus)
+    )
+    conditional = tuple(
+        f.name
+        for f in facts
+        if f.name not in required
+        and (
+            f.required_by
+            or f.required_when
+            or f.name == "income_subtractions_exclude_social_security"
+        )
+    )
+    example = (
+        f'import tenforty as tf\n\nprint(tf.check(year={year}, state="{state}", w2_income=60000'
+        + (', backend="graph", allow_unvalidated=True' if opt_in else "")
+        + "))"
+    )
+    return TaxGuide(
+        year,
+        state,
+        summary,
+        tuple(_fact_question(f, year) for f in facts),
+        required,
+        conditional,
+        tuple(f.name for f in facts if f.name not in required + conditional),
+        ("Check result.assumptions for the choices used on this return.",),
+        tuple(limits),
+        example,
+        (),
+    )
+
+
+def guide(year: int | None = None, state: str | None = None) -> TaxGuide | GuideIndex:
+    """Return the offline coverage index or a checklist for a specific return.
+
+    Print tf.guide() to choose a year. Try tf.guide(2025, "OH") for state
+    inputs and tf.check(...) to review the facts before evaluating.
     """
+    import inspect
+
+    from .guidance import guidance
+
+    with guidance(inspect.signature(guide), (), dict(year=year, state=state)):
+        return _guide(year, state)
+
+
+def _guide(year, state):
+    if year is None and state is None:
+        return _index()
     if type(year) is not int or (
         state is not None and (not isinstance(state, str) or not state)
     ):
@@ -587,7 +808,12 @@ def guide(*, year: int, state: str | None = None) -> TaxGuide:
         if type(year) in (str, float, bool):
             message += f" Received year {year!r}."
         raise ValueError(message)
-    select_backend("auto", year, state)
+    select_backend(
+        "graph" if year in (2024, 2025) else "auto",
+        year,
+        state,
+        allow_unvalidated=year in (2024, 2025),
+    )
     if year == 2026:
         from .federal.policy import RULES
         from .federal.solve import _AXES, _OUTPUTS, GUIDANCE
@@ -642,7 +868,14 @@ def guide(*, year: int, state: str | None = None) -> TaxGuide:
                 for k in q.inputs
                 if k not in required + conditional
             ),
-            tuple(r.treatment for r in RULES.values()),
+            (
+                "Omitted income starts at zero. The filing status defaults to Single.",
+                "The age flags apply the senior deduction automatically where eligible.",
+                "Give the taxable part of each pension or IRA distribution, even if zero.",
+                "Check child counts and eligibility before relying on credits. An undetermined credit appears as None.",
+                "Report each spouse's business income separately on a joint return when both have businesses.",
+                "Read result.assumptions for the choices and draft instructions used.",
+            ),
             (
                 "federal_missing_fact — Missing fact the caller can supply. Pass the argument named by identifier.",
                 "federal_pending_guidance — Waiting on final official guidance. Changing the deduction election changes the return. Using Standard in place of itemizing can overstate tax.",
@@ -657,8 +890,36 @@ def guide(*, year: int, state: str | None = None) -> TaxGuide:
             _example(year, state),
             (("Form 1040", "https://www.irs.gov/forms-pubs/about-form-1040"),),
         )
-    if year not in _GUIDE_YEARS or state not in _GUIDE_TITLES:
-        raise ValueError(
-            "Guides cover federal (state=None) and Indiana (state='IN') for 2024 and 2025."
+    if year < 2024 and not state:
+        return TaxGuide(
+            year,
+            None,
+            "OpenTaxSolver federal estimate. Check that your installation includes OTS.",
+            (
+                Question(("filing_status",), "How are you filing?"),
+                Question(("w2_income",), "What are your wages?"),
+            ),
+            ("year",),
+            (),
+            ("filing_status", "w2_income"),
+            ("Omitted income defaults to zero.",),
+            (
+                "Check unsupported inputs with tf.check. Retirement distributions and Social Security are unavailable on this route.",
+            ),
+            _example(year, None),
+            (("Form 1040", f"https://www.irs.gov/pub/irs-prior/i1040gi--{year}.pdf"),),
         )
-    return _federal(year) if state is None else _indiana(year)
+    if state is None:
+        return _federal(year)
+    if state == "IN" and year in _GUIDE_YEARS:
+        from dataclasses import replace
+
+        indiana = _indiana(year)
+        general = _state_guide(year, state)
+        return replace(
+            indiana,
+            limitations=indiana.limitations
+            + general.limitations
+            + tuple(q.prompt for q in general.questions),
+        )
+    return _state_guide(year, state)

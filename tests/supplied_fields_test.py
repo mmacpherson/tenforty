@@ -261,7 +261,7 @@ def test_refused_calls_raise_pythons_own_type_error(
         inspect.unwrap(public)(*args, **kwargs)
     with pytest.raises(TypeError) as wrapped:
         public(*args, **kwargs)
-    assert str(wrapped.value) == str(native.value)
+    assert str(wrapped.value) == str(native.value) + " Next: " + wrapped.value.next_call
     assert str(wrapped.value).startswith(f"{public.__name__}()")
 
 

@@ -265,12 +265,12 @@ def test_a_nonzero_gap_input_is_refused(gap, year, backend):
         return
     message = str(refusal.value)
     if _refused_for_schedule_se_first(gap, year):
-        assert "tenforty-nt4h" in message
+        assert "tenforty-" not in message
         assert f"{gap.name}=" in message
         return
     assert f"{gap.name}=" in message
     assert f"for {_state(gap)} on OTS ({gap.form_id} {year})" in message
-    assert gap.bead in message
+    assert gap.bead not in message
     assert gap.form_line in message
 
 
@@ -381,7 +381,7 @@ def test_one_refused_row_refuses_the_whole_batch(monkeypatch, mode, backend):
         return real(*args, **kwargs)
 
     monkeypatch.setattr(core, "evaluate_natural_input_form", recording)
-    with pytest.raises(UnsupportedInputError, match=r"tenforty-r91\.14"):
+    with pytest.raises(UnsupportedInputError, match="long_term_capital_gains"):
         ots_reference.evaluate_returns(
             year=2023,
             state="MA",
@@ -448,7 +448,7 @@ def test_ots_michigan_is_refused(year, backend, on_error):
         )
     message = str(refusal.value)
     assert "OTS Michigan applies no personal exemption" in message
-    assert "tenforty-r91.10" in message
+    assert "tenforty-" not in message
     assert "backend='graph'" in message
 
 
