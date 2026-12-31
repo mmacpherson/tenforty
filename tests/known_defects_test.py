@@ -223,7 +223,11 @@ def test_graph_additional_medicare_includes_se_earnings():
 def test_ots_additional_medicare_fires_without_wages():
     """$300k SE profit, no wages: additional Medicare tax is $693.45, not $0."""
     r = evaluate_return(
-        year=2024, filing_status="Single", self_employment_income=300_000, backend="ots"
+        year=2024,
+        filing_status="Single",
+        self_employment_income=300_000,
+        qbi_is_sstb=False,
+        backend="ots",
     )
     assert r.federal_additional_medicare_tax == pytest.approx(693.45, abs=1.0)
 
