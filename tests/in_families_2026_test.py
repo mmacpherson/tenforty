@@ -85,6 +85,8 @@ def _request(row, *, alternative=False):
         rent=0,
         property_tax=0,
     )
+    if row["rd_main"].startswith("IN_QR") and not alternative:
+        state["parent_limit"] = 4400
     return federal, state
 
 

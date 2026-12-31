@@ -26,6 +26,12 @@
 
 ### Other changes
 
+- For opt-in 2025 Iowa returns, the deduction added back for the income
+  tests is limited to federal AGI, with no add-back for negative AGI.
+  Use `cap_deduction=False` to restore the full amount. For opt-in Georgia
+  returns, count age 62 or 65 on the day before a January 1 birthday.
+  The Georgia page explains how to compare the birthday reading.
+
 - On a flat output such as a tax bracket, income solving now searches for
   the lower edge on the branch it found. Credits can create other solutions.
 - For 2024 through 2026, check the assumptions for missing earned income

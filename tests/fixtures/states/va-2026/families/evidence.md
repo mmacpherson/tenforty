@@ -16,9 +16,7 @@ lines 23, 26, 27 and 28 with the corresponding `_sch_` cells. Payments
 other than the refundable credit are zero. The comparison covers the
 household return. A student's separate return is context for family income.
 
-The five grids contribute 59, 44, 24, 17 and 13 computed households.
-Four incompatible claims, seven missing answers and five disputed
-separate-spouse EIC allocations are tested as refusals. Each computed
+The separate-filer cases use the full filer share where eligible, conditional on no disqualifying spouse claims. Incompatible claims and missing facts are tested as refusals. Each computed
 case supplies its claim counts. Parent filing and age benefits on other
 returns are explicit scenario facts. The nonfiling parent's pension and
 the claimed student's wages enter family income even when excluded from

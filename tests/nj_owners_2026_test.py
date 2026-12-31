@@ -138,7 +138,26 @@ def test_mixed_owners(row):
             _evaluate(*_request(row))
         assert caught.value.field == expected
         return
-    _compare(row, _evaluate(*_request(row)), mixed)
+    federal, state = _request(row)
+    _compare(row, _evaluate(federal, state | dict(category_reading="S1")), mixed)
+    actual = _evaluate(federal, state)
+    if mixed:
+        assert "nj.worksheet_d.household_category_cap" in actual["readings"]
+    for key, suffix in {
+        "l28a": "28a",
+        "l28b": "28b",
+        "l29": "29",
+        "required": "file_required",
+        "l42": "42",
+        "l43": "43",
+        "wsD_1": "wd1",
+        "wsD_3": "wd3",
+    }.items():
+        value = row["s2_" + suffix]
+        if value:
+            assert actual[key] == float(Decimal(value)), key
+    if not row["s2_29"] or row["s2_29"] == row["L29"]:
+        _compare(row, actual, False)
 
 
 def _compare(row, actual, mixed):
@@ -160,7 +179,8 @@ def test_named_completions(row):
         if owner == "J" and item.startswith("bus"):
             # A single Schedule C cannot have joint ownership.
             continue
-        actual = _evaluate(*_request(row | {item + "_owner": owner}))
+        federal, state = _request(row | {item + "_owner": owner})
+        actual = _evaluate(federal, state | dict(category_reading="S1"))
         assert actual["l29_raw"] == float(Decimal(raw))
         _compare(row, actual, (int(row["age_A"]) >= 62) != (int(row["age_B"]) >= 62))
 
@@ -178,7 +198,8 @@ def test_contrasting_readings(variant):
             if primary and other and Decimal(primary) != Decimal(other):
                 differences["l" + line] = float(Decimal(other))
         if differences:
-            values = _evaluate(*_request(row))
+            federal, state = _request(row)
+            values = _evaluate(federal, state | dict(category_reading="S1"))
             for key, other in differences.items():
                 assert values[key] != other, (row["id"], key)
             contrasted.add(row["id"])
@@ -210,3 +231,28 @@ def test_invalid_dividend_split(value):
     with pytest.raises(DevelopmentRefusalError) as caught:
         _evaluate(federal, state)
     assert caught.value.field == "ordinary_dividends"
+
+
+def test_younger_spouse_loss_cancels_older_gain():
+    """Independent derivation, Form NJ-1040 Worksheet D line 9, see nj-2026.md."""
+    row = next(r for r in ROWS if r["id"] == "G3-CAP-PA-LB-3000")
+    f, s = _request(
+        row
+        | dict(
+            age_A="65",
+            age_B="58",
+            int1_amt="0",
+            div1_amt="0",
+            pension_A="0",
+            pension_B="40000",
+            wages_A="0",
+            wages_B="0",
+            cap1_proceeds="10000",
+            cap1_basis="0",
+            cap2_proceeds="0",
+            cap2_basis="10000",
+        )
+    )
+    f["filer_65_or_older"] = True
+    assert _evaluate(f, s)["l43"] == 578
+    assert _evaluate(f, s | dict(category_reading="S1"))["l43"] == 403

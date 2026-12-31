@@ -38,6 +38,9 @@ class GA(StateFacts):
     spouse_disabled: bool | None = None
     filer_turns_65_january_1: bool | None = None
     spouse_turns_65_january_1: bool | None = None
+    use_anniversary: bool | None = None
+    filer_turns_62_january_1: bool | None = None
+    spouse_turns_62_january_1: bool | None = None
     filer_investment_income: float | None = None
     filer_earned_income: float | None = None
     disabled_wages_gainful: bool | None = None

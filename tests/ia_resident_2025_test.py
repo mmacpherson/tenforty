@@ -113,6 +113,8 @@ def _request(r):
             s[key] = int(s[key])
         else:
             del s[key]
+    # Sets A and B derive line 1g with the full deduction for both spouses.
+    s["cap_deduction"] = False
     return f, s
 
 
@@ -220,8 +222,8 @@ def _senior(r, second=False, capped=False):
             partner_taxable=partner_line4,
             column_b=second,
         )
-    if capped:
-        s["cap_deduction"] = True
+    if not capped:
+        s["cap_deduction"] = False
     return f, s
 
 
@@ -287,11 +289,12 @@ def test_readings():
     """The result names both choices on either path."""
     f = dict(year=2025, w2_income=50000)
     s = dict(county=77, district=1737)
-    assert {"ia.round.by_line", "ia.addback.full"} <= {
+    assert {"ia.round.by_line", "ia.addback.capped"} <= {
         a.id for a in _run(f, s).assumptions
     }
-    assert {"ia.round.once", "ia.addback.capped"} <= {
-        a.id for a in _run(f, s | dict(round_once=True, cap_deduction=True)).assumptions
+    assert {"ia.round.once", "ia.addback.full"} <= {
+        a.id
+        for a in _run(f, s | dict(round_once=True, cap_deduction=False)).assumptions
     }
 
 

@@ -114,6 +114,8 @@ def _request(r):
             state_and_local_taxes=i("real_estate_taxes_paid")
             + i("state_income_taxes_paid"),
         )
+    # The grid derives both spouses with the full deduction.
+    s["addback"] = "IA_ADDBACK_FULL"
     return f, s
 
 

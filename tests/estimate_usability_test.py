@@ -107,6 +107,9 @@ def test_material_notices(year):
     text = business["federal.schedule_se.joint_one_schedule_se"]
     assert "understated" in text and "spouse_self_employment_income" in text
     assert any("K-1" in text for text in notes(50000, schedule_1_income=10000).values())
+    assert not any(
+        "K-1" in text for text in notes(50000, schedule_1_income=-10000).values()
+    )
 
 
 @pytest.mark.parametrize("year", [2024, 2025, 2026])

@@ -24,7 +24,7 @@ it40 = form "in_it40" 2026 $ do
   taxable <- keyInput "After2011" "acquired" "Ohio obligations acquired after December 31, 2011"
   rent <- keyInput "Rent" "rent" "Eligible principal residence rent"
   property <- keyInput "Property" "tax" "Eligible principal residence property tax"
-  first <- keyInput "FirstYear" "children" "First eligible year children also marked F on IN-DEP"
+  first <- keyInput "FirstYear" "children" "Children eligible for any taxpayer for the first time this year, marked F on IN-DEP"
   countyA <- keyInput "CountyA" "county" "Filer January 1 Indiana residence code"
   countyB <- keyInput "CountyB" "county" "Spouse January 1 Indiana residence code, or filer code for one column"
   allocatedA <- keyInput "AllocatedA" "allocated" "Filer share of bank interest, dividends, stock gains and taxable private distributions"

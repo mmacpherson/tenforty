@@ -89,7 +89,10 @@ iaIA1040_2025 = form "ia_ia1040" 2025 $ do
   bound "ia_textbooks" "BooksWithoutDependent" (IntegerLiteral 0) "Iowa K-12 expenses require a dependent."
   partner <- roundE <$> amount "PartnerIncome" "partner_income" "Other spouse's worksheet line 1g" mfs
   partnerTaxable <- roundE <$> amount "PartnerTaxable" "partner_taxable" "Other spouse's Iowa line 4" mfs
-  capped <- flag "CapDeduction" "cap_deduction" "Cap the deduction restored on 41-145 at federal AGI" allRows
+  capChoice <- flag "CapDeduction" "cap_deduction" "Limit the deduction add-back to nonnegative federal AGI (default). False restores the full deduction" allRows
+  supplied <- rawFactWithPolicies BoolUnit "CapGiven" "cap_deduction_supplied" allRows "Whether the add-back choice was supplied"
+  declare (FactPresence "cap_deduction" "CapGiven")
+  let capped = ifTrue supplied capChoice one
   columnB <- flag "ColumnB" "column_b" "Receive the remainder on worksheet 41-145 line 11" mfs
   once <- flag "Once" "round_once" "Round combined tax once instead of entering whole dollars on each line" allRows
   let agi = importForm us1040L11
@@ -102,7 +105,7 @@ iaIA1040_2025 = form "ia_ia1040" 2025 $ do
   base <- cell "L2" (roundE (agi .-. importForm us1040L14))
   changes <- cell "L3" (muni .-. sumOf [treasury, pension, roundE (importForm us1040L6b)])
   taxable <- keyOutput "L4" "ia_taxable_income" "Signed Iowa taxable income" (base .+. changes)
-  let addBack = ifPos capped (smallerOf deduction (roundE agi)) deduction
+  let addBack = ifPos capped (smallerOf deduction (max0 (roundE agi))) deduction
   income <- cell "Adjusted" (sumOf [taxable, addBack, enhanced])
   let combined = income .+. partner
       individual = ifPos single (ifPos senior (dollars 24000) (dollars 9000)) (dollars 9000)
@@ -162,11 +165,12 @@ iaIA1040_2025 = form "ia_ia1040" 2025 $ do
   _ <- cell "AssumeNoLoss" (ifPos separate (ifTrue hasIncome zero (yes exposure)) zero)
   reportedWhenLine "ia.41_145.no_partner_loss" "state_facts.IA.partner_income" "AssumeNoLoss" False "Iowa's alternate tax and low-income exemption are figured as if the other spouse did not have a loss. Supply partner_income and partner_taxable if they did."
   _ <- cell "Each" (one .-. once)
+  _ <- cell "Capped" capped
   _ <- cell "Full" (one .-. capped)
   reportedWhenLine "ia.round.by_line" "" "Each" False "Iowa enters whole dollars on each line (W1). Set round_once=True to round the tax total instead."
   reportedWhenLine "ia.round.once" "" "Once" False "Iowa rounds the tax and surtax total once (W2)."
   reportedWhenLine "ia.addback.full" "" "Full" False "IA_ADDBACK_FULL restores the full federal deduction on the income worksheets."
-  reportedWhenLine "ia.addback.capped" "" "CapDeduction" False "IA_ADDBACK_CAPPED limits the restored federal deduction to federal AGI."
+  reportedWhenLine "ia.addback.capped" "" "Capped" False "IA_ADDBACK_CAPPED limits the restored federal deduction to federal AGI, with no add-back for negative AGI. Use cap_deduction=False to restore the full deduction."
   -- IA 1040 step 6 follows the public line 20 total.
   _ <- cell "ReportCare" (ifGte taxable (dollars 90000) zero (yes dependents))
   _ <- cell "ReportEarned" (yes (importForm us1040L27))

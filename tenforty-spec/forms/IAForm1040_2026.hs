@@ -27,7 +27,7 @@ ia1040 = form "ia_1040" 2026 $ do
   pension <- amount "Retirement" "Eligible Iowa retirement subtraction"
   partner <- amount "PartnerIncome" "Separate spouse line 1g"
   partnerTaxable <- amount "PartnerTaxable" "Separate spouse line 4"
-  capped <- amount "CapDeduction" "Limit the line 1d add-back to line 1c"
+  capped <- amount "CapDeduction" "Limit the line 1d add-back to nonnegative line 1c"
   columnB <- amount "ColumnB" "This separate return receives the worksheet remainder"
   district <- amount "School" "Combined district and EMS percentage"
   books <- amount "Books" "Eligible K-12 purchases for one child"
@@ -37,7 +37,7 @@ ia1040 = form "ia_1040" 2026 $ do
   base <- cell "L2" (roundE (fed "us_1040" "L11a" .-. fed "us_1040" "L14"))
   changes <- cell "L3" (muni .-. sumOf [treasury, pension, roundE (fed "wages" "L6b")])
   taxable <- cell "L4" (base .+. changes)
-  let addBack = ifPos capped (smallerOf deduction (roundE (fed "us_1040" "L11a"))) deduction
+  let addBack = ifPos capped (smallerOf deduction (max0 (roundE (fed "us_1040" "L11a")))) deduction
   income <- cell "Adjusted" (sumOf [taxable, addBack, enhanced])
   let combined = income .+. partner
       individual = ifPos single (ifPos senior (dollars 24000) (dollars 9000)) (dollars 9000)
