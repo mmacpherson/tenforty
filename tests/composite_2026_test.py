@@ -170,6 +170,9 @@ def test_composite_return(row):
         return
     result = evaluate_return(**facts)
     if _amount(row, "f1040_12f"):
-        assert any(record.id == "preview.charity" for record in result.assumptions)
+        assert any(
+            record.id == "federal.form_1040.line_12f.no_charity"
+            for record in result.assumptions
+        )
     for field, amount in _expected(row):
         assert getattr(result, "federal_" + field) == float(amount), field

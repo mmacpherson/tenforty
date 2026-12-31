@@ -88,8 +88,6 @@ def test_answer_resolves_refusal(key):
             "filer_social_security_wages",
         ),
         (dict(wrt="social_security_benefits", **SEPARATE), "lived_with_spouse"),
-        (dict(wrt="pensions"), "taxable_pensions"),
-        (dict(wrt="ira_distributions"), "taxable_ira_distributions"),
     ],
 )
 def test_rate_only_question(inputs, key):

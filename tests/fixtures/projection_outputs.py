@@ -4,6 +4,7 @@ from bisect import bisect_left
 from fractions import Fraction
 from math import isfinite
 
+from tenforty import evaluate_return
 from tenforty.models import Assumption
 
 # Rev. Proc. 2025-32 sec. 4.01, Tables 1-4. The published upper endpoint
@@ -127,6 +128,17 @@ def check_outputs(result, cells, inputs):
         or inputs.get("num_eitc_children") is not None
     )
     absent = result.federal_earned_income_credit is None
+    # An unanswered question can also matter to a parent who didn't ask
+    # for the credit. Exercise the public claim route as a structural check.
+    if absent and not requested and inputs.get("num_dependents"):
+        claim = dict(inputs, eitc_eligible=True)
+        separate = inputs.get("filing_status") == "Married/Sep"
+        if separate:
+            claim["apart_last_six_months"] = True
+        requested = any(
+            evaluate_return(**claim, num_eitc_children=n).federal_earned_income_credit
+            for n in range(int(separate), min(inputs["num_dependents"], 3) + 1)
+        )
     assert sum(
         key.startswith("federal.form_1040.line_27a.")
         or key == "federal.schedule_eic.separate_parent"

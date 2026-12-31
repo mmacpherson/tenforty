@@ -255,7 +255,11 @@ def _material_notices(exact, point):
         # separate-filer adjustment. Test exposure on an isolated evaluator.
         probe = _bound_runtime(_year(), prepared)
         adjustment = (
-            prepared.node_inputs.get("us_form_6251_A2i", 0) + v["tax_exempt_interest"]
+            sum(
+                _cents(name, v[name])
+                for name in ("incentive_stock_option_gains", "tax_exempt_interest")
+            )
+            / 100
         )
         probe.set("us_form_6251_A2i", adjustment)
         if probe.eval("us_form_6251_A11") > 0:
@@ -263,7 +267,7 @@ def _material_notices(exact, point):
     if v["taxable_pensions"]:
         income = exact.eval("us_form_8960_L8_net")
         excess = exact.eval("us_form_8960_L15_excess")
-        if min(excess, income + v["taxable_pensions"]) > max(0, income):
+        if excess > max(0, income) and v["taxable_pensions"] > -income:
             yield return_notices.QUALIFIED_PENSION
     if (
         net_qbi > 0
