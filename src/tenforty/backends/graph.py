@@ -1409,6 +1409,24 @@ def _with_eic_facts(
 
 def omitted_state_eic_possible(tax_input: TaxReturnInput, credit: float | None) -> bool:
     """Screen a disclosure without changing any filed amount or eligibility fact."""
+    if tax_input.state == OTSState.IL and not credit:
+        # Schedule IL-E/EITC Step 4. The federal bar may be age or an ITIN.
+        route = tax_input.separate_eic_route
+        if route in ("barred", "no_child") or tax_input.claimable_as_dependent:
+            return False
+        if tax_input.num_eitc_children is not None:
+            counts = (tax_input.num_eitc_children,)
+        elif tax_input.eitc_eligible is True:
+            counts = range(int(route is not None), 4)
+        elif tax_input.num_dependents:
+            children = min(tax_input.num_dependents, 3)
+            counts = (children,) if route is not None else (0, children)
+        elif route is not None:
+            return False
+        else:
+            counts = (0,)
+        evaluator, _ = _input_runtime(tax_input)
+        return bool(_possible_eic(evaluator, tax_input, counts))
     if credit is None:
         separate = tax_input.separate_eic_route is not None
         if tax_input.eitc_eligible is True:
