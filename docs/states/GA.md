@@ -23,7 +23,7 @@ Under IT-511 pages 17 and 35, when federal AGI is below $20,000 an omitted claim
 
 ## Reading the result
 
-- `ga.retirement.day_before` follows general Georgia law for a January 1 birthday. O.C.G.A. § 48-7-27 uses age during any part of the year. See *Thomas v. Couch*, 171 Ga. 602, 606 and *In re A.P.S.*, 304 Ga. App. 513. We found no tax ruling. To compare the birthday reading (`ga.retirement.anniversary`), use `use_anniversary=True` with the applicable January 1 flag for either age. On joint returns use `spouse_turns_65_january_1`, `spouse_62_or_older` and `spouse_disabled` for the second adult.
+- `ga.retirement.day_before` follows general Georgia law for a January 1 birthday. O.C.G.A. § 48-7-27 uses age during any part of the year. See *Thomas v. Couch*, 171 Ga. 602, 606 and *In re A.P.S.*, 304 Ga. App. 513. We found no tax ruling. To compare the birthday reading (`ga.retirement.anniversary`), use `use_anniversary=True` with the applicable January 1 flag for either age. On joint returns use `spouse_turns_62_january_1`, `spouse_turns_65_january_1`, `spouse_62_or_older` and `spouse_disabled` for the second adult.
 - `ga.retirement.disabled_excluded` accepts the disability claim despite earnings. `ga.retirement.disabled_gainful` treats the earnings as gainful work.
 - `ga.schedule_a.salt` reports the line 12b tax limit and `ga.itemizer_credit_claimed_in_full` the line 19 claim up to the tax limit.
 - `ga.tax.half_dollar` identifies an exact half dollar on line 16.
