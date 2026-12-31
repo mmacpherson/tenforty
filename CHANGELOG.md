@@ -26,6 +26,15 @@
 
 ### Other changes
 
+- On a flat output such as a tax bracket, income solving now searches for
+  the lower edge on the branch it found. Credits can create other solutions.
+- For 2024 through 2026, check the assumptions for missing earned income
+  credit answers, a potential refundable child credit outside total tax,
+  and Schedule K-1 income without a business deduction. Detailed gross
+  IRA and pension rates name the taxable amounts to vary instead.
+- For 2026, row errors include a code and original batch position. Amounts
+  that differ from whole cents only by floating-point noise are accepted.
+
 - **Illinois 2024 and 2025.** A reminder to check the refundable state
   earned income credit can now appear even when the federal credit is
   zero or unknown. Illinois allows ITINs and covers childless filers

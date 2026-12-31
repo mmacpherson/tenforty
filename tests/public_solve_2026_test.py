@@ -71,7 +71,8 @@ def test_replay(state, monkeypatch):
         reply = tf.solve_for_income(forward.total_tax, with_assumptions=True, **args)
     assert reply.hit and reply.output_value == forward.total_tax
     assert reply.assumptions == forward.assumptions
-    assert calls[-2:] == [reply.value] * 2
+    assert calls[-1] == reply.value and reply.value in calls[:-1]
+    assert round(reply.value - 0.01, 2) in calls[:-1]
     assert tuple(calls) == reply.sampled
     with pytest.warns(tf.ProvisionalSolveWarning) as emitted:
         assert tf.solve_for_income(forward.total_tax, **args) == reply.value

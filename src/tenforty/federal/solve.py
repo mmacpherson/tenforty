@@ -45,7 +45,7 @@ GUIDANCE = (
     "Provisional 2026 solve under draft IRS instructions. Federal only or AK, FL, NV, SD, TN, TX, WA, WY. "
     "Vary one federal dollar input, holding other arguments fixed, for total_tax or a determined federal dollar field or bracket. "
     "Try the supplied cent first, then sample $0 through $2,097,152 within input constraints and bisect the first sampled crossing. If none appears, refine both sides of sampled peaks and troughs nearest the target. "
-    "Return the first hit found within 0.000001 of the public output. Credits can make tax fall and other solutions may exist. "
+    "For a hit within 0.000001, seek the lower edge of the same flat output on the sampled branch. Credits can make tax fall and other solutions may exist. "
     "Use on_step='closer' for the nearer output (lower income on ties). Below $100,000 of taxable income the Tax Table often skips targets. The default raises bracket_exhausted with both neighbours. "
     "Refused probes have no sign. Search each admissible side separately, up to 128 evaluations including replay. If no answer is found, report the first refusal. Use with_assumptions=True for records."
 )
@@ -65,7 +65,9 @@ class _Point:
 
 def _bounds(axis, facts):
     def cents(field):
-        raw = facts.get(field)
+        from .projection import _native_scalar
+
+        raw = _native_scalar(facts.get(field))
         amount = Fraction(str(0 if raw is None else raw)) * 100
         if amount.denominator != 1:
             raise ValueError(f"{field} must be in whole cents")
@@ -365,6 +367,25 @@ def solve(
                 details={**details, **first_error.details},
             ) from first_error
         raise GraphSolverError(reason, code=code, stage="solve", details=details)
+    if len(found) == 1:
+        # A refused trial bounds this segment, just like a different output.
+        # Preserve the first verified hit if the search exhausts its budget.
+        (hit,) = found
+        lower = low - 1
+        stride = 1
+        while hit.cents - lower > 1 and len(details["sampled"]) < _LIMIT - 2:
+            position = (
+                max(low, hit.cents - stride)
+                if lower == low - 1
+                else (lower + hit.cents) // 2
+            )
+            trial = probe(position)
+            if trial is None or trial.output != hit.output:
+                lower = position
+            else:
+                hit = trial
+                stride *= 2
+        found = (hit,)
     ends = tuple(evaluate(p.cents) for p in found)
     if ends != found:
         raise GraphSolverError(

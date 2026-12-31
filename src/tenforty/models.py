@@ -903,7 +903,7 @@ class TaxReturnInput(BaseModel):
     rental_income: float = Field(
         default=0.0,
         description=(
-            "Net rental, royalty, patent and copyright income or loss. OTS PA "
+            "Net rental, royalty, patent and copyright income or loss. Enter only losses allowed this year after passive loss limits (Form 8582). OTS PA "
             "enters it on PA-40 line 6: a line 6 loss is reported and offsets "
             "no other income, and on a joint return the household total is "
             "taken, so one spouse's loss is netted against the other's income, "
@@ -915,7 +915,7 @@ class TaxReturnInput(BaseModel):
     schedule_1_income: float = Field(
         default=0.0,
         description=(
-            "Other income (federal Schedule 1 line 8z). The PA graph requires "
+            "Other income (federal Schedule 1 line 8z). No input applies the qualified business income deduction to S corporation or partnership income on Schedule K-1. The PA graph requires "
             "state_facts.PA.taxable_other_income, the PA-taxable part, when "
             "this is nonzero: PA classifies such income by source "
             "(compensation, gambling and lottery winnings, or not taxable), "

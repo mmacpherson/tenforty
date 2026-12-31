@@ -2,7 +2,6 @@
 
 from collections.abc import Callable
 from dataclasses import dataclass, field
-from fractions import Fraction
 
 from tenforty import state_facts
 from tenforty.federal.runtime import DevelopmentRefusalError
@@ -133,7 +132,7 @@ RULES = {
         decided=True,
     ),
     "medicare": Rule(
-        "What are your total W-2 box 1 wages, and do your box 5 Medicare wages match?",
+        "What are your total W-2 box 1 wages? The estimate uses this total for box 5.",
         "Use household box 1 as total box 5. The model needs only their totals for Medicare tax.",
         "w2_income",
     ),
@@ -149,7 +148,7 @@ RULES = {
         "Leave line 28 undetermined. Do not estimate payroll withholding or a refund.",
     ),
     "deduction": Rule(
-        "Which deduction will you take, and who qualifies for the extra age or blindness amounts?",
+        "Which deduction will you take, and who qualifies for the extra age or blindness amounts? For 2026, age 65 or older means born before January 2, 1962.",
         "Auto compares deduction amounts and takes Standard on ties. Separate filers must choose Itemized if required. Otherwise assume Standard available. The estimate treats the age and blindness flags as qualifying boxes.",
         "standard_or_itemized filer_65_or_older spouse_65_or_older filer_blind spouse_blind",
         "SpouseNotItemizing SpouseNoGrossIncomeNotFilingNotClaimable",
@@ -172,7 +171,7 @@ RULES = {
         apply=_eic,
     ),
     "rent": Rule(
-        "How much allowed rental income or loss and other Schedule 1 income do you have?",
+        "How much net rent and other Schedule 1 income do you have? Enter only rental losses allowed this year after passive loss limits. No input applies the business deduction to S corporation or partnership income on Schedule K-1.",
         "Use allowed net passive rent with no investment expenses. Other income is outside investment income. Refuse potential excess business losses without the Form 461 classification.",
         "rental_income schedule_1_income",
         "PassiveRentAndNoInvestmentExpenses OtherIncomeIsNoninvestment SignedLine9Verified",
@@ -185,7 +184,7 @@ RULES = {
         departure=True,
     ),
     "business": Rule(
-        "Is the business a specified service trade or business, and what wages and property qualify for the business deduction?",
+        "Is the business a specified service trade or business (for example, health, law, accounting or consulting), and what wages and property qualify for the business deduction?",
         "Use domestic regular-method Schedule C with allowed losses, no carryovers and supplied expensed wages and qualified basis. Require explicit SSTB status for positive QBI above the income threshold. Report omitted business wages or property when zero limits the deduction. Refuse two businesses requiring 8995-A.",
         "qbi_is_sstb qbi_w2_wages qbi_ubia",
         "DomesticNonfarm RegularSEMethod LossesFullyAllowed NoOtherQBIOrCarryovers NoBusinessWagesOrUBIA VerifiedBusinessWagesAlreadyExpensed VerifiedQualifiedPropertyBasis NoQBIOrCarryovers AcceptDraft8995 AcceptDraft8995A",
@@ -211,7 +210,7 @@ RULES = {
         "UntaxedIRAIsRolloverOrBasis UntaxedPensionIsCodeCostRecovery QualifiedPlansOnly NoEarlyDistributionTax NoMissedDistributionTax NoPreRetirementDisabilityPension NoOtherScheduleRExclusions AgeRouteOnlyNoDisabilityCredit NoDisabilityOrNontaxableBenefits",
     ),
     "qualified": Rule(
-        "How much eligible tip income, overtime pay and vehicle loan interest do you have?",
+        "How much eligible tip income, overtime premium above regular pay and vehicle loan interest do you have? Include only the premium for overtime.",
         "Use qualified amounts only. Tips and overtime are included in wages.",
         "qualified_tips qualified_overtime vehicle_loan_interest",
         "AmountsEligibleAndFullyAllowed",
@@ -332,7 +331,7 @@ class Estimate:
                 state=None,
                 input_path="num_ctc_dependents",
                 value="all_dependents",
-                text=RULES["children"].treatment,
+                text=state_facts._CTC_QUALIFYING_CHILDREN_TEXT,
             )
         if values["taxable_ira_distributions"] or values["taxable_pensions"]:
             yield state_facts.RETIREMENT_DISTRIBUTIONS_ASSUMPTION
@@ -345,18 +344,16 @@ class Estimate:
                 text="Use the supplied final Schedule D lines 18 and 19 without refiguring the special components.",
             )
         if self.unsplit_joint:
-            profit = Fraction(str(values["filer_self_employment_income"]))
-            if (
-                profit * state_facts.SCHEDULE_SE_NET_EARNINGS_RATE
-                >= state_facts.SCHEDULE_SE_MINIMUM_NET_EARNINGS
-            ):
-                yield Assumption(
-                    id=state_facts.JOINT_SCHEDULE_SE_ID,
-                    state=None,
-                    input_path=None,
-                    value="one_spouse",
-                    text=RULES["owners"].treatment,
-                )
+            record = state_facts.joint_schedule_se_assumption(
+                state_facts.fact_row(2026, None, values["filing_status"], "graph"),
+                dict(
+                    values,
+                    self_employment_income=values["filer_self_employment_income"],
+                    filer_self_employment_income=None,
+                ),
+            )
+            if record:
+                yield record
         if self.business and net_qbi < 0:
             yield Assumption(
                 id=state_facts.QBI_LOSS_CARRYFORWARD_ID,
@@ -400,11 +397,7 @@ class Estimate:
         elif (
             self.eic is None
             and not self.route
-            and (
-                "possible_credit" in self.used
-                or values["eitc_eligible"]
-                or values["num_eitc_children"] is not None
-            )
+            and ("possible_credit" in self.used or values["eitc_eligible"])
         ):
             report("eic", self.missing_eic_fact(values), unknown=True)
         if (
@@ -521,7 +514,7 @@ DISCLOSURES = {
     ),
     "rent": (
         "federal.schedule_e.line_26.passive_rental",
-        "Rental income is passive, with losses already allowed and no additional investment expenses.",
+        "The estimate deducts rental losses in full. Passive loss limits can suspend losses until you have passive income or dispose of the property. Enter only losses allowed this year after applying Form 8582.",
     ),
     "other": (
         "federal.schedule_1.line_9.noninvestment",

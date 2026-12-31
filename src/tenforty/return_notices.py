@@ -1,10 +1,10 @@
 """Return-specific disclosures for the graph estimates."""
 
-from collections.abc import Iterator, Mapping
+from collections.abc import Iterable, Iterator, Mapping
 from functools import cached_property
 from math import ceil
 
-from .models import Assumption, TaxReturnInput, qbi_threshold
+from .models import Assumption, OTSState, TaxReturnInput, qbi_threshold
 
 
 class _Worksheets:
@@ -17,7 +17,11 @@ class _Worksheets:
     def evaluator(self):
         from .backends.graph import _input_runtime
 
-        return _input_runtime(self.tax_input)[0]
+        # Federal notice screens do not consume state facts. A second lowering
+        # can repeat side effects of state input preparation.
+        federal = self.tax_input.model_copy(update={"state": OTSState.NONE})
+        federal._state_facts = {}
+        return _input_runtime(federal)[0]
 
 
 def _federal(
@@ -60,10 +64,34 @@ def wage_limit_notice(omitted: list[str]) -> Assumption:
     )
 
 
+REFUNDABLE_CHILD = _federal(
+    "form_1040.line_28.refundable_credit_excluded",
+    "Part of the child tax credit may be refundable. Federal total tax excludes the additional child tax credit on Form 1040 line 28. Check Schedule 8812 before estimating a refund.",
+)
+
+
+def gross_rate_notices(axes: Iterable[str]) -> Iterator[Assumption]:
+    """Explain why moving gross alone leaves the taxable part fixed."""
+    axes = set(axes)
+    for gross in ("ira_distributions", "pensions"):
+        if gross in axes:
+            yield _federal(
+                f"rates.{gross}.gross_only",
+                f"The rate on {gross} moves only the gross amount. With the taxable amount fixed the federal tax change is zero. Use taxable_{gross} for an increase in taxable income.",
+                f"taxable_{gross}",
+            )
+
+
 def household_notices(
     year: int, status: str, values: Mapping, credit: float | None
 ) -> Iterator[Assumption]:
     """Describe the status and January 1 rules shared by all three years."""
+    if values["schedule_1_income"]:
+        yield _federal(
+            "schedule_1.line_8z.no_passthrough_deduction",
+            "If schedule_1_income includes S corporation or partnership income from Schedule K-1, no input applies the qualified business income deduction to it. Tax may be too high.",
+            "schedule_1_income",
+        )
     if not values["num_dependents"]:
         if status == "Head_of_House":
             yield _federal(
@@ -109,8 +137,17 @@ def _household(
         )
     yield from household_notices(t.year.value, status, vars(t), credit)
     if (
+        t.num_dependents
+        and t.num_ctc_dependents != 0
+        and worksheets.evaluator.eval("us_form_8812_L27_additional_ctc") > 0
+    ):
+        yield REFUNDABLE_CHILD
+    if (
         credit is None
-        and t.num_dependents
+        and (
+            t.num_dependents
+            or (t.separate_eic_route is None and not t.claimable_as_dependent)
+        )
         and t.missing_eic_fact
         and (t.separate_eic_route is None or not t.eic_answers_supplied)
     ):
@@ -123,6 +160,14 @@ def _household(
             else range(int(status == "Married/Sep"), min(3, t.num_dependents) + 1)
         )
         if _possible_eic(worksheets.evaluator, t, counts):
+            if t.separate_eic_route is not None:
+                yield _federal(
+                    "schedule_eic.separate_parent",
+                    f"The separate filer's earned income credit is undetermined. Supply {t.missing_eic_fact} to continue the eligibility test.",
+                    t.missing_eic_fact,
+                    "undetermined",
+                )
+                return
             yield _federal(
                 "schedule_eic.undetermined",
                 "The earned income credit could be positive. Supply eitc_eligible and num_eitc_children to determine it.",

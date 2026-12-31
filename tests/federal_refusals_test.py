@@ -212,7 +212,11 @@ def test_released_validation(inputs):
                 assert caught.value.code == "special_rate_gain_with_loss"
             else:
                 assert isinstance(caught.value, ValidationError)
-                assert not hasattr(caught.value, "code")
+                if year == 2026 and f is tf.evaluate_returns:
+                    assert caught.value.code == caught.value.errors()[0]["type"]
+                    assert caught.value.details == {"row_index": 0}
+                else:
+                    assert not hasattr(caught.value, "code")
 
 
 @pytest.mark.parametrize(

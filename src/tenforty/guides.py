@@ -645,7 +645,7 @@ def guide(*, year: int, state: str | None = None) -> TaxGuide:
             tuple(r.treatment for r in RULES.values()),
             (
                 "federal_missing_fact — Missing fact the caller can supply. Pass the argument named by identifier.",
-                "federal_pending_guidance — Waiting on final official guidance. A different election may avoid the affected calculation. For example, choose Standard if eligible to forgo itemizing.",
+                "federal_pending_guidance — Waiting on final official guidance. Changing the deduction election changes the return. Using Standard in place of itemizing can overstate tax.",
                 "federal_out_of_scope — Outside this estimate's scope. No additional fact resolves the refusal for the same return.",
                 "state_year_unavailable — The requested state estimate is not yet available. The identifier gives the state code.",
                 'A 2026 federal batch stops atomically. Each entry in error.details["refusals"] gives row_index, code and identifier in original order. In zip mode, fix or omit those positions across all input columns before retrying. Scalars and routing, validation and engine errors have no list.',

@@ -251,8 +251,10 @@ is the decision to admit the return.
 """
 
 
-def exclusion_reasons(state: OTSState | None, year: int) -> tuple[str, ...]:
+def exclusion_reasons(state: OTSState | str | None, year: int) -> tuple[str, ...]:
     """Why ``backend="auto"`` keeps this return off graph; empty when in scope."""
+    if isinstance(state, str):
+        state = OTSState(state)
     if state is None or state == OTSState.NONE or (state, year) in IN_SCOPE:
         return ()
     reasons = KNOWN_GRAPH_DEFECTS.get((state, year), ())
@@ -263,12 +265,14 @@ def exclusion_reasons(state: OTSState | None, year: int) -> tuple[str, ...]:
     return reasons
 
 
-def graph_state_in_scope(state: OTSState | None, year: int) -> bool:
+def graph_state_in_scope(state: OTSState | str | None, year: int) -> bool:
     """Whether ``backend="auto"`` may send this state's return to graph.
 
     A federal-only return (no state) is always in scope; a state return only by
     its entry in ``IN_SCOPE``.
     """
+    if isinstance(state, str):
+        state = OTSState(state)
     if state is None or state == OTSState.NONE:
         return True
     return (state, year) in IN_SCOPE

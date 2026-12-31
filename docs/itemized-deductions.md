@@ -16,6 +16,11 @@ tenforty.evaluate_return(
 
 ## What the two amounts mean
 
+For 2026, enter charitable gifts after the [0.5 percent floor](https://www.irs.gov/publications/p505) and any other
+applicable limits. For example, with a $100,000 contribution base, the
+first $500 of gifts does not count toward the itemized deduction. The
+estimate takes the deductible amount you supply.
+
 Both are amounts **you prepare**, already net of every federal floor, cap and
 limitation (the 7.5%-of-AGI medical floor, charitable percentage limits and so
 on). Both **exclude every tax** that `state_and_local_taxes` carries, the

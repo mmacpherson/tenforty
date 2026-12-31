@@ -437,7 +437,18 @@ def test_independent_ms_returns(case, year, backend):
     # At $50,000 a one-child credit is possible in 2025 or on a joint
     # return. Two qualifying children leave room in either year.
     if dependents >= 2 or (dependents and (year == 2025 or status == "J")):
-        expected.append("federal.schedule_eic.undetermined")
+        expected.append(
+            "federal.schedule_eic.separate_parent"
+            if status == "MFS"
+            else "federal.schedule_eic.undetermined"
+        )
+    elif status == "S" and not dependents:
+        # Pub. 596, EIC table, single, no qualifying children.
+        claim = evaluate_return(
+            year=year, w2_income=agi, eitc_eligible=True, num_eitc_children=0
+        )
+        if claim.federal_earned_income_credit:
+            expected.append("federal.schedule_eic.undetermined")
     assert [a.id for a in result.assumptions] == sorted(expected)
 
 

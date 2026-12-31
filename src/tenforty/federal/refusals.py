@@ -96,7 +96,7 @@ REFUSALS = {
     "us_schedule_a_Over": Refusal(
         PENDING,
         "standard_or_itemized",
-        "Income reaches the section 68 limit on itemized deductions. The 2026 reduction and its effect on alternative minimum tax are unresolved.",
+        "Income reaches the section 68 limit on itemized deductions. The 2026 reduction and its effect on alternative minimum tax are unresolved. Switching to Standard can overstate tax.",
     ),
     "filer_social_security_wages": Refusal(
         MISSING,
@@ -116,7 +116,7 @@ REFUSALS = {
     "qbi_is_sstb": Refusal(
         MISSING,
         "qbi_is_sstb",
-        "Specify whether the business is a specified service trade or business for Form 8995-A.",
+        "Specify whether the business is a specified service trade or business for Form 8995-A. Examples include health, law, accounting, consulting, financial services, performing arts and athletics.",
     ),
     "lived_with_spouse": Refusal(
         MISSING,

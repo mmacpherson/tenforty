@@ -1,5 +1,6 @@
 """Estimate public federal fields from scalar arguments, without household evidence."""
 
+import math
 import sys
 import warnings
 from dataclasses import replace
@@ -41,6 +42,7 @@ from tenforty.federal.runtime import (
 )
 from tenforty.federal.states import with_state
 from tenforty.models import (
+    FederalItemized,
     MarginalRateResult,
     MarginalRatesResult,
     ProvisionalRateWarning,
@@ -150,7 +152,11 @@ def _native_scalar(value):
         if isinstance(value, np.floating) and value.dtype.itemsize < 8:
             # Widening a float32 first adds binary noise to cent amounts.
             return float(str(value))
-        return value.item()
+        value = value.item()
+    if isinstance(value, float) and math.isfinite(value):
+        rounded = round(value, 2)
+        if abs(value - rounded) <= min(2 * math.ulp(value), 1e-8):
+            return rounded
     return value
 
 
@@ -159,6 +165,13 @@ def _prepare_projection(*args, **kwargs):
     supplied = set(bound.arguments)
     bound.apply_defaults()
     v = {key: _native_scalar(value) for key, value in bound.arguments.items()}
+    if isinstance(item := v["federal_itemized"], FederalItemized):
+        v["federal_itemized"] = item.model_copy(
+            update={
+                field: _native_scalar(getattr(item, field))
+                for field in ("regular_tax", "amt")
+            }
+        )
     if v["qbi_is_sstb"] is None:
         supplied.discard("qbi_is_sstb")
         v["qbi_is_sstb"] = False
@@ -213,16 +226,19 @@ def _point(*args, **kwargs):
             estimate.eic = False
             prepared = replace(prepared, eic_ineligible=True)
     if (
-        v["num_dependents"]
-        and estimate.eic is None
+        estimate.eic is None
+        and not v["filer_claimable_as_dependent"]
         and v["eitc_eligible"] is None
-        and v["num_eitc_children"] is None
     ):
-        for count in range(
-            min(3, v["num_dependents"]), 0 if estimate.route else -1, -1
-        ):
+        declared = v["num_eitc_children"]
+        counts = (
+            (declared,)
+            if declared is not None
+            else range(min(3, v["num_dependents"]), 0 if estimate.route else -1, -1)
+        )
+        for count in counts:
             probe = _bound_runtime(loaded, prepared)
-            probe.set("refunds_EICChildren", count)
+            probe.set("refunds_EICChildren", min(3, count))
             if probe.eval("refunds_BeforeBar"):
                 estimate.used.add("possible_credit")
                 break
@@ -246,6 +262,8 @@ def _material_notices(exact, point):
     yield from return_notices.household_notices(
         2026, v["filing_status"], v, result.federal_earned_income_credit
     )
+    if v["num_dependents"] and exact.eval("refunds_L28_actc") > 0:
+        yield return_notices.REFUNDABLE_CHILD
     if v["schedule_1_income"] < 0:
         yield return_notices.OTHER_LOSS
     if v["qualified_dividends"] > v["ordinary_dividends"]:
@@ -294,7 +312,15 @@ def _records(exact, point, directions):
     )
     return tuple(
         sorted(
-            (*records, *_material_notices(exact, point), *checks), key=lambda a: a.id
+            (
+                *records,
+                *_material_notices(exact, point),
+                *return_notices.gross_rate_notices(
+                    k for k in directions if len(directions) == 1 or v.get(k)
+                ),
+                *checks,
+            ),
+            key=lambda a: a.id,
         )
     )
 
@@ -482,13 +508,26 @@ def projected_rows(indexed_rows, supplied):
             with public_errors(index):
                 results[index] = _project(**scalar_arguments(row, supplied))
         except UnsupportedReturnError as error:
+            error.details["row_index"] = index
             if error.code not in (MISSING, PENDING, OUTSIDE):
+                if error.code is None:
+                    error.code = "unsupported_input"
+                error.args = (f"Row {index}: {error}",)
                 raise
             if first is None:
                 first = error
             refusals.append(
                 dict(row_index=index, code=error.code, identifier=error.identifier)
             )
+        except ValidationError as error:
+            raise core._indexed_validation(error, index) from error
+        except ValueError as error:
+            if hasattr(error, "stage"):
+                raise
+            error.args = (f"Row {index}: {error}",)
+            error.code = "invalid_input"
+            error.details = {"row_index": index}
+            raise
     if first is not None:
         first.details["refusals"] = refusals
         raise first

@@ -2926,6 +2926,18 @@ class GraphBackend:
             if not gives(tax_input, solution, chosen.output):
                 raise self._replay_mismatch(var, native=True)
         exact_output = public_target + residual
+        if step is None and solution > domain[0]:
+            # Narrow an exact plateau on this branch. Ordered positive
+            # binary64 encodings give adjacent endpoints even near zero.
+            def same_output(value):
+                try:
+                    return gives(tax_input, value, exact_output)
+                except GraphInputError as error:
+                    if error.code not in ("required_fact", "invariant_failed"):
+                        raise
+                    return False
+
+            solution = _plateau_start(solution, domain[0], same_output)
         if eic_open and step is None:
             require_eic_irrelevant(solution, exact_output, _about(solution))
         replay_input = rebuild(solution)
@@ -3040,9 +3052,51 @@ class GraphBackend:
     ) -> float:
         """Newton's method on float slopes, for axes the exact solve does not take."""
         evaluator, _ = self._create_evaluator(tax_input, exact=False)
-        return evaluator.solve_multi_output(
+        solution = evaluator.solve_multi_output(
             output_nodes, target, input_nodes, _float_guess(tax_input, var, target)
         )
+        if solution <= 0:
+            return solution
+
+        def amount(value):
+            for node in input_nodes:
+                evaluator.set(node, value)
+            return sum(evaluator.eval(node) for node in output_nodes)
+
+        found = amount(solution)
+        return _plateau_start(solution, 0.0, lambda value: amount(value) == found)
+
+
+def _plateau_start(hit: float, lower: float, matches: Callable[[float], bool]) -> float:
+    """Find the left edge of a sampled flat branch on the nonnegative float grid."""
+    previous = math.nextafter(hit, lower)
+    if not matches(previous):
+        return hit
+
+    def ordinal(value):
+        return struct.unpack(">Q", struct.pack(">d", value))[0]
+
+    def amount(bits):
+        return struct.unpack(">d", struct.pack(">Q", bits))[0]
+
+    # Expand locally before bisecting so a second solution across a trough
+    # is less likely to pull the search away from the branch we reached.
+    floor = ordinal(lower)
+    upper = ordinal(previous)
+    stride = 1
+    while upper > floor:
+        probe = max(floor, upper - stride)
+        if not matches(amount(probe)):
+            while upper - probe > 1:
+                mid = (probe + upper) // 2
+                if matches(amount(mid)):
+                    upper = mid
+                else:
+                    probe = mid
+            break
+        upper = probe
+        stride *= 4
+    return amount(upper)
 
 
 def _float_guess(tax_input: TaxReturnInput, var: str, target: float) -> float:

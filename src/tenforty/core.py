@@ -19,7 +19,7 @@ from typing import Any, Literal, ParamSpec, TypeVar
 
 import dotenv
 import polars as pl
-from pydantic import TypeAdapter
+from pydantic import TypeAdapter, ValidationError
 
 from . import state_facts as _facts
 from ._ots_extension import load_otslib
@@ -2663,7 +2663,8 @@ def evaluate_returns(
     entry has ``row_index`` (zero-based), ``code`` and ``identifier``. For
     example, in zip mode collect ``{r["row_index"] for r in
     error.details["refusals"]}`` and correct or omit those rows before
-    retrying. Routing and validation errors remain separate.
+    retrying. A 2026 row validation or routing error carries its own
+    code and zero-based details["row_index"] and stops the batch.
 
     Example:
     -------
@@ -2687,6 +2688,14 @@ def evaluate_returns(
     arguments = dict(locals())
     route = _choice_route(arguments.pop("backend"), arguments.pop("allow_unvalidated"))
     return _evaluate_returns(route, **arguments)
+
+
+def _indexed_validation(error: ValidationError, index: int) -> ValidationError:
+    errors = error.errors(include_url=False)
+    indexed = ValidationError.from_exception_data(f"Row {index}: {error.title}", errors)
+    indexed.code = errors[0]["type"]
+    indexed.details = {"row_index": index}
+    return indexed
 
 
 def _evaluate_returns(
@@ -2757,13 +2766,94 @@ def _evaluate_returns(
     def ensure_list(x):
         return x if isinstance(x, list) else [x]
 
-    FINITE_FLOAT_COLUMNS.validate_python(
-        {name: ensure_list(arguments[name]) for name in TAX_RETURN_FLOAT_FIELDS}
-    )
-    federal_itemized_values = [
-        _FEDERAL_ITEMIZED.validate_python(value)
-        for value in ensure_list(federal_itemized)
+    parameter_names = [
+        "year",
+        "state",
+        "filing_status",
+        "num_dependents",
+        "dependent_exemptions",
+        "standard_or_itemized",
+        "w2_income",
+        "taxable_interest",
+        "qualified_dividends",
+        "ordinary_dividends",
+        "short_term_capital_gains",
+        "long_term_capital_gains",
+        "self_employment_income",
+        "qbi_w2_wages",
+        "qbi_ubia",
+        "qbi_is_sstb",
+        "rental_income",
+        "schedule_1_income",
+        "itemized_deductions",
+        "state_adjustment",
+        "incentive_stock_option_gains",
+        "state_and_local_taxes",
+        "qualified_tips",
+        "qualified_overtime",
+        "vehicle_loan_interest",
+        "filer_65_or_older",
+        "spouse_65_or_older",
+        "filer_blind",
+        "spouse_blind",
+        "filer_self_employment_income",
+        "spouse_self_employment_income",
+        "filer_social_security_wages",
+        "spouse_social_security_wages",
+        "collectibles_gain",
+        "unrecaptured_section_1250_gain",
+        "filer_claimable_as_dependent",
+        "spouse_claimable_as_dependent",
+        "social_security_benefits",
+        "ira_distributions",
+        "taxable_ira_distributions",
+        "pensions",
+        "taxable_pensions",
+        "unemployment_compensation",
+        "apart_last_six_months",
+        "separation_agreement_or_decree",
+        "separate_homes_at_year_end",
+        "lived_with_spouse",
+        "num_ctc_dependents",
+        "tax_exempt_interest",
+        "num_eitc_children",
+        "eitc_eligible",
+        "federal_itemized",
     ]
+    years = [getattr(y, "value", y) for y in ensure_list(year)]
+
+    def locate_invalid_cell(error, column, index):
+        # The first occurrence of a bad cell in product order follows
+        # every combination of the axes to its right.
+        if (
+            not years
+            or years[
+                index if mode == "zip" and len(years) > 1 and index < len(years) else 0
+            ]
+            != 2026
+        ):
+            return
+        if mode == "cross":
+            index *= math.prod(
+                len(ensure_list(arguments[name]))
+                for name in parameter_names[parameter_names.index(column) + 1 :]
+            )
+        raise _indexed_validation(error, index) from error
+
+    try:
+        FINITE_FLOAT_COLUMNS.validate_python(
+            {name: ensure_list(arguments[name]) for name in TAX_RETURN_FLOAT_FIELDS}
+        )
+    except ValidationError as error:
+        locate_invalid_cell(error, *error.errors()[0]["loc"][:2])
+        raise
+    federal_itemized_values = []
+    for index, value in enumerate(ensure_list(federal_itemized)):
+        try:
+            federal_itemized_values.append(_FEDERAL_ITEMIZED.validate_python(value))
+        except ValidationError as error:
+            locate_invalid_cell(error, "federal_itemized", index)
+            raise
     legacy_values = ensure_list(itemized_deductions)
     if any(value is not None for value in federal_itemized_values) and any(
         value != 0 for value in legacy_values
@@ -2775,7 +2865,6 @@ def _evaluate_returns(
         )
     warn_legacy_itemized(legacy_values, stacklevel=4)
 
-    years = [getattr(y, "value", y) for y in ensure_list(year)]
     states_of_residence = ensure_list(state)
     filing_statuses = ensure_list(filing_status)
     nums_dependents = ensure_list(num_dependents)
@@ -2966,60 +3055,6 @@ def _evaluate_returns(
         eitc_eligibles = broadcast(eitc_eligibles)
         federal_itemized_values = broadcast(federal_itemized_values)
 
-    parameter_names = [
-        "year",
-        "state",
-        "filing_status",
-        "num_dependents",
-        "dependent_exemptions",
-        "standard_or_itemized",
-        "w2_income",
-        "taxable_interest",
-        "qualified_dividends",
-        "ordinary_dividends",
-        "short_term_capital_gains",
-        "long_term_capital_gains",
-        "self_employment_income",
-        "qbi_w2_wages",
-        "qbi_ubia",
-        "qbi_is_sstb",
-        "rental_income",
-        "schedule_1_income",
-        "itemized_deductions",
-        "state_adjustment",
-        "incentive_stock_option_gains",
-        "state_and_local_taxes",
-        "qualified_tips",
-        "qualified_overtime",
-        "vehicle_loan_interest",
-        "filer_65_or_older",
-        "spouse_65_or_older",
-        "filer_blind",
-        "spouse_blind",
-        "filer_self_employment_income",
-        "spouse_self_employment_income",
-        "filer_social_security_wages",
-        "spouse_social_security_wages",
-        "collectibles_gain",
-        "unrecaptured_section_1250_gain",
-        "filer_claimable_as_dependent",
-        "spouse_claimable_as_dependent",
-        "social_security_benefits",
-        "ira_distributions",
-        "taxable_ira_distributions",
-        "pensions",
-        "taxable_pensions",
-        "unemployment_compensation",
-        "apart_last_six_months",
-        "separation_agreement_or_decree",
-        "separate_homes_at_year_end",
-        "lived_with_spouse",
-        "num_ctc_dependents",
-        "tax_exempt_interest",
-        "num_eitc_children",
-        "eitc_eligible",
-        "federal_itemized",
-    ]
     all_vals = [
         years,
         states_of_residence,
@@ -3088,17 +3123,41 @@ def _evaluate_returns(
         request_rows = list(
             zip(years, states_of_residence, filing_statuses, strict=True)
         )
-    fact_rows = [
-        _facts.fact_row(row_year, row_state, row_status, None)
-        for row_year, row_state, row_status in request_rows
-    ]
+    stride = math.prod(len(values) for values in all_vals[3:]) if mode == "cross" else 1
+    fact_rows = []
+    for position, (row_year, row_state, row_status) in enumerate(request_rows):
+        try:
+            fact_rows.append(_facts.fact_row(row_year, row_state, row_status, None))
+        except ValueError as error:
+            if row_year == 2026:
+                index = position * stride
+                error.args = (f"Row {index}: {error}",)
+                error.code = "invalid_input"
+                error.details = {"row_index": index}
+            raise
     _facts.check_projection(models, fact_rows)
 
     if mode == "cross":
         groups = list(itertools.product(years, states_of_residence))
     else:
         groups = list(zip(years, states_of_residence, strict=True))
-    engines = {group: route(*group) for group in dict.fromkeys(groups)}
+    engines = {}
+    for position, group in enumerate(groups):
+        if group in engines:
+            continue
+        try:
+            engines[group] = route(*group)
+        except ValueError as error:
+            if group[0] == 2026:
+                index = (
+                    position * stride * len(filing_statuses)
+                    if mode == "cross"
+                    else position
+                )
+                error.args = (f"Row {index}: {error}",)
+                error.code = getattr(error, "code", None) or "invalid_input"
+                error.details = {**getattr(error, "details", {}), "row_index": index}
+            raise
     _check_routed_facts(
         models,
         [
@@ -3634,11 +3693,22 @@ def _recorded_rate(backend, tax_input, row, output, wrt=None):
         federal_eic=result.federal_earned_income_credit,
         figures=vars(result),
     )
+    from .return_notices import gross_rate_notices
+
     if wrt is None:
+        rates = backend._gradients_at(tax_input, evaluator, output)
+        axes = [
+            name
+            for name, rate in rates.items()
+            if rate == 0 and getattr(tax_input, name, None)
+        ]
         return MarginalRatesResult(
-            rates=backend._gradients_at(tax_input, evaluator, output),
-            assumptions=records,
+            rates=rates,
+            assumptions=tuple(
+                sorted((*records, *gross_rate_notices(axes)), key=lambda r: r.id)
+            ),
         )
+    records = tuple(sorted((*records, *gross_rate_notices([wrt])), key=lambda r: r.id))
     return MarginalRateResult(
         rate=backend._gradient_at(tax_input, evaluator, output, wrt),
         assumptions=records,
@@ -3753,6 +3823,8 @@ def marginal_rate(
     """Compute a planning rate or a MarginalRateResult with .rate.
 
     Pass ``with_assumptions=True`` for the rate result with ``assumptions``.
+    The gross axes ira_distributions and pensions hold taxable amounts
+    fixed. Use taxable_ira_distributions or taxable_pensions for taxable income.
     Otherwise a 2026 call emits one ``ProvisionalRateWarning`` because the
     estimate uses draft IRS guidance. The detailed records include draft
     worksheets reached only by a supported increasing direction.
@@ -3924,6 +3996,8 @@ def marginal_rates(
     """Compute planning rates or a MarginalRatesResult with .rates.
 
     Pass ``with_assumptions=True`` for the rate result with ``assumptions``.
+    The gross axes ira_distributions and pensions hold taxable amounts
+    fixed. Use taxable_ira_distributions or taxable_pensions for taxable income.
     Otherwise a 2026 call emits one ``ProvisionalRateWarning`` because the
     estimate uses draft IRS guidance. The detailed records include draft
     worksheets reached only by a supported increasing direction.
@@ -4116,7 +4190,8 @@ def solve_for_income(
     supplied value first, then sample endpoints and powers of two from
     $1,024 and bisect the first sampled crossing. If none appears,
     refine both sides of nearby sampled peaks and troughs. Credits can make tax
-    fall. The first hit found need not be unique or lowest. A missed
+    fall. For flat outputs in all graph years, the solver searches for the
+    lower edge on the branch it found. Other branches may start lower. A missed
     crossing does not rule out other solutions. Refused probes have no sign.
     Search each admissible side separately, within 128 evaluations
     including replay. A fixed refusal stops immediately. If the search

@@ -410,8 +410,8 @@ def test_no_tax_state_effective_rate_is_refused_as_a_ratio():
 def test_no_tax_state_total_is_a_typed_explained_outcome():
     """TX state tax is zero at every income: a target within tolerance of zero is met."""
     kw = {"year": 2025, "state": "TX", "w2_income": 50_000.0, "eitc_eligible": False}
-    assert solve_for_income(0.0, **kw, output="state_total_tax") == 50_000.0
-    assert solve_for_income(1e-7, **kw, output="state_total_tax") == 50_000.0
+    assert solve_for_income(0.0, **kw, output="state_total_tax") == 0.0
+    assert solve_for_income(1e-7, **kw, output="state_total_tax") == 0.0
     with pytest.raises(GraphSolverError) as raised:
         solve_for_income(100.0, **kw, output="state_total_tax")
     assert raised.value.code == "no_bracket"

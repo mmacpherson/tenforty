@@ -123,21 +123,23 @@ def check_outputs(result, cells, inputs):
         a.state is None and Assumption.from_json(a.to_json()) == a for a in records
     )
     missing = {a.id for a in records if a.value == "undetermined"}
-    requested = (
-        inputs.get("eitc_eligible") is not None
-        or inputs.get("num_eitc_children") is not None
-    )
     absent = result.federal_earned_income_credit is None
-    # An unanswered question can also matter to a parent who didn't ask
-    # for the credit. Exercise the public claim route as a structural check.
-    if absent and not requested and inputs.get("num_dependents"):
+    requested = inputs.get("eitc_eligible") is not None
+    # Exercise the public claim for each possible count, including zero.
+    if absent and not requested and not inputs.get("filer_claimable_as_dependent"):
         claim = dict(inputs, eitc_eligible=True)
         separate = inputs.get("filing_status") == "Married/Sep"
         if separate:
             claim["apart_last_six_months"] = True
+        stated = claim.pop("num_eitc_children", None)
+        counts = (
+            (stated,)
+            if stated is not None
+            else range(int(separate), min(inputs.get("num_dependents", 0), 3) + 1)
+        )
         requested = any(
             evaluate_return(**claim, num_eitc_children=n).federal_earned_income_credit
-            for n in range(int(separate), min(inputs["num_dependents"], 3) + 1)
+            for n in counts
         )
     assert sum(
         key.startswith("federal.form_1040.line_27a.")
