@@ -25,8 +25,16 @@ def test_index_and_all_checklists():
             if state in index.opt_in[year]:
                 assert "allow_unvalidated=True" in text and 'backend="graph"' in text
             if state:
+                assert guide.omissions and "## What this leaves out" in text
+                assert not re.search(r"(?<!/)\bdocs/validation/", text)
+                assert "Defaults to zero when optional" not in text
                 for field in tf.state_facts.available(state, year):
-                    assert field.name in text and field.source in text
+                    source = re.sub(
+                        r"(?<!/)\bdocs/",
+                        "https://github.com/mmacpherson/tenforty/blob/main/docs/",
+                        field.source,
+                    )
+                    assert field.name in text and source in text
                     assert field.name in getattr(tf.state_facts, state).__doc__
                     assert "tenforty-" not in repr(field)
     with pytest.raises(ValueError, match="integer year"):
@@ -270,3 +278,42 @@ def test_help_has_no_issue_references():
         assert "tenforty-" not in inspect.getdoc(obj)
     for field in tf.models.TaxReturnInput.model_fields.values():
         assert "tenforty-" not in (field.description or "")
+
+
+@pytest.mark.parametrize("year", [2024, 2025])
+def test_state_checklist_priorities_and_limits(year):
+    """Lead with status requirements and separate optional fields from triggers."""
+    oh = tf.guide(year, "OH")
+    assert oh.questions[0].inputs == ("spouses_both_have_qualifying_income",)
+    assert "Required for Married/Joint" in oh.questions[0].prompt
+    assert oh.questions[-1].inputs == ("retirement_income",)
+    assert "Needed when schedule_1_income is nonzero. Otherwise leave it out." in str(
+        oh
+    )
+    assert "dependent_exemptions" in str(oh)
+    assert "dependent_exemptions" not in str(tf.guide(year, "ME"))
+    for state, terms in {
+        "NY": (
+            "Pensions",
+            "IRA",
+            "New York City",
+            "Yonkers",
+            "Empire State child credit",
+        ),
+        "IL": ("pension", "IRA", "other_subtractions", "Child Tax Credit"),
+        "ME": ("pension", "IRA", "Schedule 1S", "earned income credit"),
+        "OH": ("retirement_income", "municipal", "school district"),
+    }.items():
+        omissions = " ".join(tf.guide(year, state).omissions)
+        assert all(term in omissions for term in terms)
+
+
+def test_provisional_coverage_before_codes():
+    """Give the scope before explaining how to recover from a refusal."""
+    text = str(tf.guide(2026))
+    assert (
+        text.index("What the estimate covers")
+        < text.index("What this leaves out")
+        < text.index("## Refusal codes")
+        < text.index("federal_missing_fact")
+    )

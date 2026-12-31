@@ -1,5 +1,6 @@
 """Offline preparation guides for people and their assistants."""
 
+import re
 from dataclasses import dataclass
 
 from . import state_facts
@@ -143,6 +144,8 @@ class TaxGuide:
     sources: tuple[tuple[str, str], ...]
 
     county_codes: tuple[tuple[str, int], ...] = ()
+    omissions: tuple[str, ...] = ()
+    refusal_codes: tuple[str, ...] = ()
 
     def county_code(self, name: str) -> int:
         """Look up a county by name, with or without the County suffix."""
@@ -189,7 +192,13 @@ class TaxGuide:
             lines.extend(["", self.summary])
         for heading, items in (
             ("Defaults to check", self.assumptions),
-            ("What the estimate covers", self.limitations),
+            (
+                "What the estimate covers",
+                tuple(
+                    item for item in self.limitations if item not in self.refusal_codes
+                ),
+            ),
+            ("What this leaves out", self.omissions),
         ):
             if not items:
                 continue
@@ -209,6 +218,9 @@ class TaxGuide:
             ]
         )
         lines.extend(f"- [{label}]({url})" for label, url in self.sources)
+        if self.refusal_codes:
+            lines.extend(["", "## Refusal codes", ""])
+            lines.extend(f"- {item}" for item in self.refusal_codes)
         return "\n".join(lines)
 
 
@@ -636,7 +648,15 @@ _PENSIONS = {
 }
 
 
-def _fact_question(fact, year):
+def _online_paths(text):
+    return re.sub(
+        r"(?<!/)\bdocs/",
+        "https://github.com/mmacpherson/tenforty/blob/main/docs/",
+        text,
+    )
+
+
+def _fact_question(fact, year, *, details_only=False):
     from .form_manifest import concept_fields, jurisdiction_form
 
     row = next(
@@ -660,58 +680,147 @@ def _fact_question(fact, year):
     allowed = dict(fact.supported_values).get("graph")
     if allowed is not None:
         kind += ", allowed values " + ", ".join(map(str, allowed))
-    if fact.required_by:
-        when = (
-            "Required"
-            + (" for " + ", ".join(fact.required_statuses or fact.statuses))
-            + "."
-        )
-    elif fact.required_when:
-        when = " ".join(c.description for c in fact.required_when)
-    else:
-        when = ""
     triggers = [
         concept_fields(year)[concept][0]
         for cond in row.get("required_when", ())
         for concept in cond.get("concepts", ())
     ]
-    if triggers:
-        when += " Check when nonzero: " + ", ".join(triggers) + "."
-    if fact.required_statuses is None:
-        when += " No default."
-    elif fact.name == "state_wages":
-        when += " Defaults to federal wages."
-    elif any(policy["absence"] == "zero" for policy in row.get("policies", ())):
-        when += (
-            " Defaults to zero when optional."
-            if kind != "True or False"
-            else " Defaults to False when optional."
+    description = fact.description.partition(". ")[0].rstrip(".") + "."
+    if fact.name in {"spouse_adjusted_gross_income", "taxpayer_adjusted_gross_income"}:
+        description = ". ".join(fact.description.split(". ")[:2]) + "."
+    elif fact.name == "itemized_deductions" and fact.state == "CA":
+        description = "Schedule CA (540) Part II line 29, before comparison with the standard deduction."
+    elif fact.name == "spouse_claims_itemized_deductions":
+        description = (
+            "For separate filers, did your spouse itemize on the state return?"
         )
+    elif fact.name == "alternative_minimum_tax":
+        description = "Enter California alternative minimum tax from Schedule P. The estimate does not compute this amount."
+    if fact.required_by:
+        when = (
+            "Required for " + ", ".join(fact.required_statuses or fact.statuses) + "."
+        )
+    elif triggers:
+        when = "Needed when " + " or ".join(triggers) + " is nonzero"
+        if any(cond.get("unless_standard") for cond in row["required_when"]):
+            when += " unless you choose Standard"
+        if fact.name == "other_business_income":
+            when += ". Include rent only if renting is a trade or business. Include other business income even without rent."
+        elif fact.name in {
+            "taxable_exempt_interest",
+            "taxable_other_income",
+            "additional_exemption_children",
+            "first_time_additional_exemption_children",
+        }:
+            when += ". Otherwise leave it out."
+        else:
+            when += ". Optional otherwise."
+    elif fact.required_when:
+        when = " ".join(c.description for c in fact.required_when)
+    elif fact.name == "income_subtractions_exclude_social_security":
+        when = "Needed when you supply income_subtractions and positive social_security_benefits. Otherwise leave it out."
+    elif fact.name == "state_wages":
+        when = "Defaults to federal wages."
+    elif fact.name in ("spouse_dependents", "spouse_federal_agi"):
+        when = "Supply both spouse_dependents and spouse_federal_agi or forgo the household credit."
+    elif fact.name == "cap_deduction":
+        when = "Pass False to use the full deduction."
     elif fact.baselines:
-        when += (
-            " Default where applicable: "
+        when = (
+            "Default where applicable: "
             + ", ".join(str(v) for v in dict.fromkeys(v for _, v in fact.baselines))
             + "."
         )
-    else:
-        when += (
-            " Otherwise omitted."
-            if when
-            else " Optional. Leave unset if it does not apply."
+    elif any(policy["absence"] == "zero" for policy in row.get("policies", ())):
+        when = (
+            "Defaults to False."
+            if fact.value_type == "boolean"
+            else "Defaults to zero."
         )
-    return Question(
-        (fact.name,),
-        public_text(
-            f"**{fact.name}** ({kind}). {fact.description} {when} Source — {fact.source}"
-        ),
-    )
+    else:
+        when = "Optional. Leave unset if it does not apply."
+    detail = f"{kind}. Source — {fact.source}"
+    if not details_only:
+        detail = f"{when} {description} Type — {detail}"
+    return Question((fact.name,), public_text(_online_paths(detail)))
+
+
+def _state_omissions(year, state, form):
+    from .graph_scope import NO_INCOME_TAX_STATES
+
+    if OTSState(state) in NO_INCOME_TAX_STATES:
+        yield "Only state income tax is covered. Other state and local taxes are outside this estimate."
+        if state == "WA":
+            yield "Washington capital gains excise tax is not included."
+        return
+    if year in OTS_YEARS:
+        yield "No separate state facts are available. Do not rely on this estimate for state pension or IRA adjustments."
+        return
+    if (
+        "taxable_pensions"
+        not in state_facts._STATE_RETIREMENT_REFUSALS.get(state, ((), ""))[0]
+    ):
+        if state in _PENSIONS:
+            yield "State pension and IRA relief is not automatic. " + _PENSIONS[state]
+        elif state in ("GA", "IA") and year == 2025:
+            yield "Pension and IRA relief depends on the retirement facts above. The estimate cannot determine eligibility from federal amounts alone."
+        elif state == "NY":
+            yield "Pensions and IRA distributions enter at their federal taxable amounts. The estimate does not apply New York pension and IRA exclusions."
+        elif state == "CA":
+            yield "The estimate does not determine California pension or IRA adjustments. Include any allowed subtraction in income_subtractions."
+        elif form:
+            yield state_facts._state_retirement_text(
+                state, "graph", ["taxable_pensions", "taxable_ira_distributions"], []
+            )[1]
+        else:
+            yield "State pension and IRA adjustments have not been validated. Check the state instructions."
+    for entry in form.get("reported_when", ()):
+        if entry.get("value") == "not_included":
+            yield entry["message"]
+    if state in state_facts._STATE_EIC_LINES and (state != "IA" or year == 2025):
+        name, first, second, caveat = state_facts._STATE_EIC_LINES[state]
+        yield f"The refundable earned income credit is outside state_total_tax. Check {name} line {first if year == 2024 else second}. {caveat}".strip()
+    extra = {
+        "CA": "The estimate excludes other nonrefundable credits such as child and dependent care. Supply California alternative minimum tax separately.",
+        "OR": "The state total excludes Portland-area local taxes and refundable credits.",
+        "VA": "The refundable earned income credit is outside state_total_tax.",
+        "IL": "The refundable Illinois Child Tax Credit is excluded. Check Schedule IL-E/EITC Step 5.",
+        "IN": "The total excludes credits, including the refundable earned income credit on IT-40 Schedule 5 line 6.",
+        "MA": "The refundable child and family credit on Form 1 line 46 is excluded.",
+        "ME": "The refundable Maine dependent exemption tax credit and earned income credit are excluded.",
+        "NJ": "The refundable child tax credit on NJ-1040 line 65 is excluded.",
+        "NY": "The refundable Empire State child credit is excluded. Check Form IT-213 and IT-201 line 63.",
+        "OH": "Ohio state tax excludes municipal and school district income taxes.",
+        "PA": "Pennsylvania state tax excludes local earned income tax on wages and net profits.",
+    }
+    if state in extra:
+        yield extra[state]
+    if year == 2025:
+        if state == "OR":
+            yield "The refundable kicker on Form OR-40 line 32 is excluded."
+        if state == "PA":
+            yield "The Working Pennsylvanians Tax Credit is excluded."
+        if state == "IA":
+            yield "The total stops before refundable child care credits."
+    yield "This is an income tax estimate. It does not calculate a state refund or balance due."
 
 
 def _state_guide(year, state):
     from .form_manifest import jurisdiction_form
+    from .mappings import state_natural_to_node
     from .ots_state_gaps import OTS_STATE_DOMAIN_LIMITS, OTS_STATE_INPUT_GAPS
 
-    facts = state_facts.available(state, year)
+    facts = sorted(
+        state_facts.available(state, year),
+        key=lambda f: (
+            0
+            if f.required_by
+            else 1
+            if f.required_when
+            or f.name == "income_subtractions_exclude_social_security"
+            else 2
+        ),
+    )
     opt_in = year in GRAPH_YEARS and not graph_state_in_scope(state, year)
     summary = (
         f"Full-year residents. Start with tf.guide(year={year}) for federal inputs."
@@ -726,7 +835,18 @@ def _state_guide(year, state):
     else:
         summary += " No separate state_facts fields are available."
     limits = []
+    form = {}
     if year in GRAPH_YEARS:
+        mapping = state_natural_to_node(OTSState(state), year)
+        refused = [
+            name
+            for name in ("dependent_exemptions", "state_adjustment")
+            if name not in mapping
+        ]
+        if refused:
+            limits.append(
+                "Nonzero general inputs refused here: " + ", ".join(refused) + "."
+            )
         form = jurisdiction_form(year, state) or {}
         for entry in (
             *form.get("rejections", ()),
@@ -739,7 +859,15 @@ def _state_guide(year, state):
                 "Positive amounts refused for " + ", ".join(names) + ". " + reason
             )
         if state in _PENSIONS:
-            summary += " " + _PENSIONS[state]
+            summary += (
+                " See "
+                + {
+                    "IL": "other_subtractions",
+                    "MI": "subtractions",
+                    "OH": "retirement_income",
+                }[state]
+                + " below for retirement income."
+            )
     else:
         for gap in (*OTS_STATE_INPUT_GAPS, *OTS_STATE_DOMAIN_LIMITS):
             if year in gap.years and gap.form_id == STATE_TO_FORM.get(OTSState(state)):
@@ -781,6 +909,10 @@ def _state_guide(year, state):
         tuple(limits),
         example,
         (),
+        omissions=tuple(
+            public_text(_online_paths(line))
+            for line in _state_omissions(year, state, form)
+        ),
     )
 
 
@@ -855,6 +987,12 @@ def _guide(year, state):
             "separation_agreement_or_decree",
             "separate_homes_at_year_end",
         )
+        codes = (
+            "federal_missing_fact — Missing fact the caller can supply. Pass the argument named by identifier.",
+            "federal_pending_guidance — Waiting on final official guidance. Changing the deduction election changes the return. Using Standard in place of itemizing can overstate tax.",
+            "federal_out_of_scope — Outside this estimate's scope. No additional fact resolves the refusal for the same return.",
+            "state_year_unavailable — The requested state estimate is not yet available. The identifier gives the state code.",
+        )
         return TaxGuide(
             year,
             state,
@@ -877,18 +1015,24 @@ def _guide(year, state):
                 "Read result.assumptions for the choices and draft instructions used.",
             ),
             (
-                "federal_missing_fact — Missing fact the caller can supply. Pass the argument named by identifier.",
-                "federal_pending_guidance — Waiting on final official guidance. Changing the deduction election changes the return. Using Standard in place of itemizing can overstate tax.",
-                "federal_out_of_scope — Outside this estimate's scope. No additional fact resolves the refusal for the same return.",
-                "state_year_unavailable — The requested state estimate is not yet available. The identifier gives the state code.",
+                "Federal income tax and credits for the income sources listed above. State coverage is limited to "
+                + states
+                + ".",
                 'A 2026 federal batch stops atomically. Each entry in error.details["refusals"] gives row_index, code and identifier in original order. In zip mode, fix or omit those positions across all input columns before retrying. Scalars and routing, validation and engine errors have no list.',
                 GUIDANCE,
                 "Solve inputs include " + ", ".join(_AXES) + ".",
                 "Solve outputs include " + ", ".join(_OUTPUTS) + ".",
-                "Refunds and balances due are unavailable for 2026.",
+                *codes,
             ),
             _example(year, state),
             (("Form 1040", "https://www.irs.gov/forms-pubs/about-form-1040"),),
+            refusal_codes=codes,
+            omissions=(
+                "Refunds and balances due are unavailable for 2026.",
+                "The estimate leaves out the charitable deduction for nonitemizers and the child and dependent care credit.",
+                "Nonzero dependent_exemptions and state_adjustment are refused. State facts are unavailable.",
+                *(_state_omissions(year, state, {}) if state else ()),
+            ),
         )
     if year < 2024 and not state:
         return TaxGuide(
@@ -918,8 +1062,22 @@ def _guide(year, state):
         general = _state_guide(year, state)
         return replace(
             indiana,
-            limitations=indiana.limitations
-            + general.limitations
-            + tuple(q.prompt for q in general.questions),
+            questions=tuple(
+                Question(
+                    q.inputs,
+                    q.prompt
+                    + " "
+                    + " ".join(
+                        dict.fromkeys(
+                            _fact_question(f, year, details_only=True).prompt
+                            for f in state_facts.available(state, year)
+                            if f.name in q.inputs
+                        )
+                    ),
+                )
+                for q in indiana.questions
+            ),
+            limitations=indiana.limitations + general.limitations,
+            omissions=general.omissions,
         )
     return _state_guide(year, state)
