@@ -129,6 +129,9 @@ def _prepare_projection(*args, **kwargs):
     supplied = set(bound.arguments)
     bound.apply_defaults()
     v = bound.arguments
+    if v["qbi_is_sstb"] is None:
+        supplied.discard("qbi_is_sstb")
+        v["qbi_is_sstb"] = False
     _validate_projection(v)
     estimate = Estimate.resolve(v, supplied)
 

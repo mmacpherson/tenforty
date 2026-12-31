@@ -785,6 +785,7 @@ def test_special_gain_directions_require_supported_netting(year, loss):
         long_term_capital_gains=39207.95,
         short_term_capital_gains=loss,
         self_employment_income=66372.26,
+        qbi_is_sstb=False,
     )
     rates = tenforty.marginal_rates(**args)
     assert rates["w2_income"] == tenforty.marginal_rate(**args)

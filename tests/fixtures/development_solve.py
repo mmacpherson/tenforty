@@ -75,7 +75,7 @@ def _scope(facts, values, supplied, axis):
             _reject("facts.business")
         if facts.business.spouse_business:
             _reject("spouse_business")
-        if "qbi_is_sstb" not in supplied:
+        if "qbi_is_sstb" not in supplied or values["qbi_is_sstb"] is None:
             _reject("qbi_is_sstb")
         _cents("self_employment_income", values["self_employment_income"])
     elif axis == "self_employment_income":

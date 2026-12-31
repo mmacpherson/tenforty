@@ -1,5 +1,13 @@
 ## [Unreleased]
 
+- **Federal estimates for 2024 and 2025.** If qualified business income is
+  positive and taxable income before the deduction exceeds the Form 8995
+  limit, pass `qbi_is_sstb=True` for a specified service trade or business
+  or `False` otherwise. The estimate now refuses losses that may require
+  Form 461 and negative incentive stock option adjustments. For 2025,
+  qualified tips and overtime together cannot exceed W-2 wages. These
+  checks also apply to batches, marginal rates and income solves.
+
 - **Oregon 2024 and 2025.** Separate filers now see the spouse eligibility
   conditions when Oregon uses the standard deduction increase for the
   spouse’s age. Tax figures are unchanged.

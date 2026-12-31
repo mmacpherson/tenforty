@@ -42,7 +42,7 @@ def _attained(kw: dict, output: str, axis: str, at: float) -> float:
 
 
 def _round_trip(call: dict) -> None:
-    kw = dict(call)
+    kw = {"qbi_is_sstb": False, **call}
     at = kw.pop("attained_at")
     output = kw.pop("output", "total_tax")
     axis = kw.pop("for_input", "w2_income")
@@ -194,7 +194,7 @@ def test_bump_shaped_outputs_the_conservative_schedule_reaches_still_solve(
     call, output, axis
 ):
     """AGY regressions across EIC, CTC, QBI and AMT, both input axes."""
-    kw = dict(call)
+    kw = {"qbi_is_sstb": False, **call}
     at = kw.pop("attained_at")
     target = _attained(kw, output, axis, at)
     solved = solve_for_income(target, **kw, output=output, for_input=axis)

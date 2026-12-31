@@ -873,7 +873,7 @@ class TaxReturnInput(BaseModel):
     )
     qbi_w2_wages: float = Field(default=0.0, ge=0.0)
     qbi_ubia: float = Field(default=0.0, ge=0.0)
-    qbi_is_sstb: bool = False
+    qbi_is_sstb: bool | None = None
     rental_income: float = Field(
         default=0.0,
         description=(
@@ -1810,6 +1810,118 @@ class TaxReturnInput(BaseModel):
 
 
 SPECIAL_RATE_GAIN_INPUTS = ("collectibles_gain", "unrecaptured_section_1250_gain")
+
+
+# Rev. Proc. 2023-34 and 2024-40, pp. 15 and 17. Only joint returns
+# double these amounts, even when the ordinary rates use the joint schedule.
+BUSINESS_LOSS_LIMIT = {2024: 305_000, 2025: 313_000}
+QBI_THRESHOLD = {2024: 191_950, 2025: 197_300}
+
+
+def qbi_threshold(year: int, status: OTSFilingStatus) -> int:
+    """Return the taxable income ceiling for Form 8995 before the QBI deduction."""
+    return QBI_THRESHOLD[year] * (2 if status == OTSFilingStatus.MARRIED_JOINT else 1)
+
+
+def require_released_amounts(
+    tax_input: TaxReturnInput, row_index: int | None = None
+) -> None:
+    """Check released-year input limits before any backend error policy applies."""
+    year = tax_input.year.value
+    if year not in BUSINESS_LOSS_LIMIT:
+        return
+
+    def refuse(field: str, reason: str) -> None:
+        prefix = "" if row_index is None else f"Row {row_index}: "
+        raise UnsupportedInputError(
+            f"{prefix}{field}: {reason}",
+            code="unsupported_input",
+            identifier=field,
+            details={"row_index": row_index},
+        )
+
+    if tax_input.incentive_stock_option_gains < 0:
+        refuse(
+            "incentive_stock_option_gains",
+            "Supply a nonnegative exercise adjustment for incentive stock options. This estimate cannot apply a negative adjustment.",
+        )
+    if year == 2025 and (tax_input.qualified_tips or tax_input.qualified_overtime):
+        if Fraction(str(tax_input.qualified_tips)) + Fraction(
+            str(tax_input.qualified_overtime)
+        ) > Fraction(str(tax_input.w2_income)):
+            refuse(
+                "w2_income",
+                "Wages must include all qualified_tips and qualified_overtime.",
+            )
+
+    # Form 461 line 2 uses both Schedule C amounts before half of SE tax.
+    # Only known business profits can offset losses of uncertain character.
+    if (
+        min(
+            tax_input.self_employment_income,
+            tax_input.schedule_1_income,
+            tax_input.rental_income,
+        )
+        >= 0
+    ):
+        return
+    limit = BUSINESS_LOSS_LIMIT[year] * (
+        2 if tax_input.filing_status == OTSFilingStatus.MARRIED_JOINT else 1
+    )
+    field = "self_employment_income"
+    if tax_input.splits_self_employment:
+        first, second = (
+            tax_input.filer_self_employment_income,
+            tax_input.spouse_self_employment_income,
+        )
+        net = Fraction(str(first)) + Fraction(str(second))
+        field = (
+            "filer_self_employment_income"
+            if first < 0
+            else "spouse_self_employment_income"
+        )
+    else:
+        net = Fraction(str(tax_input.self_employment_income))
+    capacity = limit + net
+    if capacity < 0:
+        refuse(
+            field,
+            f"The combined Schedule C loss exceeds the ${limit:,} limit. This estimate cannot apply the excess business loss adjustment on Form 461.",
+        )
+    capacity += min(0, Fraction(str(tax_input.schedule_1_income)))
+    if capacity < 0:
+        refuse(
+            "schedule_1_income",
+            "The business share of other losses for Form 461 is outside this estimate.",
+        )
+    if capacity + Fraction(str(tax_input.rental_income)) < 0:
+        refuse(
+            "rental_income",
+            "This estimate excludes rental losses large enough to require a Form 461 adjustment if the rental is a trade or business.",
+        )
+
+
+def require_business_type(
+    year: int,
+    status: OTSFilingStatus,
+    pre_qbi: float,
+    net: float,
+    row_index: int | None = None,
+) -> None:
+    """Check a missing service-business answer at the Form 8995 threshold."""
+    threshold = qbi_threshold(year, status)
+    if net > 0 and pre_qbi > threshold:
+        prefix = "" if row_index is None else f"Row {row_index}: "
+        raise UnsupportedInputError(
+            f"{prefix}Taxable income before the QBI deduction exceeds ${threshold:,}. Supply qbi_is_sstb=True for a specified service trade or business or False otherwise.",
+            code="required_fact",
+            identifier="qbi_is_sstb",
+            details={
+                "row_index": row_index,
+                "threshold": threshold,
+                "missing": ["qbi_is_sstb"],
+            },
+        )
 
 
 def require_modeled_special_rate_gains(tax_input: TaxReturnInput) -> None:

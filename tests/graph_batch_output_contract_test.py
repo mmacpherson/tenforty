@@ -55,6 +55,7 @@ def test_batch_matches_single_all_fields(state, filing_status, income):
         w2_income=income,
         incentive_stock_option_gains=(50_000 if income >= 200_000 else 0),
         self_employment_income=12_000,
+        qbi_is_sstb=False,
         long_term_capital_gains=8_000,
         qualified_dividends=2_000,
     )
