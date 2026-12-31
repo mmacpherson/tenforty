@@ -3752,6 +3752,9 @@ def marginal_rate(
     Otherwise a 2026 call emits one ``ProvisionalRateWarning`` because the
     estimate uses draft IRS guidance. The detailed records include draft
     worksheets reached only by a supported increasing direction.
+    For 2026, increasing gross IRA or pension income holds the taxable
+    part fixed. At full taxability, including zero gross, increasing the
+    taxable part raises gross by the same amount.
 
     Federal 2026 estimate refusals use ``UnsupportedReturnError.code``.
     ``federal_missing_fact`` means a missing fact the caller can supply using
@@ -3920,6 +3923,9 @@ def marginal_rates(
     Otherwise a 2026 call emits one ``ProvisionalRateWarning`` because the
     estimate uses draft IRS guidance. The detailed records include draft
     worksheets reached only by a supported increasing direction.
+    For 2026, increasing gross IRA or pension income holds the taxable
+    part fixed. At full taxability, including zero gross, increasing the
+    taxable part raises gross by the same amount.
 
     Federal 2026 estimate refusals use ``UnsupportedReturnError.code``.
     ``federal_missing_fact`` means a missing fact the caller can supply using

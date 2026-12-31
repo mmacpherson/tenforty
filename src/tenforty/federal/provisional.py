@@ -73,7 +73,11 @@ def _checks(values, estimate, exact, directions):
     if supplied("social_security_benefits"):
         yield "SocialSecurityWorksheet"
     distributions = supplied(
-        "ira_distributions", "pensions", "unemployment_compensation"
+        "ira_distributions",
+        "taxable_ira_distributions",
+        "pensions",
+        "taxable_pensions",
+        "unemployment_compensation",
     )
     if distributions:
         yield "DistributionLines"

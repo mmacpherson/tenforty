@@ -432,8 +432,11 @@ An unavailable direction is refused individually or shown as missing
 in a group of rates.
 
 - Increasing gross IRA or pension distributions holds the taxable part
-  fixed. Increasing the taxable part holds gross fixed and is unavailable
-  at the gross amount. A first distribution needs a taxable amount.
+  fixed. Increasing the taxable part holds gross fixed until the entire
+  distribution is taxable. At that point, including a first taxable
+  dollar, gross and taxable rise together. An income solve changes only
+  the requested amount, so it stops at the other amount. A taxable
+  amount cannot exceed gross.
 - An extra dollar of legacy itemized deductions increases regular and
   AMT deductions together. A structured split keeps its own amounts.
 - At a continuous tie, compare the changes for an increase in the input.

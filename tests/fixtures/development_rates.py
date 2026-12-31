@@ -29,6 +29,14 @@ from tests.fixtures.development_routing import PrivateRoutes
 
 def _excluded(groups, values):
     yield from _blocked_increases(values)
+    # Explicit worksheet requests vary one entry with all other entries fixed.
+    for gross in ("pensions", "ira_distributions"):
+        taxable = "taxable_" + gross
+        if values[taxable] is None:
+            yield gross
+            yield taxable
+        elif _cents(taxable, values[taxable]) == _cents(gross, values[gross]):
+            yield taxable
     # A first SSA-1099 requires new confirmations on the explicit path.
     if not values["social_security_benefits"]:
         yield "social_security_benefits"

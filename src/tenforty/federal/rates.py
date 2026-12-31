@@ -42,13 +42,6 @@ def _blocked_increases(values):
         yield "incentive_stock_option_gains"
     if separate and values["lived_with_spouse"] is None:
         yield "social_security_benefits"
-    for gross in ("pensions", "ira_distributions"):
-        taxable = "taxable_" + gross
-        if values[taxable] is None:
-            yield gross
-            yield taxable
-        elif cents(taxable) == cents(gross):
-            yield taxable
 
 
 def _gain_axes(axes, values):

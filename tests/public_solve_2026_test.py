@@ -401,3 +401,24 @@ def test_missing_separation_answer_in_credit_search():
             output="federal_earned_income_credit",
         )
     assert caught.value.identifier == "apart_last_six_months"
+
+
+@pytest.mark.parametrize("gross", ["ira_distributions", "pensions"])
+@pytest.mark.parametrize("amount", [0, 20_000])
+def test_distribution_solve_at_full_taxability(gross, amount):
+    """Structural round trip at the lower gross and upper taxable bounds."""
+    taxable = "taxable_" + gross
+    case = dict(year=2026, w2_income=50_000, **{gross: amount, taxable: amount})
+    target = tf.evaluate_return(**case).federal_adjusted_gross_income
+    for axis in (gross, taxable):
+        args = case | {axis: 0 if axis == taxable else amount}
+        solved = tf.solve_for_income(
+            target, for_input=axis, output=AGI, with_assumptions=True, **args
+        )
+        assert solved.hit and solved.value == amount
+        assert (
+            tf.evaluate_return(
+                **(args | {axis: solved.value})
+            ).federal_adjusted_gross_income
+            == target
+        )

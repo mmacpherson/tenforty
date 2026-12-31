@@ -316,6 +316,12 @@ def _projection_axes(v, estimate, output):
             "us_schedule_a_Other",
             "us_schedule_a_Alternative",
         ]
+    # At full taxability the next taxable dollar is also a gross dollar.
+    # Zero gross with an omitted taxable amount is the same boundary.
+    for gross in ("ira_distributions", "pensions"):
+        taxable = "taxable_" + gross
+        if _cents(taxable, v[taxable] or 0) == _cents(gross, v[gross]):
+            axes[taxable].extend(axes[gross])
     _gain_axes(axes, v)
     if v["schedule_1_income"] < 0:
         axes["schedule_1_income"] = ["us_schedule_1_NetOther"]
@@ -387,8 +393,6 @@ def _rate_point(args, kwargs, output, wrt=None):
             wrt == "social_security_benefits" and not v["filer_claimable_as_dependent"]
         ):
             missing = "lived_with_spouse"
-        elif wrt in ("pensions", "ira_distributions"):
-            missing = "taxable_" + wrt
         if missing:
             raise DevelopmentRefusalError(
                 "Missing rate input", stage="rate", field=missing, condition=missing

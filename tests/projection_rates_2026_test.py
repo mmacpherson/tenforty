@@ -149,7 +149,6 @@ def test_eic_rate_requires_a_determined_credit():
             "w2_income",
         ),
         (dict(filing_status="Married/Sep"), "social_security_benefits"),
-        (dict(pensions=5000, taxable_pensions=5000), "taxable_pensions"),
         (dict(w2_income=1000, qualified_tips=1000), "qualified_overtime"),
         (dict(filer_claimable_as_dependent=True), "incentive_stock_option_gains"),
         (SPLIT, "qbi_ubia"),
@@ -189,3 +188,31 @@ def test_long_loss_only_blocks_the_special_components():
     assert rates["w2_income"] == projected_marginal_rate(2026, **inputs)
     assert rates["long_term_capital_gains"] == rates["w2_income"]
     assert rates["collectibles_gain"] is rates["unrecaptured_section_1250_gain"] is None
+
+
+@pytest.mark.parametrize("gross", ["ira_distributions", "pensions"])
+@pytest.mark.parametrize("amount", [None, 0, 20_000])
+def test_distribution_rate_at_full_taxability(gross, amount):
+    """Structural check against the same taxable dollar with spare gross room."""
+    taxable = "taxable_" + gross
+    other = "pensions" if gross == "ira_distributions" else "ira_distributions"
+    case = dict(year=2026, filer_65_or_older=True, social_security_benefits=30_000)
+    case.update(
+        {other: 60_000, "taxable_" + other: 60_000, gross: amount or 0, taxable: amount}
+    )
+    inside = case | {gross: (amount or 0) + 1, taxable: amount or 0}
+    rates = projected_marginal_rates(**case, with_assumptions=True).rates
+    for axis in (gross, taxable):
+        point = projected_marginal_rate(**case, wrt=axis, with_assumptions=True)
+        adjacent = projected_marginal_rate(**inside, wrt=axis, with_assumptions=True)
+        assert rates[axis] == point.rate == adjacent.rate
+    assert rates[taxable] > rates[gross] == 0
+
+
+@pytest.mark.parametrize("gross", ["ira_distributions", "pensions"])
+def test_first_taxable_distribution_records_worksheet(gross):
+    """The rate reaches the distribution worksheet even with no current payments."""
+    result = projected_marginal_rate(
+        2026, wrt="taxable_" + gross, with_assumptions=True
+    )
+    assert any(r.id.endswith("DistributionLines") for r in result.assumptions)
