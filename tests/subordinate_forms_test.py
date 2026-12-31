@@ -267,6 +267,7 @@ def test_se_tax_graph_batch_matches_single():
         filing_status="Single",
         w2_income=168_600,
         self_employment_income=60_000,
+        qbi_is_sstb=False,
     )
     single = evaluate_return(
         backend="graph", **kwargs, allow_unvalidated=True
@@ -456,6 +457,7 @@ def test_all_subordinate_taxes_fire():
         year=2024,
         w2_income=250_000,
         self_employment_income=100_000,
+        qbi_is_sstb=False,
         ordinary_dividends=50_000,
         taxable_interest=20_000,
         filing_status="Single",
@@ -593,6 +595,7 @@ def test_decomposition_invariant_graph():
         year=2024,
         w2_income=250_000,
         self_employment_income=100_000,
+        qbi_is_sstb=False,
         ordinary_dividends=50_000,
         taxable_interest=20_000,
         filing_status="Single",

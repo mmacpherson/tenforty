@@ -381,7 +381,15 @@ def _federal(year: int) -> TaxGuide:
         ),
     )
     if year in SE_SPLIT_YEARS:
+        qbi, loss = (191_950, 305_000) if year == 2024 else (197_300, 313_000)
         questions += (
+            Question(
+                ("qbi_is_sstb",),
+                f"Is the business a specified service trade or business? With positive qualified business income, "
+                f"answer True or False if taxable income before the deduction exceeds ${qbi:,} "
+                f"(${2 * qbi:,} on a joint return). Losses that could exceed the Form 461 limit of "
+                f"${loss:,} (${2 * loss:,} on a joint return) are outside this estimate.",
+            ),
             Question(
                 (
                     "filer_self_employment_income",
@@ -404,7 +412,7 @@ def _federal(year: int) -> TaxGuide:
         questions += (
             Question(
                 ("qualified_tips", "qualified_overtime", "vehicle_loan_interest"),
-                "Any qualifying tips or overtime premium already in wages, or qualifying vehicle loan interest? Check Schedule 1-A.",
+                "Any qualifying tips or overtime premium already in wages, or qualifying vehicle loan interest? Tips and overtime together cannot exceed W-2 wages. Check Schedule 1-A.",
             ),
         )
     return TaxGuide(

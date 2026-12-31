@@ -259,7 +259,22 @@ WIDE_OH = {
 }
 
 
+def test_wide_loss_exceeds_public_scope():
+    """The synthetic precision case requires an out-of-scope loss."""
+    with pytest.raises(UnsupportedInputError, match="Form 461"):
+        evaluate_return(**WIDE_OH, backend="graph")
+
+
+@pytest.fixture
+def synthetic_loss_limit(monkeypatch):
+    """Reach the precision stress case beyond the public Form 461 limit."""
+    from tenforty.models import BUSINESS_LOSS_LIMIT
+
+    monkeypatch.setitem(BUSINESS_LOSS_LIMIT, 2025, 10**20)
+
+
 @pytest.mark.parametrize("on_step", ["raise", "closer"])
+@pytest.mark.usefixtures("synthetic_loss_limit")
 def test_eic_dependence_is_checked_exactly_not_on_the_float(on_step):
     """The EIC check compares exact outputs, on both paths."""
     from tenforty import state_facts
@@ -272,6 +287,7 @@ def test_eic_dependence_is_checked_exactly_not_on_the_float(on_step):
     assert refused.value.identifier == "eitc_eligible"
 
 
+@pytest.mark.usefixtures("synthetic_loss_limit")
 def test_the_eic_refusal_names_the_missing_children_count():
     """With eitc_eligible=True already given, the missing fact is the count."""
     from tenforty import state_facts
@@ -289,6 +305,7 @@ def test_the_eic_refusal_names_the_missing_children_count():
     assert refused.value.identifier == "num_eitc_children"
 
 
+@pytest.mark.usefixtures("synthetic_loss_limit")
 def test_the_step_message_prints_exact_amounts_where_floats_coincide():
     """At about 9e17 the two ends and the target share one float; the text does not.
 

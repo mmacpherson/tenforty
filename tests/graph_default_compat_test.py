@@ -109,6 +109,7 @@ PROFILES: dict[str, dict] = {
     },
     "qbi_wage_limited": {
         "self_employment_income": 330_000,
+        "qbi_is_sstb": False,
         "qbi_w2_wages": 150_000,
         "qbi_ubia": 300_000,
     },
@@ -116,7 +117,7 @@ PROFILES: dict[str, dict] = {
         "self_employment_income": 480_000,
         "qbi_is_sstb": True,
     },
-    "qbi_phase_in_no_wages": {"self_employment_income": 210_000},
+    "qbi_phase_in_no_wages": {"self_employment_income": 210_000, "qbi_is_sstb": False},
 }
 OBBBA_2025 = {
     "w2_income": 120_000,

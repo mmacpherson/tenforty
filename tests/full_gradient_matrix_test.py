@@ -133,18 +133,18 @@ _NONNEGATIVE_INPUTS = frozenset(
     name
     for name, field in TaxReturnInput.model_fields.items()
     if any(getattr(rule, "ge", None) == 0 for rule in field.metadata)
-)
+) | {"incentive_stock_option_gains"}
 
 
 def _case(region: str) -> dict[str, float | int | str]:
-    return {**_BASE_CASE, **REGIONS[region]}
+    return {"qbi_is_sstb": False, **_BASE_CASE, **REGIONS[region]}
 
 
 def _probed_case(region: str, wrt: str, step: float) -> dict[str, float | int | str]:
     """Return the region's case with a nonnegative input at least one step above 0.
 
     A two-sided slope at 0 would probe a negative amount the model refuses, so
-    such an input (w2_income) is differentiated one step inside its domain.
+    such an input (wages or the ISO adjustment) is differentiated one step inside its domain.
     """
     case = _case(region)
     if wrt in _NONNEGATIVE_INPUTS:

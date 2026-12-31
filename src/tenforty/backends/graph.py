@@ -60,6 +60,8 @@ from ..models import (
     TaxReturnInput,
     UnsupportedInputError,
     UnsupportedReturnError,
+    qbi_threshold,
+    require_business_type,
     require_modeled_special_rate_gains,
     with_fields_set,
 )
@@ -624,9 +626,12 @@ def _require_self_employment_split(
 
 
 def require_form_8995(
-    tax_input: TaxReturnInput, pre_qbi_taxable_income: float, row_index: int | None
+    tax_input: TaxReturnInput,
+    pre_qbi_taxable_income: float,
+    net_qbi: float,
+    row_index: int | None,
 ) -> None:
-    """Refuse two businesses that need Form 8995-A.
+    """Require the service-business answer above the limit and refuse two businesses there.
 
     Over the joint threshold Form 8995-A figures each business's deduction
     from that business's own W-2 wages, UBIA and SSTB status. The public QBI
@@ -634,13 +639,19 @@ def require_form_8995(
     spouses each have a business is refused there. Exactly at the threshold
     Form 8995 still applies.
     """
-    if not tax_input.splits_self_employment:
-        return
     filer = tax_input.filer_self_employment_income
     spouse = tax_input.spouse_self_employment_income
     if not filer or not spouse:
+        if "qbi_is_sstb" not in tax_input.model_fields_set:
+            require_business_type(
+                tax_input.year.value,
+                tax_input.filing_status,
+                pre_qbi_taxable_income,
+                net_qbi,
+                row_index,
+            )
         return
-    threshold = _facts.QBI_JOINT_THRESHOLD[tax_input.year.value]
+    threshold = qbi_threshold(tax_input.year.value, tax_input.filing_status)
     if pre_qbi_taxable_income <= threshold:
         return
     row = "" if row_index is None else f"Row {row_index}: "
@@ -1881,11 +1892,16 @@ class GraphBackend:
 
         interpreted = InterpretedTaxReturn(**result)
         interpreted._federal_itemizes = itemizes
-        if tax_input.splits_self_employment:
+        if tax_input.splits_self_employment or (
+            tax_input.self_employment_income > 0
+            and "qbi_is_sstb" not in tax_input.model_fields_set
+        ):
+            net = evaluator.eval(NET_QBI_NODE)
             require_form_8995(
-                tax_input, evaluator.eval(PRE_QBI_TAXABLE_INCOME_NODE), None
+                tax_input, evaluator.eval(PRE_QBI_TAXABLE_INCOME_NODE), net, None
             )
-            interpreted._net_qbi = evaluator.eval(NET_QBI_NODE)
+            if tax_input.splits_self_employment:
+                interpreted._net_qbi = net
         interpreted._reported_lines = tuple(
             convention["id"]
             for convention in _line_conventions(tax_input.state, tax_input.year.value)
@@ -2121,10 +2137,14 @@ class GraphBackend:
             value > 0 for value in final_results[FEDERAL_ITEMIZES]
         ]
         indices = range(count) if row_indices is None else row_indices
-        for tax_input, pre_qbi, index in zip(
-            tax_inputs, final_results.pop(_PRE_QBI), indices, strict=True
+        for tax_input, pre_qbi, net, index in zip(
+            tax_inputs,
+            final_results.pop(_PRE_QBI),
+            final_results[NET_QBI],
+            indices,
+            strict=True,
         ):
-            require_form_8995(tax_input, pre_qbi, index)
+            require_form_8995(tax_input, pre_qbi, net, index)
         final_results[NET_QBI] = [
             net if tax_input.splits_self_employment else None
             for net, tax_input in zip(final_results[NET_QBI], tax_inputs, strict=True)

@@ -650,12 +650,6 @@ def spouse_eligibility_assumption(
 
 
 QBI_LOSS_CARRYFORWARD_ID = "federal.form_8995.qbi_loss_carryforward_not_tracked"
-QBI_JOINT_THRESHOLD = {2024: 383_900, 2025: 394_600}
-"""Form 8995's taxable income limit for a joint return: "Use this form if your
-taxable income, before your qualified business income deduction, is at or below
-$191,950 ($383,900 if married filing jointly)" (2024 Form 8995, p. 1) and
-"$197,300 ($394,600 if married filing jointly)" (2025). Above it Form 8995-A
-applies (i8995 2025 p. 1, Exception 2)."""
 
 
 def qbi_loss_carryforward_assumption(

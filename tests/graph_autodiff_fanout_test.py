@@ -42,6 +42,7 @@ BASE_CASE = dict(
     filing_status="Single",
     w2_income=250_000.0,
     self_employment_income=40_000.0,
+    qbi_is_sstb=False,
     taxable_interest=5_000.0,
     ordinary_dividends=5_000.0,
     long_term_capital_gains=10_000.0,
@@ -290,6 +291,7 @@ def test_solve_through_derived_input_rederives_it():
         filing_status="Single",
         w2_income=250_000.0,
         self_employment_income=60_000.0,
+        qbi_is_sstb=False,
     )
     assert solved == pytest.approx(60_000.0, rel=1e-3)
 
