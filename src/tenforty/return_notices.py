@@ -127,10 +127,11 @@ def _investment(
         from .backends.graph import _input_runtime
 
         probe, _ = _input_runtime(t)
+        # The graph calls this L2i. On both printed Forms 6251 it is line 2g.
         probe.set("us_form_6251_L2i_private_activity_bond", t.tax_exempt_interest)
         if probe.eval("us_form_6251_L11_amt") > 0:
             yield _federal(
-                "form_6251.line_2i.no_private_activity_bonds",
+                "form_6251.line_2g.no_private_activity_bonds",
                 "The estimate assumes none of the tax-exempt interest is from private activity bonds subject to alternative minimum tax.",
             )
     threshold = {

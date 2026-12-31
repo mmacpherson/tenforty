@@ -164,7 +164,7 @@ def test_income_and_age_limits(year):
         (dict(rental_income=10000), "schedule_e.line_26.passive_rental"),
         (
             dict(tax_exempt_interest=200000),
-            "form_6251.line_2i.no_private_activity_bonds",
+            "form_6251.line_2g.no_private_activity_bonds",
         ),
     ],
 )
