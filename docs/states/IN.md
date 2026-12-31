@@ -121,6 +121,13 @@ scalar and batch evaluations alike.
   the federal deduction election. Indiana starts from federal AGI and has no
   itemized deduction, so they matter only through the federal return.
 
+## Outside the state total in 2024 and 2025
+
+The result flags the refundable Indiana earned income credit when the
+federal credit is positive or a parent could still qualify. It is outside
+the state and county tax total. See [2024 Schedule IN-EIC, section A](https://forms.in.gov/Download.aspx?id=16341)
+and [2025 Schedule 5, line 6](https://forms.in.gov/Download.aspx?id=16939).
+
 ## Known gaps
 
 - **Filer someone can claim as a dependent**: the state's own rule for

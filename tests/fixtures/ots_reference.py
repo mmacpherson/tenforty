@@ -76,8 +76,10 @@ def _reference_arguments(
         bound = signature.bind(*args, **kwargs)
     except TypeError:
         return None
+    supplied = frozenset(bound.arguments)
     bound.apply_defaults()
     arguments = dict(bound.arguments)
+    arguments["supplied"] = supplied
     year = arguments["year"]
     years = year if isinstance(year, list) else [year]
     if arguments["backend"] != "ots" or not any(map(_from_reference_year, years)):

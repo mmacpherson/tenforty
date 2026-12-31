@@ -894,14 +894,27 @@ def test_live_shadow_preparation_sample() -> None:
     # 3. No outcome differences: both sides refuse the federal child-count case.
     assert report["outcome_diffs"] == []
 
-    # 4. One assumption difference: the joint one-Schedule-SE record is
-    # Python's alone, not a manifest declaration. Every other federal and state
-    # assumption is a manifest declaration both readers evaluate.
-    joint_se = "federal.schedule_se.joint_one_schedule_se"
+    # The shadow compares manifest readers. These additional records
+    # depend on the federal result or a Python input convention.
+    active = "federal.form_8960.line_4.active_business"
+    separate = "federal.form_1040.line_12e.spouse_not_itemizing"
+    expected = {
+        "fed_se_split": [active],
+        "fed_se_household": [active, "federal.schedule_se.joint_one_schedule_se"],
+        "fed_retirement_active": [separate],
+        "ny_mfs_conventions": [separate],
+        "oh_joint_true": ["oh.local_income_tax"],
+        "oh_joint_false": ["oh.local_income_tax"],
+        "pa_wages_omitted": ["pa.local_earned_income_tax"],
+        "pa_wages_zero": ["pa.local_earned_income_tax"],
+        "pa_wages_active": ["pa.local_earned_income_tax"],
+    }
     assert {
         d["case_id"]: (d["python_only"], d["rust_only"])
         for d in report["assumption_diffs"]
-    } == {f"fed_se_household_{y}": ([joint_se], []) for y in (2024, 2025)}
+    } == {
+        f"{name}_{y}": (ids, []) for y in (2024, 2025) for name, ids in expected.items()
+    }
     f8959 = "federal.form_8959.line_1.w2_box_1_used_as_box_5"
     ctc_all = "federal.schedule_8812.line_4.all_dependents_qualifying_children"
     retirement = "federal.retirement_distributions.no_additional_tax"
@@ -1126,7 +1139,14 @@ def test_indiana_conventions_read_lowered_federal_values() -> None:
     report = compare_shadow_runs(cases, py_rows, rs_rows)
     assert report["paired_ok"] == len(cases)
     assert report["binding_diffs"] == []
-    assert report["assumption_diffs"] == []
+    assert {
+        d["case_id"]: (d["python_only"], d["rust_only"])
+        for d in report["assumption_diffs"]
+    } == {
+        f"{case}_{year}": (["federal.form_1040.line_3b.includes_qualified"], [])
+        for year in (2024, 2025)
+        for case in ("in_wages_dividends", "in_dividends_only")
+    }
     f8959 = "federal.form_8959.line_1.w2_box_1_used_as_box_5"
     for case, row in zip(cases, rs_rows, strict=True):
         expected = {IN_HOUSING}
