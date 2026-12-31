@@ -11,6 +11,12 @@ federal adjusted gross income (Form 1040 line 6b) on Schedule CA, Part I, sectio
 See the [2024 instructions](https://www.ftb.ca.gov/forms/2024/2024-540-ca-instructions.html)
 and [2025 instructions](https://www.ftb.ca.gov/forms/2025/2025-540-ca-instructions.html).
 
+When you pass both positive `social_security_benefits` and
+`state_facts.CA(income_subtractions=...)`, remove any Social Security
+from that total and set `income_subtractions_exclude_social_security=True`
+in the same fact object. Confirm even a zero total, or omit it.
+For example, enter only Treasury interest when that is the only other subtraction.
+
 ## Quick start
 
 Use this for a full-year California resident who cannot be claimed as someone
@@ -94,7 +100,7 @@ Optional facts, 0 allowed:
 | Fact | Schedule CA line | Absent |
 |---|---|---|
 | `state_facts.CA(state_wages=...)` | W-2 box 16, all W-2s added. Box 16 less `w2_income` is added on Part I line 1, column C (or a shortfall subtracted in column B): California taxes employer and pre-tax payroll health savings account contributions (box 12 code W), which box 1 leaves out | No wage adjustment, reported as `ca.schedule_ca.line_1.federal_wages` when wages are nonzero |
-| `state_facts.CA(income_subtractions=...)` | The rest of Part I line 27, column B: the total **less** the column B amounts tenforty enters itself, which are the exempt part of `schedule_1_income` (`schedule_1_income` less `taxable_other_income`) and any shortfall of `state_wages` below `w2_income`. Include, for example, interest on U.S. obligations inside `taxable_interest` (line 2). Not California lottery winnings: they are inside `schedule_1_income` (federal line 8b), so leave them out of `taxable_other_income` instead. Supplying it, 0 included, states that column B is complete. Signed | 0; with interest, reported as `ca.schedule_ca.line_2.us_obligation_interest_taxed` |
+| `state_facts.CA(income_subtractions=...)` | The rest of Part I line 27, column B: the total **less** the column B amounts tenforty enters itself, which are federal line 6b, the exempt part of `schedule_1_income` (`schedule_1_income` less `taxable_other_income`) and any shortfall of `state_wages` below `w2_income`. Include, for example, interest on U.S. obligations inside `taxable_interest` (line 2). Not California lottery winnings: they are inside `schedule_1_income` (federal line 8b), so leave them out of `taxable_other_income` instead. Supplying it, 0 included, states that column B is complete. Signed | 0; with interest, reported as `ca.schedule_ca.line_2.us_obligation_interest_taxed` |
 | `state_facts.CA(income_additions=...)` | The rest of Part I line 27, column C: the total **less** what tenforty enters itself, which is `taxable_exempt_interest` (line 2) and any excess of `state_wages` over `w2_income` (line 1). Include, for example, the federal foreign earned income and housing exclusion (line 8d). A section 529 rollover to a Roth IRA excluded federally also goes here (line 8z), but its 2 1/2% additional tax is not computed (see Known gaps). Signed | 0 |
 
 Optional, married/RDP filing separately only:

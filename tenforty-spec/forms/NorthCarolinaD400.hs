@@ -79,7 +79,7 @@ northCarolinaD400 year taxRate standardDeduction source = form "nc_d400" year $ 
   -- Line 9: Deductions from federal adjusted gross income (Schedule S Part B).
   -- The raw input carries Part B items outside schedule_1_income; the part of
   -- a positive schedule_1_income that North Carolina does not tax is added.
-  l8 <- rawFact DollarsUnit "L8" "deductions" "Deductions from federal adjusted gross income other than the untaxed part of schedule_1_income, which state_facts.NC.taxable_other_income determines"
+  l8 <- rawFact DollarsUnit "L8" "deductions" "Deductions from federal adjusted gross income other than the untaxed part of schedule_1_income, which state_facts.NC.taxable_other_income determines. Exclude benefits already subtracted from federal Form 1040 line 6b."
   otherIncome <- factFor DollarsUnit "Schedule1Income" "schedule_1_income" "other-schedule-1-income" allFilingStatuses [Python, Raw] "Federal Schedule 1 other income"
   taxableOther <- stateFact DollarsUnit "TaxableOtherIncome" "taxable_other_income" taxableOtherIncomeDescription zeroIfAbsent False source
   otherRounded <- interior "Schedule1IncomeRounded" "schedule_1_income_rounded" (roundE otherIncome)

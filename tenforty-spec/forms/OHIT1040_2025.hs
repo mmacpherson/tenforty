@@ -22,7 +22,7 @@ ohIT1040_2025 = form "oh_it1040" 2025 $ do
   l2 <- rawFact DollarsUnit "L2" "oh_additions" "Ohio additions to federal AGI"
 
   -- Line 3: Deductions from federal AGI (from Schedule of Adjustments)
-  l3 <- rawFact DollarsUnit "L3" "oh_deductions" "Ohio deductions from federal AGI"
+  l3 <- rawFact DollarsUnit "L3" "oh_deductions" "Ohio deductions from federal AGI. Exclude benefits already subtracted from federal Form 1040 line 6b."
 
   -- Schedule of Adjustments line 1 adds interest on other states' obligations,
   -- which the federal return excludes; Ohio obligations stay exempt.

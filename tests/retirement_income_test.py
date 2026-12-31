@@ -984,3 +984,76 @@ def test_maine_pension_notice_is_specific_to_retirement_income(year, income):
     )
     assert ("Schedule 1S line 4" in notice.text) is retirement
     assert ("taxable or not" in notice.text) is retirement
+
+
+@pytest.mark.requires_graph
+@pytest.mark.parametrize("year", [2024, 2025])
+@pytest.mark.parametrize("amount", [0, 2_000, -500])
+def test_ca_confirms_schedule_ca_excludes_benefits(year, amount):
+    """A supplied signed total must exclude the new automatic entry."""
+    case = dict(
+        year=year, state="CA", w2_income=80_000, social_security_benefits=24_000
+    )
+    name = "income_subtractions_exclude_social_security"
+    for answer in (None, False):
+        facts = tenforty.state_facts.CA(
+            income_subtractions=amount,
+            income_subtractions_exclude_social_security=answer,
+        )
+        for fn in (
+            tenforty.evaluate_return,
+            tenforty.evaluate_returns,
+            tenforty.marginal_rate,
+        ):
+            with pytest.raises(UnsupportedInputError, match=name) as failure:
+                fn(**case, state_facts=facts)
+            assert failure.value.identifier == f"state_facts.CA.{name}"
+        with pytest.raises(UnsupportedInputError, match=name):
+            tenforty.solve_for_income(target_tax=1000, **case, state_facts=facts)
+    net = tenforty.state_facts.CA(
+        income_subtractions=amount, income_subtractions_exclude_social_security=True
+    )
+    assert (
+        _graph(**case, state_facts=net).state_adjusted_gross_income
+        == _graph(**case).state_adjusted_gross_income - amount
+    )
+    _graph(
+        year=year,
+        state="CA",
+        w2_income=80_000,
+        state_facts=tenforty.state_facts.CA(income_subtractions=amount),
+    )
+
+
+@pytest.mark.requires_graph
+@pytest.mark.parametrize("year", [2024, 2025])
+@pytest.mark.parametrize(
+    "state,axis",
+    [
+        ("AZ", "az_140_L25_sub_ss_benefits"),
+        ("IL", "il_1040_L5_retirement_subtraction"),
+        ("ME", "me_1040me_L10_me_sub_social_security"),
+        ("OR", "or_40_L15_or_sub_socsec"),
+        ("VA", "va_760_L5_social_security"),
+    ],
+)
+def test_raw_benefits_axis_with_automatic_subtraction(year, state, axis):
+    """The raw subtraction can only be varied without a benefit input."""
+    case = dict(year=year, state=state, w2_income=80_000, eitc_eligible=False)
+    tenforty.marginal_rate(**case, wrt=axis)
+    case["social_security_benefits"] = 24_000
+    for fn, kwargs in [
+        (tenforty.marginal_rate, dict(wrt=axis)),
+        (
+            tenforty.solve_for_income,
+            dict(target_tax=1000, for_input=axis, output="state_total_tax"),
+        ),
+    ]:
+        with pytest.raises(
+            UnsupportedInputError, match="social_security_benefits"
+        ) as refusal:
+            fn(**case, **kwargs)
+        assert refusal.value.code == "invalid_axis"
+        assert refusal.value.identifier == axis
+        if state == "IL":
+            assert "other retirement income" in str(refusal.value)

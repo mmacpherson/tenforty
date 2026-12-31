@@ -6,6 +6,11 @@
   tax and change income-tested deductions or credits. Enter benefits once
   with `social_security_benefits`. Virginia also uses the subtraction in
   its age deduction test. Pension and IRA limits remain separate.
+  With positive benefits and California `income_subtractions`, exclude the
+  benefits from that amount and set `income_subtractions_exclude_social_security=True`
+  in `state_facts.CA`. With positive benefits, use `social_security_benefits`
+  for rates and solves in place of the raw state benefit lines in Arizona,
+  Illinois, Maine, Oregon and Virginia.
 
 - **Federal estimates for 2024 and 2025.** If qualified business income is
   positive and taxable income before the deduction exceeds the Form 8995

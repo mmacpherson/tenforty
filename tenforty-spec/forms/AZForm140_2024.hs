@@ -64,7 +64,7 @@ azForm140_2024 = form "az_140" 2024 $ do
   -- after December 31, 2011. Only the filer knows the acquisition dates.
   l23 <- stateFact DollarsUnit "L23" "post_2011_long_term_capital_gains" "Form 140 line 23: the amount from line 5 of the Form 140 Worksheet for Net Long-Term Capital Gain Subtraction for Assets Acquired After December 31, 2011, taken as given" [(status, ZeroIfAbsent) | status <- allFilingStatuses] False "https://azdor.gov/sites/default/files/document/FORMS_INDIVIDUAL_2024_140i.pdf"
   l24 <- interior "L24" "sub_post_2011_gain" $ roundE (roundE l23 .*. rate 0.25)
-  l25 <- roundE <$> rawFact DollarsUnit "L25" "sub_ss_benefits" "Social Security benefits included in federal AGI"
+  l25 <- roundE <$> rawFact DollarsUnit "L25" "sub_ss_benefits" "Social Security benefits included in federal AGI. Exclude benefits already subtracted from federal Form 1040 line 6b."
   l26 <- roundE <$> rawFact DollarsUnit "L26" "sub_pension" "Pension/annuity income"
   l27 <- roundE <$> rawFact DollarsUnit "L27" "sub_military_pay" "Military pay"
   l28 <- roundE <$> rawFact DollarsUnit "L28" "sub_charitable" "Charitable deduction for standard deduction filers"

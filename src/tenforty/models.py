@@ -1192,7 +1192,7 @@ class TaxReturnInput(BaseModel):
         default=0.0,
         ge=0.0,
         description=(
-            "Net Social Security and tier 1 railroad retirement benefits: the "
+            "Enter benefits only once. Net Social Security and tier 1 railroad retirement benefits: the "
             "total of box 5 of every Form SSA-1099 and RRB-1099 (on a joint "
             "return, both spouses' benefits), Form 1040 line 6a. The taxable "
             "part, line 6b, is computed with the Social Security Benefits "

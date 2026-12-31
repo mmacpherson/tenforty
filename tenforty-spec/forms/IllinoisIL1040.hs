@@ -94,7 +94,7 @@ illinoisIL1040 year = form "il_1040" (ilYear year) $ do
 
   -- IL-1040 line 5 includes federal line 6b. The raw retirement
   -- subtraction is additional to that amount and the Schedule 1 split.
-  l5 <- rawFact DollarsUnit "L5" "retirement_subtraction" "Social Security benefits and certain retirement income not in schedule_1_income"
+  l5 <- rawFact DollarsUnit "L5" "retirement_subtraction" "Social Security benefits and certain retirement income not in schedule_1_income. Exclude benefits already subtracted from federal Form 1040 line 6b."
   l6 <- rawFact DollarsUnit "L6" "il_tax_refund" "Illinois Income Tax overpayment not in schedule_1_income"
   otherIncome <- factFor DollarsUnit "Schedule1Income" "schedule_1_income" "other-schedule-1-income" allFilingStatuses [Python, Raw] "Federal Schedule 1 other income"
   taxableOther <- stateFact DollarsUnit "TaxableOtherIncome" "taxable_other_income" taxableOtherIncomeDescription zeroIfAbsent False source

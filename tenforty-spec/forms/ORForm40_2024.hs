@@ -45,7 +45,7 @@ orForm40_2024 = form "or_40" 2024 $ do
   -- Lines 13-19: Oregon subtractions from income
   l13 <- roundE <$> rawFact DollarsUnit "L13" "or_sub_state_refund" "State income tax refund from prior year"
   l14 <- roundE <$> rawFact DollarsUnit "L14" "or_sub_us_interest" "Interest from U.S. obligations"
-  l15 <- roundE <$> rawFact DollarsUnit "L15" "or_sub_socsec" "Social Security included in federal AGI"
+  l15 <- roundE <$> rawFact DollarsUnit "L15" "or_sub_socsec" "Social Security included in federal AGI. Exclude benefits already subtracted from federal Form 1040 line 6b."
   l16 <- roundE <$> rawFact DollarsUnit "L16" "or_sub_federal_pension" "Federal pension income subtraction"
   l17 <- roundE <$> rawFact DollarsUnit "L17" "or_sub_military_pension" "Oregon active duty pay/military pension subtraction"
 
