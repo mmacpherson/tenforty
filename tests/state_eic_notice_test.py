@@ -76,7 +76,9 @@ def test_no_open_credit_notice_without_dependents_or_possible_credit(state, year
         dict(w2_income=20000, num_dependents=1, taxable_interest=15000),
     ):
         result = tf.evaluate_return(**_options(year, state), **facts)
-        assert not _notices(result.assumptions, state)
+        assert bool(_notices(result.assumptions, state)) == (
+            state == "IL" and facts == dict(w2_income=10000)
+        )
 
 
 @pytest.mark.parametrize(
@@ -139,3 +141,79 @@ def test_unknown_count_can_allow_a_credit_without_dependents(year, state):
         )
         assert result.federal_earned_income_credit is None
         assert bool(_notices(result.assumptions, state)) == expected
+
+
+@pytest.mark.parametrize("year", [2024, 2025])
+@pytest.mark.parametrize("eligible", [None, False, True])
+@pytest.mark.parametrize("senior", [True, False])
+def test_illinois_no_child_column(year, eligible, senior):
+    """The federal eligibility answer cannot settle the broader Illinois age rule."""
+    args = dict(
+        year=year,
+        state="IL",
+        filer_65_or_older=senior,
+        num_eitc_children=0,
+        eitc_eligible=eligible,
+    )
+    if eligible and senior:
+        # January 1 is in both age ranges.
+        assert tf.evaluate_return(**args, w2_income=10000).federal_earned_income_credit
+    frame = tf.evaluate_returns(**args, w2_income=[10000, 30000])
+    for index, wages in enumerate((10000, 30000)):
+        result = tf.evaluate_return(**args, w2_income=wages)
+        notices = _notices(result.assumptions, "IL")
+        assert notices == _notices(
+            [tf.Assumption.from_json(a) for a in frame["assumptions"][index]], "IL"
+        )
+        assert bool(notices) == (index == 0)
+        if notices:
+            assert "18 to 24" in notices[0].text and "65 or older" in notices[0].text
+            assert "ITIN" in notices[0].text
+
+
+@pytest.mark.parametrize("year,investment", [(2024, 11600), (2025, 11950)])
+@pytest.mark.parametrize("eligible", [None, False, True])
+def test_illinois_child_and_investment_screen(year, investment, eligible):
+    """Schedule IL-E/EITC, Step 4, and instructions p. 5, question 3."""
+    case = dict(
+        year=year,
+        state="IL",
+        w2_income=13000,
+        num_eitc_children=1,
+        eitc_eligible=eligible,
+    )
+    for dependents in (0, 1):
+        for interest in (investment, investment + 1):
+            result = tf.evaluate_return(
+                **case, num_dependents=dependents, taxable_interest=interest
+            )
+            notices = _notices(result.assumptions, "IL")
+            assert bool(notices) == (interest == investment)
+            if notices:
+                assert "ITIN" in notices[0].text
+                assert ("Child Tax Credit" in notices[0].text) == bool(dependents)
+
+
+@pytest.mark.parametrize("year", [2024, 2025])
+def test_illinois_separate_parent_and_dependent(year):
+    """A possible ITIN does not override the remaining federal tests."""
+    case = dict(year=year, state="IL", w2_income=10000, eitc_eligible=False)
+    assert not _notices(
+        tf.evaluate_return(**case, filer_claimable_as_dependent=True).assumptions, "IL"
+    )
+    case["filing_status"] = "Married/Sep"
+    for children, apart, expected in [
+        (0, True, False),
+        (1, True, True),
+        (1, False, False),
+    ]:
+        result = tf.evaluate_return(
+            **case,
+            num_eitc_children=children,
+            apart_last_six_months=apart,
+            separation_agreement_or_decree=False,
+        )
+        records = _notices(result.assumptions, "IL")
+        assert bool(records) == expected
+        if expected:
+            assert "separated-spouse" in records[0].text

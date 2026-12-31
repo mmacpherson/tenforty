@@ -83,18 +83,33 @@ enters line 2 from `tax_exempt_interest` and subtracts the part that is not
 
 `state_total_tax` stops before the refundable earned income credit on Illinois IL-1040
 line 29 ([2024](https://tax.illinois.gov/content/dam/soi/en/web/tax/forms/incometax/documents/2024/individual/il-1040-instr.pdf) and [2025](https://tax.illinois.gov/content/dam/soi/en/web/tax/forms/incometax/documents/currentyear/individual/il-1040.pdf)).
-Illinois can allow a credit even without a federal credit.
+Illinois can allow an ITIN for the filer, spouse or child. Without a qualifying
+child, Illinois allows ages 18 and up, including 18 to 24 and 65 or older.
+The other federal tests still apply, including the separated-spouse rule for
+a separate filer with a qualifying child. A separate filer without one is
+ineligible. A dependent child under 12 may also qualify the filer for the
+refundable Illinois Child Tax Credit in Step 5. Both credits are outside
+`state_total_tax`.
 
-The graph reports `il.earned_income_credit.not_included`
-for a positive federal credit unless the state screen rules it out. With
-dependents and an unanswered federal credit question, it also reports a
-possible credit if the federal income tests allow one. This check uses the
-stated EIC child count, or the dependent count for the check alone. Supply
-`eitc_eligible` and, if eligible, `num_eitc_children` to determine the federal
-amount. A state-only claim can go unreported. Check the state return separately.
-With `eitc_eligible=True` and no child count, the graph checks all possible
-EIC table columns even when you claim no dependents. It reports a possible
-credit if any column passes the income and state screens.
+The graph reports `il.earned_income_credit.not_included` for a positive
+federal credit and for a possible Illinois credit even when federal
+eligibility is false or unanswered. It checks the stated EIC child count.
+Without one, it checks all possible columns for stated federal eligibility,
+the dependent count for unanswered eligibility with dependents, and
+otherwise the no-child column. This is a reminder to check the schedule.
+The estimate cannot determine Illinois eligibility from the federal answer.
+
+Schedule IL-E/EITC page 1 and Step 4, Table 1, give these income limits.
+Both earned income and adjusted gross income must be below the applicable
+limit. The investment ceiling follows the instructions' page 5 worksheet
+question 3, which excludes amounts above the limit.
+
+| Year and filing status | No children | One | Two | Three or more | Investment ceiling |
+|---|---:|---:|---:|---:|---:|
+| [2024](https://taxarchive.illinois.gov/content/dam/soi/en/web/taxarchive/forms/income-tax/2024/individual/il-1040-schedule-il-e-eic.pdf) nonjoint | $18,591 | $49,084 | $55,768 | $59,899 | [$11,600](https://taxarchive.illinois.gov/content/dam/soi/en/web/taxarchive/forms/income-tax/2024/individual/il-1040-schedule-il-e-eic-instr.pdf#page=5) |
+| 2024 joint | $25,511 | $56,004 | $62,688 | $66,819 | $11,600 |
+| [2025](https://tax.illinois.gov/content/dam/soi/en/web/tax/forms/incometax/documents/currentyear/individual/il-1040-schedule-il-e-eic.pdf) nonjoint | $19,104 | $50,434 | $57,310 | $61,555 | [$11,950](https://tax.illinois.gov/content/dam/soi/en/web/tax/forms/incometax/documents/currentyear/individual/il-1040-schedule-il-e-eic-instr.pdf#page=5) |
+| 2025 joint | $26,214 | $57,554 | $64,430 | $68,675 | $11,950 |
 
 ## Changes for existing callers (2026-12-18)
 

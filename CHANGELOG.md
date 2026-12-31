@@ -1,5 +1,11 @@
 ## [Unreleased]
 
+- **Illinois 2024 and 2025.** A reminder to check the refundable state
+  earned income credit can now appear even when the federal credit is
+  zero or unknown. Illinois allows ITINs and covers childless filers
+  age 18 or older. The reminder also flags the related child tax credit
+  for families with dependents. Tax figures are unchanged.
+
 - **2024 and 2025 disclosures.** Check `assumptions` for filing status
   conditions, allowed losses, missing business and dividend details,
   retirement and investment tax treatment, and credit eligibility. Returns

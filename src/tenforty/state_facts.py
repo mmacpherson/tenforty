@@ -2129,7 +2129,12 @@ _STATE_EIC_LINES = {
         "Illinois IL-1040",
         29,
         29,
-        "Illinois can allow a credit even without a federal credit.",
+        (
+            "Illinois allows filers without a qualifying child from age 18, including "
+            "ages 18 to 24 and 65 or older. A filer, spouse or child can use an "
+            "Individual Taxpayer Identification Number (ITIN). Other federal tests still apply. "
+            "Check Schedule IL-E/EITC even if the federal credit is zero."
+        ),
     ),
     "MA": (
         "Massachusetts Form 1",
@@ -2169,7 +2174,9 @@ def screen_state_eic(row: FactRow, federal_eic: float | None) -> bool:
     return row.state in _STATE_EIC_LINES
 
 
-def state_eic_notice(row: FactRow, *, undetermined: bool) -> Assumption:
+def state_eic_notice(
+    row: FactRow, *, undetermined: bool, has_dependents: bool
+) -> Assumption:
     if row.state == "ME":
         ident = ME_EARNED_INCOME_CREDIT_ID
         text = _ME_EARNED_INCOME_CREDIT_TEXT
@@ -2181,6 +2188,14 @@ def state_eic_notice(row: FactRow, *, undetermined: bool) -> Assumption:
         text = f"state_total_tax excludes the refundable earned income credit on {form} line {line}."
         if caveat:
             text += " " + caveat
+        if row.state == "IL":
+            if row.status == "Married/Sep":
+                text += " A separate filer must have a qualifying child and satisfy the federal separated-spouse test."
+            if has_dependents:
+                text += (
+                    " If you qualify for the Illinois credit with a dependent child under 12, "
+                    "also check the refundable Illinois Child Tax Credit in Step 5, excluded from state_total_tax."
+                )
         if row.state == "NJ" and row.status == "Married/Sep":
             text += (
                 " A separate filer must have a qualifying child who lived with "
