@@ -1,5 +1,12 @@
 ## [Unreleased]
 
+- **2024 and 2025 disclosures.** Check `assumptions` for filing status
+  conditions, allowed losses, missing business and dividend details,
+  retirement and investment tax treatment, and credit eligibility. Returns
+  also flag potential local taxes or credits outside the state total in
+  Indiana, Massachusetts, New Jersey, New York, Ohio, Oregon and Pennsylvania.
+  These notices leave the figures unchanged.
+
 - **Federal estimates for 2024 and 2025.** If qualified business income is
   positive and taxable income before the deduction exceeds the Form 8995
   limit, pass `qbi_is_sstb=True` for a specified service trade or business

@@ -174,6 +174,13 @@ Income Credit caps what they owe at 10% of the excess, deductions or not.
 | Whole dollars | Cents carried | Each line rounded | The form's whole-dollar method |
 | 4% surtax base | Line 19 | Lines 21 + 23a + 23b + 24 | Schedule 4% Surtax lines 1-4 |
 
+## Outside the state total in 2024 and 2025
+
+If you claim dependents and do not file separately, check the refundable
+child and family credit for children under 13, dependents age 65 or older
+and dependents with disabilities. See line 46 of [2024 Form 1](https://www.mass.gov/doc/2024-form-1-instructions/download)
+and [2025 Form 1](https://www.mass.gov/doc/2025-form-1-massachusetts-resident-income-tax-return/download).
+
 ## Known gaps
 
 Each is silent unless listed under assumptions above; sizes are rough.

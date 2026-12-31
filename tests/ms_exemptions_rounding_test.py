@@ -432,7 +432,13 @@ def test_independent_ms_returns(case, year, backend):
     expected = ["federal.form_8959.line_1.w2_box_1_used_as_box_5"]
     if status == "MFS" and spouse65:
         expected.insert(0, "federal.form_1040.line_12e.spouse_eligibility")
-    assert [a.id for a in result.assumptions] == expected
+    if status == "MFS":
+        expected.append("federal.form_1040.line_12e.spouse_not_itemizing")
+    # At $50,000 a one-child credit is possible in 2025 or on a joint
+    # return. Two qualifying children leave room in either year.
+    if dependents >= 2 or (dependents and (year == 2025 or status == "J")):
+        expected.append("federal.schedule_eic.undetermined")
+    assert [a.id for a in result.assumptions] == sorted(expected)
 
 
 @pytest.mark.parametrize("year,tax", [(2024, 1274), (2025, 1192)])

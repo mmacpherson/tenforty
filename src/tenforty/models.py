@@ -546,6 +546,7 @@ def separate_parent_route(
 class TaxReturnInput(BaseModel):
     model_config = ConfigDict(allow_inf_nan=False)
 
+    _ordinary_raised: bool = PrivateAttr(default=False)
     _state_facts: dict[str, object] = PrivateAttr(default_factory=dict)
     """The state facts active for this return (tenforty.state_facts), set by the
     public API after validation; read by the graph backend's fact lowerings."""
@@ -778,7 +779,7 @@ class TaxReturnInput(BaseModel):
     short_term_capital_gains: float = Field(
         default=0.0,
         description=(
-            "Net short-term capital gain or loss (federal Schedule D), taken "
+            "Net short-term capital gain or loss after any carryover (federal Schedule D), taken "
             "unchanged as the state amount. OTS NJ enters it with "
             "long_term_capital_gains on NJ-1040 line 19: no NJ basis, "
             "taxability or business-property difference on Schedule NJ-DOP is "
@@ -798,7 +799,7 @@ class TaxReturnInput(BaseModel):
     long_term_capital_gains: float = Field(
         default=0.0,
         description=(
-            "Net long-term capital gain or loss (federal Schedule D). OTS NJ "
+            "Net long-term capital gain or loss after any carryover (federal Schedule D). OTS NJ "
             "nets it with short_term_capital_gains on NJ-1040 line 19, and OTS "
             "PA on PA-40 line 5 (see "
             "short_term_capital_gains)."
@@ -1018,7 +1019,8 @@ class TaxReturnInput(BaseModel):
             "2018-2023) and, for 2025, the Schedule 1-A senior "
             "deduction: $6,000 reduced by 6% of modified AGI over $75,000 ($150,000 "
             "married filing jointly), not for married filing separately. The senior "
-            "deduction is taken with either the standard or itemized deduction and "
+            "deduction assumes a valid Social Security number for each person claiming it. "
+            "It is taken with either the standard or itemized deduction and "
             "is added back for the AMT. A filer who can be claimed as a dependent "
             "takes the box on line 4b of the Standard Deduction Worksheet for "
             "Dependents (see filer_claimable_as_dependent). The NJ graph adds the $1,000 NJ-1040 line 7 exemption, as "
@@ -1299,7 +1301,8 @@ class TaxReturnInput(BaseModel):
         default=0.0,
         description=(
             "Bargain element of incentive stock options exercised and held "
-            "(Form 6251 line 2i), an AMT adjustment federally. The PA graph adds "
+            "(Form 6251 line 2i), an AMT adjustment federally. The estimate excludes "
+            "any prior-year minimum tax credit from Form 8801. The PA graph adds "
             "it to PA-40 line 1a compensation, where PA taxes the spread at "
             "exercise (PA Personal Income Tax Guide, Gross Compensation), and "
             "refuses a negative value."
@@ -1470,6 +1473,20 @@ class TaxReturnInput(BaseModel):
         if self.num_ctc_dependents is None:
             return self.num_dependents
         return self.num_ctc_dependents
+
+    @property
+    def eic_answers_supplied(self) -> bool:
+        """Whether the caller has started answering the credit questions."""
+        return any(
+            value is not None
+            for value in (
+                self.eitc_eligible,
+                self.num_eitc_children,
+                self.apart_last_six_months,
+                self.separation_agreement_or_decree,
+                self.separate_homes_at_year_end,
+            )
+        )
 
     @property
     def separate_eic_route(self) -> str | None:
@@ -1805,6 +1822,7 @@ class TaxReturnInput(BaseModel):
         # qualified dividends is specified, ordinary dividends would be zero,
         # and that will give an incorrect result.
         if self.qualified_dividends > self.ordinary_dividends:
+            self._ordinary_raised = True
             self.ordinary_dividends = self.qualified_dividends
         return self
 
@@ -1963,6 +1981,7 @@ def with_fields_set(
     fields = TaxReturnInput.model_fields
     return TaxReturnInput.model_construct(
         _fields_set={name for name in supplied if name in fields},
+        _ordinary_raised=tax_input._ordinary_raised,
         **{name: getattr(tax_input, name) for name in fields},
     )
 
@@ -2085,7 +2104,10 @@ class InterpretedTaxReturn(BaseModel):
             "determined zero; NaN is a failed computation."
         ),
     )
-    federal_total_tax: float = 0.0
+    federal_total_tax: float = Field(
+        default=0.0,
+        description="Federal total tax after nonrefundable credits and before refundable credits and payments.",
+    )
 
     state_adjusted_gross_income: float = 0.0
     state_taxable_income: float = 0.0

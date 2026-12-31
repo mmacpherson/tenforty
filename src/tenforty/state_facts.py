@@ -3639,6 +3639,9 @@ FORM_8615_THRESHOLD: Mapping[int, int] = {
 Form 8615, Who Must File, each year; tests/fixtures/claimable-dependent/evidence.md)."""
 
 FORM_8615_UNEARNED_INPUTS: tuple[str, ...] = (
+    "taxable_ira_distributions",
+    "taxable_pensions",
+    "unemployment_compensation",
     "taxable_interest",
     "ordinary_dividends",
     "rental_income",
