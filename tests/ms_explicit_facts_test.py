@@ -402,6 +402,7 @@ def test_hoh_resident_dependent_baseline_and_parent_elsewhere_override(
         (40200, 1329) if explicit is False else (37100, 1192)
     )
     assert [a.id for a in result.assumptions] == [
+        "federal.form_2441.care_credit_excluded",
         "federal.form_8959.line_1.w2_box_1_used_as_box_5",
         "federal.schedule_eic.undetermined",
     ]

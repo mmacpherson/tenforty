@@ -60,7 +60,7 @@ def test_description_documents_the_per_backend_meanings():
         "CA540_P2_Add_6",
         "state_facts.CA(itemized_deductions=...)",
         "al_40_L12_std",
-        "tenforty-yu51",
+        "DeprecationWarning",
     ):
         assert needle in description, needle
 

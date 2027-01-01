@@ -195,7 +195,7 @@ def test_auto_refuses_out_of_scope_state_ots_lacks_with_its_reason(year):
     with pytest.raises(UnsupportedReturnError) as refusal:
         routing.select_backend("auto", year, "NH")
     message = str(refusal.value)
-    assert EVIDENCE in message
+    assert "not yet validated" in message and "tenforty-" not in message
     assert "backend='graph'" in message
 
 
@@ -214,10 +214,10 @@ def test_ms_2025_is_back_in_scope_once_its_ties_round_exactly():
     assert routing.select_backend("graph", 2025, "MS") == "graph"
 
 
-def test_auto_refusal_cites_the_defect_bead():
-    """A defect-excluded state OTS lacks names its bead in the refusal."""
+def test_auto_refusal_explains_scope():
+    """Explain the missing validation in public terms."""
     assert not routing.ots_covers(2024, OTSState.MT)
-    with pytest.raises(UnsupportedReturnError, match=r"tenforty-b72\.7"):
+    with pytest.raises(UnsupportedReturnError, match="not yet validated"):
         routing.select_backend("auto", 2024, "MT")
 
 
@@ -242,7 +242,7 @@ def test_prepared_itemized_contract_admission(year, state):
     if state == OTSState.MD:
         assert not graph_state_in_scope(state, year)
         assert "tenforty-scvq" in exclusion_reasons(state, year)
-        with pytest.raises(UnsupportedReturnError, match="tenforty-scvq"):
+        with pytest.raises(UnsupportedReturnError, match="not yet validated"):
             routing.select_backend("auto", year, state)
         return
     assert graph_state_in_scope(state, year)

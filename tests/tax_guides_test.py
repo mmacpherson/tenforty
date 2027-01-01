@@ -19,7 +19,7 @@ def test_same_guide_for_reader_and_assistant(year, state, page):
     """Every checklist field has a prompt and the same public name as its input."""
     checklist = tf.guide(year=year, state=state)
     path = PAGES / f"{page}-{year}.md"
-    assert path.read_text(encoding="utf-8") == f"{checklist}\n", (
+    assert path.read_text(encoding="utf-8") == f"{checklist.full()}\n", (
         "Run scripts/generate_tax_guides.py"
     )
     data = json.loads(json.dumps(asdict(checklist)))
@@ -30,7 +30,7 @@ def test_same_guide_for_reader_and_assistant(year, state, page):
         + checklist.conditional_inputs
         + checklist.optional_inputs
     )
-    assert all(q["prompt"] in str(checklist) for q in data["questions"])
+    assert all(q["prompt"] in checklist.full() for q in data["questions"])
     if state:
         assert set(names) == {f.name for f in tf.state_facts.available(state, year)}
         assert checklist.required_inputs == ("county_code",)
@@ -70,13 +70,13 @@ def test_run_guide_example(year, state):
     ("year", "state"),
     [(2023, None), (2025, "CA")],
 )
-def test_missing_guide_never_substitutes_another_year_or_jurisdiction(year, state):
-    """Only documented guides can be selected."""
-    with pytest.raises(ValueError, match="Guides cover"):
-        tf.guide(year=year, state=state)
+def test_guide_never_substitutes_another_year_or_jurisdiction(year, state):
+    """Each covered return has its own checklist."""
+    guide = tf.guide(year=year, state=state)
+    assert (guide.year, guide.state) == (year, state)
 
 
-@pytest.mark.parametrize(("year", "state"), [(2026, "IN"), (2023, "IN"), (2025, "CT")])
+@pytest.mark.parametrize(("year", "state"), [(2026, "IN"), (2023, "IN")])
 def test_unsupported_return_is_distinct_from_missing_guide(year, state):
     """An unsupported return gets the same refusal as the default route."""
     with pytest.raises(tf.UnsupportedReturnError):
@@ -178,7 +178,7 @@ def test_interview_asks_about_residency_first(year):
         "Part-year resident and nonresident state returns are not computed.",
     ):
         assert phrase in first.prompt
-    rendered = str(checklist)
+    rendered = checklist.full()
     assert f"- {first.prompt}\n" in rendered and f"- {first.prompt} (" not in rendered
     assert "US citizens and resident aliens" in checklist.summary
     coverage = " ".join((PAGES.parent / "coverage.md").read_text("utf-8").split())
@@ -218,9 +218,9 @@ def test_federal_guide_says_what_is_left_out(year):
     checklist = tf.guide(year=year)
     left_out = " ".join(checklist.limitations)
     for phrase in (
-        "left out of the result, without a warning or a record in `result.assumptions`",
+        "Some items have no input and may be omitted silently",
         "other than the deductible half of self-employment tax",
-        "education, child and dependent care and saver's credits",
+        "education and saver's credits",
         "records each such provision as not applied",
         "state.blindness.provision_not_researched",
         "limited standard deduction of the Standard Deduction Worksheet for Dependents",
@@ -236,7 +236,7 @@ def test_federal_guide_says_what_is_left_out(year):
         "the under-65 disability route",
     ):
         assert phrase in left_out
-        assert phrase in str(checklist)
+        assert phrase in checklist.full()
     assert (PAGES.parent / "coverage.md").is_file()
 
 
@@ -245,8 +245,8 @@ def test_skill_asks_about_left_out_items():
     skill = files(tf).joinpath(".agents/skills/tenforty/SKILL.md").read_text("utf-8")
     text = " ".join(skill.split())
     assert "Ask about the gaps in the guide's limitations that could apply" in text
-    assert "A federal return with one is not refused" in text
-    assert "not already included through a documented workaround" in text
+    assert "Never recode income" in text
+    assert "tf.check" in text
     assert "Give a direction only where the coverage page gives one" in text
     assert "outside scope" in text
     assert "Ask about residency first" in text

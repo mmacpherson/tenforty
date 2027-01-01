@@ -141,7 +141,7 @@ def test_unknown_count_can_allow_a_credit_without_dependents(year, state):
         result = tf.evaluate_return(
             **_options(year, state), w2_income=wages, eitc_eligible=True
         )
-        assert result.federal_earned_income_credit is None
+        assert result.federal_earned_income_credit == (None if wages == 30000 else 0)
         assert bool(_notices(result.assumptions, state)) == expected
 
 

@@ -66,7 +66,14 @@ line 6b, so `social_security_benefits` is applied. The pension and annuity
 exclusion (line 29) is not applied to `taxable_ira_distributions` or
 `taxable_pensions`; those and `unemployment_compensation` reach New York
 income as federally taxed and record `state.retirement_income.not_applied`.
-The New York figure with them is provisional.
+The estimate is too high when either exclusion reduces your tax. IT-201
+line 26 exempts qualifying New York State, New York local government and
+federal government pensions in full. Line 29 excludes up to $20,000 per
+person of other qualifying pension and annuity income, including eligible
+IRA distributions, received at or after age 59½. Check the
+[2024 IT-201 instructions](https://www.tax.ny.gov/forms/html-instructions/2024/it/it201i-2024.htm)
+or [2025 IT-201 instructions](https://www.tax.ny.gov/forms/html-instructions/2025/it/it201i-2025.htm)
+for qualifying plans and beneficiary rules.
 
 ## Facts
 
@@ -194,14 +201,8 @@ The estimate does not know each child's age.
   `filer_claimable_as_dependent`, or `spouse_claimable_as_dependent` on a
   joint return, records `state.claimable_dependent.provision_not_researched`.
 - **New York City and Yonkers tax** (lines 47-58), above. tenforty-s48h.96.
-- **Pension exclusion and government pensions** (lines 26 and 29). There is
-  no pension input. A retiree who folds pension income into another input pays
-  New York tax on the $20,000 exclusion (up to about $1,370) and on New York,
-  local and federal government pensions, which New York exempts in full.
-- **Social Security** (line 27). There is no benefits input. Taxable
-  benefits passed in `schedule_1_income` are exempt when
-  `taxable_other_income` leaves them out; put anywhere else (wages, say),
-  they are taxed, though New York exempts them.
+- **Pension exclusion and government pensions** (lines 26 and 29).
+  See [Retirement income](#retirement-income) above.
 - **U.S. Treasury interest** (line 28). `taxable_interest` is taxed whole;
   New York exempts interest on U.S. obligations, so tax is too high by the
   marginal rate (4% to 10.9%) on it; reported on graph as

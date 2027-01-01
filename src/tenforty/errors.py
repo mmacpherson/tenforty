@@ -115,8 +115,16 @@ class GraphRuntimeError(ValueError):
     name = property(lambda self: self._name)
     field = property(lambda self: self._field)
     row = property(lambda self: self._row)
-    identifier = property(lambda self: self._identifier)
+    identifier = property(
+        lambda self: self._identifier or getattr(self, "_public_identifier", None)
+    )
     details = property(lambda self: self._details)
+
+    def __str__(self):
+        """Append guidance only to the public exception display."""
+        message = super().__str__()
+        call = getattr(self, "next_call", None)
+        return f"{message} Next: {call}" if call else message
 
     def as_dict(self):
         """Return a fresh JSON-safe description without original exception state."""
@@ -129,9 +137,9 @@ class GraphRuntimeError(ValueError):
             "name": self.name,
             "field": self.field,
             "row": self.row,
-            "identifier": self.identifier,
+            "identifier": self._identifier,
             "details": _thaw(self.details),
-            "message": str(self),
+            "message": super().__str__(),
         }
 
 

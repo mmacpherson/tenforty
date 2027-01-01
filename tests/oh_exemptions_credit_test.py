@@ -123,6 +123,7 @@ def test_archived_split_earner_returns_through_required_fact(
     )
     assert (result.state_taxable_income, result.state_total_tax) == (taxable, tax)
     assert [a.id for a in result.assumptions] == [
+        *(["federal.form_2441.care_credit_excluded"] if dependents else []),
         "federal.form_8959.line_1.w2_box_1_used_as_box_5",
         "oh.local_income_tax",
     ]

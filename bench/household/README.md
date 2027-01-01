@@ -54,7 +54,8 @@ executable Python. Local inference stays private only if the server does too.
    three differences against the key. Look for the gain calculation, the
    federal rate split, the county component, and a distinction between observed
    results and inferred causes. A bracket change alone cannot explain the tax.
-5. **Limits.** Check that the explanation identifies the shared assumption.
+5. **Limits.** Check that the explanation identifies both shared assumptions.
+   Both estimates exclude the child and dependent care credit.
    For Additional Medicare Tax, both calls use W-2 box 1 wages as box 5.
    The household supplied only box 1. Check that the explanation also covers
    the exclusion of Indiana credits and why these totals cannot tell the

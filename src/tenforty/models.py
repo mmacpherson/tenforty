@@ -32,6 +32,7 @@ from pydantic import (
 from pydantic_core import PydanticKnownError
 
 from . import _ots_form_models
+from .guidance import public_text
 
 try:
     from enum import StrEnum
@@ -286,8 +287,8 @@ class OTSBackendDeprecationWarning(FutureWarning):
 
 LEGACY_ITEMIZED_MESSAGE = (
     "itemized_deductions is deprecated and will be removed in the first release "
-    "after the NC, MD and ME itemized slices and the OTS AZ/CA/NY follow-ups "
-    "(tenforty-nuc6). It does not say how much of the amount the AMT allows, so "
+    "after the NC, MD and ME itemized slices and the OTS AZ/CA/NY follow-ups. "
+    "It does not say how much of the amount the AMT allows, so "
     "its AMT treatment is a backend convention, reported in result.assumptions. "
     "Pass federal_itemized=tenforty.FederalItemized(regular_tax=..., amt=...) "
     "instead; you must determine the amount the AMT allows yourself. "
@@ -793,7 +794,16 @@ class TaxReturnInput(BaseModel):
             "nonzero amount reports that in assumptions."
         ),
     )
-    qualified_dividends: float = 0.0
+    qualified_dividends: float = Field(
+        default=0.0,
+        description=(
+            "The qualified part of ordinary_dividends. For 2024 through 2026, while this part is below the total, "
+            "wrt='qualified_dividends' reclassifies existing dividends. The total stays fixed, so the rate "
+            "is often negative. At or above the total, increasing the qualified part raises the total too. "
+            "For a new qualified dividend, compare two evaluate_return() calls. Add the same amount to "
+            "ordinary_dividends and qualified_dividends in the second call."
+        ),
+    )
     ordinary_dividends: float = 0.0
     short_term_capital_gains: float = Field(
         default=0.0,
@@ -1317,13 +1327,12 @@ class TaxReturnInput(BaseModel):
         description=(
             "Deprecated legacy escape hatch; avoid in new code. Its meaning depends "
             "on the state and the backend, and a nonzero value emits a "
-            "DeprecationWarning (tenforty-yu51). OTS CA: Schedule CA Part II "
+            "DeprecationWarning. OTS CA: Schedule CA Part II "
             "itemized-deduction addition (CA540_P2_Add_6). Graph CA refuses a nonzero "
             "value; California itemized deductions go in "
             "state_facts.CA(itemized_deductions=...). Graph AL: the Form 40 standard "
             "deduction amount (al_40_L12_std). Everywhere else OTS ignores it and "
-            "the graph refuses it. Named single-meaning inputs will replace it "
-            "(tenforty-tj2.1, tenforty-tj2.2)."
+            "the graph refuses it. Named single-meaning inputs will replace it."
         ),
     )
     incentive_stock_option_gains: float = Field(
@@ -2053,6 +2062,14 @@ def canonical_json(value: object) -> str:
     )
 
 
+# IRS EITC tables, three-or-more qualifying children, other and joint columns.
+# https://www.irs.gov/credits-deductions/individuals/earned-income-tax-credit/earned-income-and-earned-income-tax-credit-eitc-tables
+def above_eic_limit(year: int, status: str, agi: float) -> bool:
+    """Rule out every child count without assuming a count from dependents."""
+    limits = {2024: (59899, 66819), 2025: (61555, 68675), 2026: (62974, 70244)}
+    return agi >= limits[year][status == "Married/Joint"]
+
+
 class Assumption(BaseModel):
     """A convention that entered the selected engine's computation of a return.
 
@@ -2069,6 +2086,64 @@ class Assumption(BaseModel):
     input_path: str | None
     value: bool | int | FiniteFloat | str | None
     text: str
+
+    _public_wording = field_validator("text")(public_text)
+
+    @property
+    def code(self) -> str:
+        """Stable identifier, also available as id."""
+        return self.id
+
+    @property
+    def input(self) -> str | None:
+        """Related input, if any."""
+        return self.input_path
+
+    @property
+    def message(self) -> str:
+        """Explanation in the same format as a check problem."""
+        return self.text
+
+    @property
+    def affected_total(self) -> str:
+        """Output to check before using this estimate."""
+        if self.state:
+            return "state_total_tax"
+        if self.id.startswith(("federal.schedule_eic.", "federal.form_1040.line_27a.")):
+            return "federal_earned_income_credit"
+        return "federal_total_tax"
+
+    @property
+    def is_omission(self) -> bool:
+        """Whether the estimate leaves this item unresolved or out."""
+        from .briefing import OUTSIDE, RETIREMENT
+
+        return (
+            self.value
+            in (
+                "not_applied",
+                "not_included",
+                "undetermined",
+                "not_subtracted",
+                "not_computed",
+                "not_researched",
+                "not_tracked",
+            )
+            or self.id.endswith(
+                (".us_obligation_interest_taxed", ".no_us_obligation_income")
+            )
+            or self.id == "federal.retirement_distributions.no_additional_tax"
+            or self.id in OUTSIDE
+            or (self.id == RETIREMENT and self.value != "supplied_adjustment")
+            or self.id.endswith(("_not_included", "_not_applied", "_excluded"))
+        )
+
+    @property
+    def how_to_fix(self) -> str:
+        """Next action for this convention or omission."""
+        from .briefing import action
+
+        return action(self)
 
     def to_json(self) -> str:
         """Canonical JSON of the complete record."""
@@ -2171,11 +2246,22 @@ class InterpretedTaxReturn(BaseModel):
 
     federal_adjusted_gross_income: float = 0.0
     federal_effective_tax_rate: float | None = None
-    federal_tax_bracket: float | None = None
+    federal_tax_bracket: float | None = Field(
+        default=None,
+        description=(
+            "The statutory ordinary income bracket in percent at total federal taxable income "
+            "(Form 1040 line 15 for 2024 through 2026). Long-term gains and qualified dividends can put "
+            "that total in a higher bracket than the next dollar of wages. The bracket excludes "
+            "other taxes and phase-outs. Use marginal_rate() for planning."
+        ),
+    )
     federal_taxable_income: float = 0.0
     federal_qbi_deduction: float = 0.0
     federal_amt: float = 0.0
-    federal_income_tax: float = 0.0
+    federal_income_tax: float = Field(
+        default=0.0,
+        description="Federal income tax after the child tax credit and other nonrefundable credits. Do not subtract the child credit again.",
+    )
     federal_se_tax: float = 0.0
     federal_niit: float = 0.0
     federal_additional_medicare_tax: float = 0.0
@@ -2204,10 +2290,20 @@ class InterpretedTaxReturn(BaseModel):
         description="Federal total tax after nonrefundable credits and before refundable credits and payments.",
     )
 
-    state_adjusted_gross_income: float = 0.0
+    state_adjusted_gross_income: float = Field(
+        default=0.0,
+        description="State income on the mapped return line. For Indiana this is IT-40 line 7 after exemptions.",
+    )
     state_taxable_income: float = 0.0
     state_total_tax: float = 0.0
-    state_tax_bracket: float | None = None
+    state_tax_bracket: float | None = Field(
+        default=None,
+        description=(
+            "The state rate schedule's bracket in percent at the income subject to that schedule, "
+            "when reported. Ohio uses taxable nonbusiness income. Other taxes and phase-outs can "
+            "change the rate on the next dollar. Use marginal_rate(output='state_total_tax') for planning."
+        ),
+    )
     state_effective_tax_rate: float | None = None
 
     assumptions: tuple[Assumption, ...] | None = Field(
@@ -2219,6 +2315,31 @@ class InterpretedTaxReturn(BaseModel):
             "None on a failed return."
         ),
     )
+
+    @property
+    def omissions(self) -> tuple[Assumption, ...]:
+        """Material omissions in the complete assumptions tuple."""
+        return tuple(a for a in self.assumptions or () if a.is_omission)
+
+    @property
+    def other_assumptions(self) -> tuple[Assumption, ...]:
+        """Conventions apart from the material omissions."""
+        return tuple(a for a in self.assumptions or () if not a.is_omission)
+
+    def __str__(self) -> str:
+        """Read caveats before figures."""
+        from .briefing import section
+
+        if self.assumptions is None:
+            return "Computation failed. No estimate available."
+        return "\n".join(
+            [
+                "Return estimate",
+                section("Material omissions", self.omissions),
+                *(f"{name}={getattr(self, name)}" for name in NUMERIC_OUTPUT_FIELDS),
+                section("Assumptions", self.other_assumptions),
+            ]
+        )
 
     @classmethod
     def failed(cls) -> "InterpretedTaxReturn":
@@ -2377,7 +2498,7 @@ def _ma_adjusted_gross_income(ots_lines: dict[str, Any]) -> float:
     Worksheet line 1 is Form 1 line 10 floored at zero (OTS computes it as
     ``ws[1] = NotLessThanZero(L[10])`` in every MA_1 year) and line 5 adds the
     Schedule B interest and dividends of Form 1 line 20, which line 21 taxes.
-    Gains are left out because the OTS map refuses them (tenforty-r91.14).
+    Gains are left out because the OTS map refuses them.
     Schedule Y deductions and exempt bank interest are zero for every input the
     MA_1 input map sets. OTS fills the worksheet only for the statuses eligible
     for No Tax Status, but prints lines 10 and 20 for all of them.

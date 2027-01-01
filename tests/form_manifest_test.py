@@ -177,7 +177,7 @@ def test_generated_limit_only_restricts_the_dependent_output(monkeypatch):
     assert limitation_reasons(2024, "MS", "Single", "Python", "state_total_tax") == (
         "tenforty-toy",
     )
-    with pytest.raises(UnsupportedReturnError, match="tenforty-toy") as failure:
+    with pytest.raises(UnsupportedReturnError, match="state_total_tax") as failure:
         evaluate_return(year=2024, state="MS", backend="graph", w2_income=50_000)
     assert failure.value.code == "limited_output"
     assert failure.value.identifier == "state_total_tax"
@@ -242,6 +242,7 @@ def test_reported_baseline_applies_only_when_the_fact_is_absent(monkeypatch):
     assert record.input_path == "state_facts.MS.head_of_family_eligible"
     assert record.value is True
     assert [r.id for r in applied.assumptions] == [
+        "federal.form_2441.care_credit_excluded",
         "federal.form_8959.line_1.w2_box_1_used_as_box_5",
         record.id,
     ]
@@ -250,7 +251,8 @@ def test_reported_baseline_applies_only_when_the_fact_is_absent(monkeypatch):
         state_facts=state_facts.MS(head_of_family_eligible=False, state_wages=50_000),
     )
     assert [r.id for r in overridden.assumptions] == [
-        "federal.form_8959.line_1.w2_box_1_used_as_box_5"
+        "federal.form_2441.care_credit_excluded",
+        "federal.form_8959.line_1.w2_box_1_used_as_box_5",
     ]
 
 

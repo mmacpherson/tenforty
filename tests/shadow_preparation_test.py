@@ -899,6 +899,10 @@ def test_live_shadow_preparation_sample() -> None:
     active = "federal.form_8960.line_4.active_business"
     separate = "federal.form_1040.line_12e.spouse_not_itemizing"
     expected = {
+        **{
+            f"fed_ctc_{kind}": ["federal.form_2441.care_credit_excluded"]
+            for kind in ("active", "zero", "omitted")
+        },
         "fed_se_split": [active],
         "fed_se_household": [active, "federal.schedule_se.joint_one_schedule_se"],
         "fed_retirement_active": [separate],

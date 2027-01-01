@@ -4,6 +4,7 @@ from collections.abc import Iterable, Iterator, Mapping
 from functools import cached_property
 from math import ceil
 
+from .briefing import CARE_CREDIT, STATE_NOTICES
 from .models import Assumption, OTSState, TaxReturnInput, qbi_threshold
 
 
@@ -86,6 +87,27 @@ def household_notices(
     year: int, status: str, values: Mapping, credit: float | None
 ) -> Iterator[Assumption]:
     """Describe the status and January 1 rules shared by all three years."""
+    if values["num_dependents"] and (
+        values["w2_income"] > 0
+        or any(
+            (values.get(k) or 0) > 0
+            for k in (
+                "self_employment_income",
+                "filer_self_employment_income",
+                "spouse_self_employment_income",
+            )
+        )
+    ):
+        yield _federal(
+            "form_2441.care_credit_excluded",
+            CARE_CREDIT,
+        )
+    if values["rental_income"] > 0:
+        yield _federal(
+            "qbi.rental_profit_excluded",
+            "The qualified business income deduction excludes rental profit. If the rental qualifies as a trade or business, tax may be too high.",
+            "rental_income",
+        )
     if values["schedule_1_income"] > 0:
         yield _federal(
             "schedule_1.line_8z.no_passthrough_deduction",
@@ -358,7 +380,8 @@ def state_notices(
 ) -> Iterator[Assumption]:
     """Disclose material local taxes and credits outside the state total."""
 
-    def notice(name, text):
+    def notice(name):
+        text = STATE_NOTICES[name][2]
         return Assumption(
             id=f"{state.lower()}.{name}",
             state=state,
@@ -375,36 +398,18 @@ def state_notices(
         or (t.spouse_self_employment_income or 0) > 0
     )
     if state == "OH" and (earned or taxable > 0):
-        yield notice(
-            "local_income_tax",
-            "Ohio state tax excludes municipal and school district income taxes. Check the municipalities where you worked and lived and your school district of residence.",
-        )
+        yield notice("local_income_tax")
     if state == "PA" and earned:
-        yield notice(
-            "local_earned_income_tax",
-            "Pennsylvania state tax excludes local earned income tax on wages and net profits. Check your work and home addresses.",
-        )
+        yield notice("local_earned_income_tax")
     if state == "OR" and year == 2025:
-        yield notice(
-            "form_or40.line_32.kicker",
-            "Oregon state tax excludes the refundable kicker on Form OR-40 line 32. Check your 2024 Oregon tax liability.",
-        )
+        yield notice("form_or40.line_32.kicker")
     if state == "NY" and _empire_state_possible(t, agi):
-        yield notice(
-            "it201.line_63.empire_state_child_credit",
-            "New York state tax excludes the refundable Empire State child credit for qualifying children under 17. Check Form IT-213 and IT-201 line 63.",
-        )
+        yield notice("it201.line_63.empire_state_child_credit")
     if t.filing_status != "Married/Sep" and t.num_dependents:
         if state == "NJ" and taxable <= 80000:
-            yield notice(
-                "nj1040.line_65.child_tax_credit",
-                "New Jersey state tax excludes the refundable child tax credit for dependents age 5 or younger. Check NJ-1040 line 65.",
-            )
+            yield notice("nj1040.line_65.child_tax_credit")
         if state == "MA":
-            yield notice(
-                "form_1.line_46.child_and_family_credit",
-                "Massachusetts state tax excludes the refundable child and family credit. Check Form 1 line 46 for children under 13, dependents age 65 or older and dependents with disabilities.",
-            )
+            yield notice("form_1.line_46.child_and_family_credit")
     if state == "IN" or (state == "PA" and year == 2025 and earned):
         if credit is None and t.num_dependents and t.missing_eic_fact:
             from .backends.graph import omitted_state_eic_possible
@@ -414,12 +419,6 @@ def state_notices(
         elif not credit:
             return
         if state == "IN":
-            yield notice(
-                "it40.schedule_5.line_6.earned_income_credit",
-                "Indiana state tax excludes the refundable earned income credit. Check Schedule IN-EIC and IT-40 Schedule 5 line 6.",
-            )
+            yield notice("it40.schedule_5.line_6.earned_income_credit")
         else:
-            yield notice(
-                "pa40.working_pennsylvanians_tax_credit",
-                "Pennsylvania state tax excludes the Working Pennsylvanians Tax Credit. The department calculates it at 10% of the federal earned income credit when you claim that credit and file both returns.",
-            )
+            yield notice("pa40.working_pennsylvanians_tax_credit")

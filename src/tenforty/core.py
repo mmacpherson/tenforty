@@ -26,6 +26,7 @@ from ._ots_catalog import ots_catalog
 from ._ots_extension import load_otslib
 from .errors import GraphInputError
 from .graph_scope import graph_state_in_scope
+from .guidance import guidance
 from .models import (
     DECIMAL_CONTEXT,
     FINITE_FLOAT_COLUMNS,
@@ -913,7 +914,7 @@ _OTS_REFUSED_WHEN_UNREAD = {
 _OTS_REFUSED_WHEN_DROPPED = {
     "state_adjustment": (
         "tenforty maps it to a CA 540 line the 2018 and 2019 OTS templates do "
-        "not have (tenforty-8tlh), and no other backend computes CA for those "
+        "not have, and no other backend computes CA for those "
         "years: the graph covers 2024 and later. Pass state_adjustment=0 only "
         "if the return has no California adjustment."
     ),
@@ -923,7 +924,7 @@ _OTS_REFUSED_WHEN_DROPPED = {
 # Inputs whose OTS return before 2024 is mapped and read but incomplete: the
 # program takes Schedule SE tax, its deductible half and the QBI deduction as
 # inputs and nothing orchestrates Schedule SE or Form 8995 for those years, so
-# the return would omit them (tenforty-nt4h). Maps a name to the years OTS
+# the return would omit them. Maps a name to the years OTS
 # cannot compute it for and the remedy the refusal offers.
 _OTS_REFUSED_INCOMPLETE_YEARS = {
     "social_security_benefits": (
@@ -967,7 +968,7 @@ _OTS_REFUSED_INCOMPLETE_YEARS = {
         (
             "This integration cannot determine the Schedule SE and QBI amounts "
             "the return needs before 2024: OTS does not orchestrate Schedule SE "
-            "or Form 8995 (tenforty-nt4h), so self-employment tax, its "
+            "or Form 8995, so self-employment tax, its "
             "deductible half and the QBI deduction would be omitted. "
             "backend='graph' covers "
             "2024-2025 only. Pass self_employment_income=0 only if the return "
@@ -1390,7 +1391,7 @@ def _require_ots_federal_itemized(
             f"OTS cannot yet take a nonzero federal_itemized for {state.value}: its "
             f"{state.value} program reads the federal Schedule A by line, and the "
             "split OTS uses for federal_itemized (lines 6 and 16) would change its "
-            "state deduction in ways not yet established (tenforty-nuc6). The "
+            "state deduction in ways not yet established. The "
             "deprecated itemized_deductions keeps working for "
             f"{state.value} on OTS during the transition." + _graph_remedy(year, state)
         )
@@ -1602,8 +1603,7 @@ def _require_ots_ny_tax_worksheets(
             raise UnsupportedInputError(
                 f"This {year} NY {OTSFilingStatus(status).value} return, with "
                 f"federal AGI {line_33:,.2f}, is outside what OTS computes: "
-                f"{defect.problem} (upstream OTS defect, tenforty-s48h.94)."
-                + _graph_remedy(year, state)
+                f"{defect.problem} (upstream OTS defect)." + _graph_remedy(year, state)
             )
 
 
@@ -2102,7 +2102,7 @@ def recorded_assumptions(
             records.append(_facts.legacy_itemized_assumption(engine))
     retirement_records = (
         _facts.retirement_distributions_assumption(row, inputs),
-        _facts.state_retirement_income_assumption(row, inputs),
+        _facts.state_retirement_income_assumption(row, inputs, state_facts),
     )
     records.extend(record for record in retirement_records if record is not None)
     medicare_wages = _facts.federal_medicare_wages_assumption(row, inputs)
@@ -2299,17 +2299,18 @@ def _records_supplied(
 
         @functools.wraps(public)
         def call(*args: _P.args, **kwargs: _P.kwargs) -> _R:
-            try:
-                bound = signature.bind(*args, **kwargs)
-            except TypeError:
-                return public(*args, **kwargs)
-            supplied = frozenset(bound.arguments)
-            bound.apply_defaults()
-            arguments = dict(bound.arguments)
-            route = _choice_route(
-                arguments.pop("backend"), arguments.pop("allow_unvalidated")
-            )
-            return serve()(route, supplied=supplied, **arguments)
+            with guidance(signature, args, kwargs):
+                try:
+                    bound = signature.bind(*args, **kwargs)
+                except TypeError:
+                    return public(*args, **kwargs)
+                supplied = frozenset(bound.arguments)
+                bound.apply_defaults()
+                arguments = dict(bound.arguments)
+                route = _choice_route(
+                    arguments.pop("backend"), arguments.pop("allow_unvalidated")
+                )
+                return serve()(route, supplied=supplied, **arguments)
 
         call.__signature__ = signature  # type: ignore[attr-defined]
         return call
@@ -2378,7 +2379,11 @@ def evaluate_return(
     state_facts: StateFactsArgument = None,
     allow_unvalidated: bool = False,
 ) -> InterpretedTaxReturn:
-    """Calculate an estimated tax return based on the provided parameters.
+    """print(tf.guide(year=2025, state="OH"))
+    print(tf.check(year=2025, state="OH", w2_income=60_000))
+    print(tf.evaluate_return(year=2025, state="OH", w2_income=60_000))
+
+    Use import tenforty as tf. Calculate an estimated tax return based on the provided parameters.
 
     Every 2026 estimate is provisional pending verification against final
     IRS instructions. The assumptions include one federal.provisional record
@@ -2393,8 +2398,10 @@ def evaluate_return(
     WY have state estimates. Other states raise ``state_year_unavailable``
     with the state code in ``identifier``, even with ``allow_unvalidated``.
 
-    See ``tenforty.guide(year=2025)`` for a federal checklist and example.
-    Add ``state="IN"`` to the guide for Indiana facts.
+    Start with ``tenforty.guide()`` for coverage and ``tenforty.guide(year=2025)``
+    for a federal checklist. Pass these same inputs to ``tenforty.check(...)``
+    to review problems and assumptions before estimating.
+    Add ``state="OH"`` for Ohio, or your own state code for its checklist.
 
     ``backend`` is "auto" (the default), "ots", or "graph". The year picks the
     engine: OTS for 2018-2023, graph from 2024. "auto" computes a 2018-2023
@@ -2421,7 +2428,7 @@ def evaluate_return(
     amt=...)``: the federal itemized deductions other than taxes, net of every
     federal limit, as allowed for the regular tax and for the AMT. It replaces
     the deprecated ``itemized_deductions``; passing both raises ``ValueError``.
-    """
+    """  # noqa: D205, D400, D415 - open help with runnable Python
     arguments = dict(locals())
     route = _choice_route(arguments.pop("backend"), arguments.pop("allow_unvalidated"))
     return _evaluate_return(route, **arguments)
@@ -3727,33 +3734,34 @@ def _route_federal_rate(function):
 
     @functools.wraps(function)
     def dispatch(*args, **kwargs):
-        if type(kwargs.get("with_assumptions", False)) is not bool:
-            raise TypeError("with_assumptions must be a boolean")
-        year = args[0] if args else kwargs.get("year")
-        if getattr(year, "value", year) != 2026:
-            return function(
-                *args,
-                _supplied=frozenset(signature.bind(*args, **kwargs).arguments),
-                **kwargs,
+        with guidance(signature, args, kwargs):
+            if type(kwargs.get("with_assumptions", False)) is not bool:
+                raise TypeError("with_assumptions must be a boolean")
+            year = args[0] if args else kwargs.get("year")
+            if getattr(year, "value", year) != 2026:
+                return function(
+                    *args,
+                    _supplied=frozenset(signature.bind(*args, **kwargs).arguments),
+                    **kwargs,
+                )
+            bound = signature.bind(*args, **kwargs)
+            values = dict(bound.arguments)
+            values["year"] = 2026
+            state = values.get("state")
+            _choice_route("graph", values.get("allow_unvalidated", False))(year, state)
+            _require_available("graph", [(year, state)])
+            warn_legacy_itemized([values.get("itemized_deductions", 0)])
+            from .federal.projection import (
+                projected_marginal_rate,
+                projected_marginal_rates,
             )
-        bound = signature.bind(*args, **kwargs)
-        values = dict(bound.arguments)
-        values["year"] = 2026
-        state = values.get("state")
-        _choice_route("graph", values.get("allow_unvalidated", False))(year, state)
-        _require_available("graph", [(year, state)])
-        warn_legacy_itemized([values.get("itemized_deductions", 0)])
-        from .federal.projection import (
-            projected_marginal_rate,
-            projected_marginal_rates,
-        )
 
-        call = (
-            projected_marginal_rate
-            if "wrt" in signature.parameters
-            else projected_marginal_rates
-        )
-        return call(**values)
+            call = (
+                projected_marginal_rate
+                if "wrt" in signature.parameters
+                else projected_marginal_rates
+            )
+            return call(**values)
 
     dispatch.__signature__ = signature
     return dispatch
@@ -3822,6 +3830,18 @@ def marginal_rate(
     _supplied: frozenset[str] | None = None,
 ) -> float | MarginalRateResult:
     """Compute a planning rate or a MarginalRateResult with .rate.
+
+    The rate reflects all taxes in ``output`` and can be above or below the
+    bracket. For ``total_tax``, this includes Additional Medicare Tax, net
+    investment income tax, self-employment tax, alternative minimum tax (AMT)
+    and the effects of credit phase-outs.
+
+    When qualified_dividends is below ordinary_dividends, the rate for
+    ``wrt='qualified_dividends'`` measures a change in classification.
+    The dividend total stays fixed, so the rate is often negative.
+    At or above the total, both amounts rise. For a new qualified dividend,
+    compare two evaluate_return() calls. Increase both dividend inputs by
+    the same amount in the second call.
 
     Pass ``with_assumptions=True`` for the rate result with ``assumptions``.
     The gross axes ira_distributions and pensions hold taxable amounts
@@ -3996,6 +4016,18 @@ def marginal_rates(
 ) -> dict[str, float | None] | MarginalRatesResult:
     """Compute planning rates or a MarginalRatesResult with .rates.
 
+    The rate reflects all taxes in ``output`` and can be above or below the
+    bracket. For ``total_tax``, this includes Additional Medicare Tax, net
+    investment income tax, self-employment tax, alternative minimum tax (AMT)
+    and the effects of credit phase-outs.
+
+    When qualified_dividends is below ordinary_dividends, the rate for
+    ``qualified_dividends`` measures a change in classification.
+    The dividend total stays fixed, so the rate is often negative.
+    At or above the total, both amounts rise. For a new qualified dividend,
+    compare two evaluate_return() calls. Increase both dividend inputs by
+    the same amount in the second call.
+
     Pass ``with_assumptions=True`` for the rate result with ``assumptions``.
     The gross axes ira_distributions and pensions hold taxable amounts
     fixed. Use taxable_ira_distributions or taxable_pensions for taxable income.
@@ -4105,12 +4137,13 @@ def _route_federal_solve(function):
 
     @functools.wraps(function)
     def dispatch(*args, **kwargs):
-        year = args[1] if len(args) > 1 else kwargs.get("year")
-        if getattr(year, "value", year) != 2026:
-            return function(*args, **kwargs)
-        from .federal.solve import solve
+        with guidance(signature, args, kwargs):
+            year = args[1] if len(args) > 1 else kwargs.get("year")
+            if getattr(year, "value", year) != 2026:
+                return function(*args, **kwargs)
+            from .federal.solve import solve
 
-        return solve(evaluate_return, **signature.bind(*args, **kwargs).arguments)
+            return solve(evaluate_return, **signature.bind(*args, **kwargs).arguments)
 
     return dispatch
 

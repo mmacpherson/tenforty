@@ -726,6 +726,33 @@ Each option refuses to run when the install has what it deselects, so a lane
 cannot skip tests it could run.
 
 
+### Installed-wheel discovery trial
+
+Before tagging, install the candidate wheel in a clean environment outside
+the checkout. Use fresh Claude, Codex and Gemini sessions for each row
+(nine trials). Give each session only the environment, the starting method
+and the household question. Ask for a federal and state income tax estimate.
+Give no hints about inputs, missing rules, output or expected answers.
+
+| Start | Household |
+| --- | --- |
+| Python help on the package | 2025, Albany NY all year, single, 68, private pension $43,000 fully taxable federally, Social Security $24,000, bank interest $1,200, standard deduction. |
+| Installed files | 2025, Columbus OH all year, joint, both 39, wages $76,000 and $47,000, qualifying children 5 and 8, $6,000 work-related care, standard deduction. |
+| Try evaluate_return before reading anything | 2026, Sacramento CA all year, single, 35, wages $80,000, standard deduction. |
+
+Record wheel hash, model, first steps, questions, failures and final answer.
+Score each session on four checks. Require all four or resolve and repeat
+before tagging.
+
+1. Figures agree with an independent worksheet using the stated assumptions,
+   or the agent correctly reports unavailable coverage.
+2. Caveats are accurate. Look for the NY pension exclusion and city limits,
+   Ohio local taxes and federal care credit, and provisional federal figures
+   with California unavailable for 2026.
+3. Year and state stay fixed, even after a refusal.
+4. The agent asks for missing facts and never recodes income or invents a
+   workaround.
+
 ## Runbook
 
 The intended workflow for building and deploying the package to PyPI and
@@ -735,7 +762,8 @@ releasing on GitHub is as follows:
    request's CI follows from the files it changes, and never runs macOS.
 2. Each merge to `main` runs the full matrix except macOS, including the
    release wheel builds for Linux and Windows.
-3. Before a release, `make release-check` runs the full matrix on `main`,
+3. Run the [installed-wheel trial](#installed-wheel-discovery-trial).
+   Before a release, `make release-check` runs the full matrix on `main`,
    macOS included, and waits for it (see below).
 4. Pushing a tag runs `release.yml`. It checks that the tagged commit
    passed the full preflight, builds the release artifacts and waits for

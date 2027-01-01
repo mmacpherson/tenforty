@@ -18,6 +18,10 @@ choose where your information goes, or open the browser calculator. There’s
 nothing to install for the calculator, and your figures stay on your device
 unless you share them.
 
+**Working with an assistant?** Ask it to start with `print(tf.guide())`,
+check your inputs with `tf.check(...)` and explain the assumptions in your
+result. You can use `uvx library-skills` to find the optional skill.
+
 **Using Python?** Give `tenforty` a filing status and some income, and it
 estimates your federal and state tax. Give it lists of values, and it returns
 a table of what-if scenarios.
@@ -35,15 +39,28 @@ covers Windows, which computes 2024 through 2026, and building from source.
 
 ## Your first return
 
-See the [offline checklists][guides] for federal and Indiana inputs.
+Start with the [offline checklist][guides] for the year and state you need.
+
+``` python
+import tenforty as tf
+
+print(tf.guide(year=2025, state="OH"))
+print(tf.check(year=2025, state="OH", w2_income=60_000))
+print(tf.evaluate_return(year=2025, state="OH", w2_income=60_000))
+```
+
+A successful check means the return can be computed. Read the omissions
+before using the figures. For a single input try
+`tf.guide(2025, "OH").field("retirement_income")`. Use `.full()` on the
+guide for all the questions and sources.
 
 `evaluate_return` computes one return. Here is a married couple in California
 with two qualifying children and $100,000 of wages, for the 2025 tax year:
 
 ``` python
-from tenforty import evaluate_return
+import tenforty as tf
 
-result = evaluate_return(
+result = tf.evaluate_return(
     year=2025,
     state="CA",
     filing_status="Married/Joint",
@@ -83,13 +100,13 @@ in `result.assumptions`:
 
 <!-- readme-output: value -->
 ``` python
-['ca.form_540.line_46.renters_credit_not_claimed', 'ca.schedule_ca.line_1.federal_wages', 'federal.form_8959.line_1.w2_box_1_used_as_box_5']
+['ca.form_540.line_46.renters_credit_not_claimed', 'ca.schedule_ca.line_1.federal_wages', 'federal.form_2441.care_credit_excluded', 'federal.form_8959.line_1.w2_box_1_used_as_box_5']
 ```
 
 Each assumption's `text` explains the choice. Where `tenforty` accepts a
 different value, it tells you how to supply it. Here, California's renter's
 credit was not claimed, California wages were taken to equal federal wages,
-and W-2 box 5 Medicare wages were taken to equal box 1 for Form 8959. The
+the child and dependent care credit was left out, and W-2 box 5 Medicare wages were taken to equal box 1 for Form 8959. The
 [California page][ca] explains the state assumptions.
 
 
@@ -128,9 +145,9 @@ returning a [polars][polars] dataframe (call `.to_pandas()` for pandas). Here
 is a small tax table over wages:
 
 ``` python
-from tenforty import evaluate_returns
+import tenforty as tf
 
-evaluate_returns(
+tf.evaluate_returns(
     w2_income=list(range(50_000, 250_001, 50_000)),
     state="CA",
     filing_status="Married/Joint",
@@ -171,9 +188,9 @@ planning. A single filer in California earning $120,000 pays about 33 cents of
 federal and state tax per extra dollar of wages:
 
 ``` python
-from tenforty import marginal_rate
+import tenforty as tf
 
-marginal_rate(year=2025, state="CA", w2_income=120_000)
+tf.marginal_rate(year=2025, state="CA", w2_income=120_000)
 ```
 
 <!-- readme-output: value -->
@@ -195,9 +212,9 @@ cases.
 single filer owes $20,000 of federal tax in 2025:
 
 ``` python
-from tenforty import solve_for_income
+import tenforty as tf
 
-solve_for_income(20_000, year=2025, filing_status="Single")
+tf.solve_for_income(20_000, year=2025, filing_status="Single")
 ```
 
 <!-- readme-output: value -->
@@ -222,9 +239,9 @@ the return. It covers more states, such as Illinois, reads the state facts
 below, and is the engine behind `marginal_rate` and `solve_for_income`:
 
 ``` python
-from tenforty import evaluate_return
+import tenforty as tf
 
-evaluate_return(year=2025, state="IL", w2_income=100_000).state_total_tax
+tf.evaluate_return(year=2025, state="IL", w2_income=100_000).state_total_tax
 ```
 
 <!-- readme-output: value -->
@@ -247,10 +264,10 @@ filing credit, for example, depends on whether each spouse has at least $500 of
 qualifying income of their own. You pass such facts with `state_facts`:
 
 ``` python
-from tenforty import evaluate_return
+import tenforty as tf
 from tenforty.state_facts import OH
 
-evaluate_return(
+tf.evaluate_return(
     year=2025,
     state="OH",
     filing_status="Married/Joint",
@@ -280,14 +297,14 @@ allows and what the alternative minimum tax allows, which are the same unless
 one of your deductions is refigured for the AMT.
 
 ``` python
-from tenforty import FederalItemized, evaluate_return
+import tenforty as tf
 
-result = evaluate_return(
+result = tf.evaluate_return(
     year=2025,
     filing_status="Single",
     w2_income=150_000,
     state_and_local_taxes=8_000,
-    federal_itemized=FederalItemized(regular_tax=25_000, amt=25_000),
+    federal_itemized=tf.FederalItemized(regular_tax=25_000, amt=25_000),
 )
 result.federal_taxable_income
 ```

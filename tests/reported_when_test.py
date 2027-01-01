@@ -18,10 +18,10 @@ DECLARED = {NY_CITY, NY_414H, MI_CITY, MI_US_INTEREST, PA_WAGES}
 
 # SHA-256 of each record's canonical JSON as the hand-written graph code wrote
 # it before the declarations moved to the manifest (main at e8190958): the
-# move keeps every byte of id, state, input_path, value and text.
+# Michigan's interest notice now omits the internal issue reference.
 RECORD_SHA256 = {
     MI_CITY: "99883c38c228583adc1a21cbf10a4caace47760f98c330593f49da7ba9e17458",
-    MI_US_INTEREST: "925123a8941bc82d36f4d21fc4b6a218225e523f5cabe352d3027cecd7ce1f17",
+    MI_US_INTEREST: "7754877a2fa16f2b23cc06cd23cbb55d8f8381258fdaf62b086e7d15ce8c4bde",
     NY_CITY: "aa1117031ad7115d7eb961e55328f0603d5bea12b571b2efe0d038758ecaeb3f",
     NY_414H: "5967dbcf1c5bba8619754f1787f48e720962847d34ffa332283c315192601850",
     PA_WAGES: "cddfda3f996bbd8c323faf6e6ea190548b7c0bf191b95cc7a789762ead9cbef5",

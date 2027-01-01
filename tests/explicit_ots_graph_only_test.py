@@ -77,6 +77,8 @@ def _assert_graph_only(
         details["row_index"] = 0
         text = f"Row 0: {text}"
     assert error.value.details == details
+    if hasattr(error.value, "next_call"):
+        text += " Next: " + error.value.next_call
     assert str(error.value) == text
 
 

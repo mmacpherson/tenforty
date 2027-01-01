@@ -596,6 +596,8 @@ def test_baselines_are_silent():
             expected.add("federal.form_1040.line_12f.no_charity")
         if "social_security_benefits" in args:
             expected.add("federal.provisional.SocialSecurityWorksheet")
+        if "rental_income" in args:
+            expected.add("federal.qbi.rental_profit_excluded")
         assert {a.id for a in result.assumptions} == expected
 
 

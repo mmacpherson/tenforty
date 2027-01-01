@@ -5,34 +5,26 @@ description: Estimate US federal and state income tax or compare household scena
 
 # Estimate and compare
 
-1. Ask for the tax year, jurisdiction and decision. Explain where the calculation
-   runs and who can see the conversation. Request only relevant facts. Leave
-   out identifying numbers, names and addresses.
-2. Read the installed version's checklist with `import tenforty as tf` and
-   `print(tf.guide(year=year))`. For a state, also try
-   `print(tf.guide(year=year, state=state))`. If a guide is missing, inspect
-   `help(tf.evaluate_return)` and `tf.state_facts.available(state, year)`.
-   Respect unsupported returns. Never silently change the year or jurisdiction.
-3. Ask the relevant questions in ordinary language. Ask about residency first,
-   as the federal guide's first question does: tenforty computes only resident
-   returns, so a nonresident, dual-status, part-year state or nonresident state
-   return is outside scope. Check eligibility, defaults and scope before
-   entering values. Distinguish missing facts from zero.
-   Show the household how its answers map to inputs. Flag unresolved facts.
-   Ask about the gaps in the guide's limitations that could apply to this
-   household. A federal return with one is not refused. When one applies and
-   is not already included through a documented workaround, say what the
-   estimate leaves unmodeled. Give a direction only where the coverage page
-   gives one, and say when the return is outside scope, as for a nonresident.
-   The coverage page is docs/coverage.md in the repository:
+```python
+import tenforty as tf
+
+print(tf.guide(year=2025, state="OH"))
+print(tf.check(year=2025, state="OH", w2_income=60_000))
+print(tf.evaluate_return(year=2025, state="OH", w2_income=60_000))
+```
+
+1. Ask about residency first, then year, state and the decision. Explain
+   where the calculation runs. Leave out names, addresses and identifying
+   numbers. Stop if the return is outside scope. Never switch year or state.
+2. After `import tenforty as tf`, print `tf.guide()` for coverage and
+   `tf.guide(year, state)` for the interview. Use `.field(name)` for details
+   and `.full()` for sources. Ask a few relevant questions at a time.
+   Show how answers map to inputs. Distinguish unknown amounts from zero.
+3. Print `tf.check(**inputs)`. Resolve blockers and check again.
+   Ask about the gaps in the guide's limitations that could apply.
+   Never recode income to simulate missing rules.
+4. Print `tf.evaluate_return(**inputs)` and explain omissions, assumptions
+   and uncertainty before quoting the totals. Compare scenarios changing
+   only the requested inputs. Distinguish liability from a refund or balance.
+   Give a direction only where the coverage page gives one.
    https://github.com/mmacpherson/tenforty/blob/main/docs/coverage.md
-4. Run `tf.evaluate_return` for the baseline. For a comparison, change only
-   the relevant inputs and rerun. If the library refuses a return, explain
-   what is missing. If you cannot execute it, say so and offer reproducible
-   code. Never present an unexecuted estimate as a result.
-5. Show federal, state and combined totals, the differences and both sets of
-   `result.assumptions`. Tie explanations to fields or controlled reruns.
-   Label inferences and exclusions. Distinguish estimated tax from a balance
-   due or refund. Explain that the estimate is for planning and does not
-   constitute a filing or tax advice. Share the calls so the household can
-   check the calculation.

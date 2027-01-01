@@ -25,6 +25,7 @@ requires a connection.
 ```python
 import tenforty as tf
 
+print(tf.guide())
 print(tf.guide(year=2025))
 indiana = tf.guide(year=2025, state="IN")
 print(indiana.required_inputs)  # ('county_code',)
@@ -37,10 +38,17 @@ print(indiana.county_code("Tippecanoe County"))  # 79
 | 2025 | [Federal](guides/federal-2025.md) | [Indiana](guides/indiana-2025.md) |
 | 2024 | [Federal](guides/federal-2024.md) | [Indiana](guides/indiana-2024.md) |
 
-Calculation [coverage](backends.md) is broader. An unsupported return raises
-`UnsupportedReturnError`. A supported return without a guide raises `ValueError`.
+Print `tf.guide()` to list every year and the states it covers, including
+the opt-in states. Ask for `tf.guide(year=2025, state="OH")` or substitute
+any listed combination. Earlier years (2018–2023) require OpenTaxSolver.
+A state alone does not select a year. An unavailable combination raises
+`UnsupportedReturnError`. See [coverage](backends.md) for backend limits.
 
-`guide` returns a `TaxGuide`. Use `questions` to pair each `prompt` with its
+With a year, `guide` returns a `TaxGuide`. Print it for a summary.
+Use `print(indiana.field("county_code"))` for one question with its sources
+or `print(indiana.full())` for the full state checklist. Prefix a field
+with `federal.` to select the federal question when names overlap.
+ Use `questions` to pair each `prompt` with its
 `inputs`. A question with no `inputs` checks scope, such as the federal
 guide's first question, on residency. Federal names go to `evaluate_return`.
 Indiana names go inside `state_facts.IN(...)`. The lists `required_inputs`, `conditional_inputs` and
@@ -58,6 +66,31 @@ For Indiana, `county_codes` lists the 92 name and code pairs from CT-40.
 `county_code(name)` accepts either case and an optional “County” suffix.
 An unknown name raises `ValueError`. Confirm the January 1 county for each
 spouse and check the full-year residency limit before estimating.
+
+### Check a return
+
+Pass the same arguments to `check` and `evaluate_return`. A successful
+check means the inputs are computable. Even a blocked check can report
+omissions that follow from the facts already supplied. Check again after
+fixing blockers to get the complete set for the estimate. Read `review.blockers` (also called
+`problems`), `review.omissions` and `review.other_assumptions`. The last two
+partition the complete `assumptions` tuple on both the check and the result.
+Each entry gives a `code`, `input`, `message`, `affected_total` and `how_to_fix`.
+An assumption's `code` is its stable `id`. Print the result to see material
+omissions before the figures. If blocked, review
+each problem and check again. Some requirements only become clear after
+you answer earlier questions.
+
+```python
+import tenforty as tf
+
+inputs = dict(year=2025, state="IN", w2_income=50_000, num_dependents=1)
+review = tf.check(**inputs)
+for problem in review.problems:
+    print(problem.input, problem.code, problem.message, problem.how_to_fix)
+if review.ok:
+    print(review.assumptions)
+```
 
 ### Using an assistant
 
@@ -211,13 +244,16 @@ orchestration layer before rerunning Form 1040.
 | state_adjusted_gross_income     | State-level Adjusted Gross Income                     |
 | state_taxable_income            | Income subject to state tax after deductions          |
 | state_total_tax                 | Total state tax liability                             |
-| state_tax_bracket               | Rate-schedule bracket (percent) holding state taxable income; None when not defined (no state, or not reported for that state) |
+| state_tax_bracket               | Rate-schedule bracket (percent) at the income subject to the schedule (Ohio uses taxable nonbusiness income). None when unavailable |
 | state_effective_tax_rate        | State tax as a percent of state taxable income; None when not defined |
 | assumptions                     | Recorded conventions this computation used because no input supplied them, as `Assumption` records (`()` if none were recorded; `None` on a failed return). Most are state conventions; Federal records have `state` null: `federal.itemized_deductions.legacy_amt` for the deprecated `itemized_deductions`, records where an OTS 2018-2023 return leaves out a credit, an election or a tax, `federal.schedule_se.joint_one_schedule_se` for a joint return's one Schedule SE, `federal.form_8995.qbi_loss_carryforward_not_tracked` for a qualified business net loss, `federal.form_1040.line_12e.spouse_eligibility` when a separate filer uses the spouse’s age or blindness for the standard deduction, and `federal.form_8615.not_applied` and `federal.dependent_filer.joint_return_with_tax` for a filer who can be claimed as a dependent (listed in [State facts](state-facts.md)). In `evaluate_returns`, a list of each record's JSON. See [State facts](state-facts.md) and [Itemized deductions](itemized-deductions.md) |
 
-The bracket fields are the rate schedule's own bracket, not `marginal_rate()`,
-which is the graph's planning sensitivity (see
-[Marginal Rates for Every Input](#marginal-rates-for-every-input)). The graph reports state brackets for CA,
+For 2024–2026, the federal bracket uses total taxable income on Form 1040
+line 15. Long-term gains and qualified dividends can put that total above
+the bracket for the next dollar of wages. For planning, use
+[`marginal_rate()`](#marginal-rates-for-every-input). It reflects all taxes
+in the selected output and the effects of phase-outs, so it can be above
+or below the bracket. The graph reports state brackets for CA,
 NJ, NY, OH, OR and VA at full precision; OTS prints its bracket to 0.1%, so
 the two can differ in the last digit (NY 6.85% is 6.9 on OTS).
 
@@ -311,6 +347,13 @@ supply the amount California taxes in
 `state_facts=tenforty.state_facts.CA(taxable_other_income=...)`.
 Use zero only if you know none of the amount is taxable there. For a
 comparison, evaluate both scenarios with the facts that apply to each.
+
+**New qualified dividends.** While `qualified_dividends` is below
+`ordinary_dividends`, increasing just the qualified part reclassifies
+existing income. The total stays fixed and the rate is often negative.
+At or above the total, both amounts rise together. To measure a new
+qualified dividend, compare two `evaluate_return()` calls. Increase both
+inputs by the dividend amount in the second call.
 
 Both Python rate functions follow a small increase in the selected input.
 At a continuous kink the rate uses the side reached by that increase.

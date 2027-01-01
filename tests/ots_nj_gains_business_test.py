@@ -258,7 +258,7 @@ depend on the federal Schedule SE tax, which is what OTS omits.
 @pytest.mark.requires_ots
 def test_2023_self_employment_cases_are_refused_for_schedule_se(case, backend):
     """The nt4h refusal precedes the NJ computation for 2023 SE income."""
-    with pytest.raises(tenforty.UnsupportedInputError, match=r"tenforty-nt4h"):
+    with pytest.raises(tenforty.UnsupportedInputError, match="self_employment_income"):
         ots_reference.evaluate_return(
             year=2023,
             state="NJ",

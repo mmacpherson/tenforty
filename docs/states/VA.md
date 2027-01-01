@@ -202,6 +202,19 @@ Each appears in `result.assumptions` only where it can change the result.
 
 ### Forced itemizing with zero expenses
 
+To prepare line 19, start with the federal Schedule A entries. Use the
+Virginia 10% medical floor. Lines 5b and 5c use eligible real and personal
+property taxes without the federal SALT cap. The cap matters on line 5a
+for general sales tax or, when the limited deduction worksheet applies,
+state and local income tax. For 2024 it is $10,000 ($5,000 filing separately).
+For 2025 use the applicable federal cap, generally $40,000 ($20,000 filing
+separately), phased down at high modified AGI. On line 18 remove state and
+local income taxes from the line 17 total, keeping any general sales tax.
+Check the foreign tax rules and use the limited worksheet when required.
+Pass the difference, line 19. See Virginia Schedule A instructions pp. 1–2
+for [2024](https://www.tax.virginia.gov/sites/default/files/vatax-pdf/2024-schedule-a-instructions.pdf)
+and [2025](https://www.tax.virginia.gov/sites/default/files/vatax-pdf/2025-sch-a-instructions.pdf).
+
 If you force `"Itemized"` with all three federal expense inputs zero, pass
 `state_facts.VA(itemized_deductions=...)` with Virginia Schedule A line 19,
 including an explicit zero when appropriate. The graph checks for a missing

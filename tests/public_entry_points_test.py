@@ -144,7 +144,7 @@ def test_the_enumeration_covers_every_public_function():
 @pytest.mark.parametrize("name", sorted(GRAPH_ENTRY_POINTS))
 def test_graph_entry_point_refuses_an_unvalidated_state(name):
     """The unvalidated witness is refused, naming its reason, without the opt-in."""
-    with pytest.raises(UnsupportedReturnError, match=UNVALIDATED_REASON):
+    with pytest.raises(UnsupportedReturnError, match="not yet validated"):
         GRAPH_ENTRY_POINTS[name]()
 
 
@@ -207,7 +207,7 @@ def test_ots_entry_point_refuses_an_undelivered_state_input(name):
 
     MA 2023 is OTS-only, so auto reaches the same OTS refusal.
     """
-    with pytest.raises(UnsupportedInputError, match=r"tenforty-r91\.14"):
+    with pytest.raises(UnsupportedInputError, match="long_term_capital_gains"):
         OTS_ENTRY_POINTS[name](
             year=2023, state="MA", w2_income=60_000.0, long_term_capital_gains=1.0
         )
@@ -225,7 +225,7 @@ def test_the_default_is_not_an_ots_entry_point_for_graph_years():
 @pytest.mark.requires_ots
 def test_the_default_reaches_the_ots_refusals_where_it_routes_to_ots():
     """Before 2024 the default routes to OTS and meets its input refusals."""
-    with pytest.raises(UnsupportedInputError, match=r"tenforty-r91\.14"):
+    with pytest.raises(UnsupportedInputError, match="long_term_capital_gains"):
         tenforty.evaluate_return(
             year=2023, state="MA", w2_income=60_000.0, long_term_capital_gains=1.0
         )

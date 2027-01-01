@@ -1,10 +1,22 @@
 """Offline preparation guides for people and their assistants."""
 
+import re
 from dataclasses import dataclass
 
 from . import state_facts
-from .models import OTSFilingStatus
-from .routing import select_backend
+from .briefing import CARE_CREDIT, NY_PENSION, STATE_NOTICES
+from .graph_scope import graph_state_in_scope
+from .guidance import public_text
+from .models import (
+    STATE_TO_FORM,
+    InterpretedTaxReturn,
+    OTSDeductionType,
+    OTSErrorPolicy,
+    OTSFilingStatus,
+    OTSState,
+    TaxReturnInput,
+)
+from .routing import GRAPH_YEARS, OTS_YEARS, graph_covers, ots_serves, select_backend
 
 COVERAGE_URL = "https://github.com/mmacpherson/tenforty/blob/main/docs/coverage.md"
 
@@ -141,6 +153,8 @@ class TaxGuide:
     sources: tuple[tuple[str, str], ...]
 
     county_codes: tuple[tuple[str, int], ...] = ()
+    omissions: tuple[str, ...] = ()
+    refusal_codes: tuple[str, ...] = ()
 
     def county_code(self, name: str) -> int:
         """Look up a county by name, with or without the County suffix."""
@@ -160,13 +174,129 @@ class TaxGuide:
                 return code
         raise ValueError(f"Unknown county {name!r} for {self.state} in {self.year}.")
 
+    def field(self, name: str) -> str:
+        """Show the complete question and sources. Prefix federal. to disambiguate."""
+        if name.startswith("federal."):
+            return guide(self.year).field(name.removeprefix("federal."))
+        name = name.removeprefix(f"state_facts.{self.state}.")
+        matches = [q.prompt for q in self.questions if name in q.inputs]
+        if not matches and self.state:
+            return guide(self.year).field(name)
+        if self.state is None or self.year == 2026:
+            field = TaxReturnInput.model_fields.get(name)
+            if name in ("federal_tax_bracket", "state_tax_bracket"):
+                field = InterpretedTaxReturn.model_fields[name]
+            if field and field.description and field.description not in matches:
+                matches.append(_online_paths(public_text(field.description)))
+        if not matches:
+            raise ValueError(
+                f"Unknown field {name!r}. See tf.guide({self.year}).full()"
+            )
+        return "\n".join(
+            [name, *matches, *(f"{title} {url}" for title, url in self.sources)]
+        )
+
     def __str__(self) -> str:
+        """Show a first interview. Use full() before supplying unfamiliar fields."""
+        year, state = self.year, self.state
+        args = f"year={year}" + (f', state="{state}"' if state else "")
+        guide_args = args
+        engine = "graph" if year in GRAPH_YEARS else "ots"
+        lines = [
+            f"{year} federal"
+            + (f" + {state}" if state else "")
+            + " income tax · full-year residents"
+        ]
+        if year == 2026:
+            lines.append(self.summary)
+        elif state and year in GRAPH_YEARS and not graph_state_in_scope(state, year):
+            lines.append(
+                "Unvalidated. Figures may be wrong. Opt in only if you accept that risk."
+            )
+            args += ', backend="graph", allow_unvalidated=True'
+        lines.extend(
+            [
+                f"filing_status — {_choices(OTSFilingStatus)}",
+                f"standard_or_itemized — {_choices(OTSDeductionType)}",
+                f'backend — "auto" or "{engine}". on_error — {_choices(OTSErrorPolicy)}. Batch modes — cross, zip.',
+            ]
+        )
+        if year in GRAPH_YEARS:
+            lines.extend(
+                [
+                    "Report gross and taxable retirement amounts separately (taxable_pensions, taxable_ira_distributions), including zero. Married/Sep with benefits needs lived_with_spouse.",
+                    "Joint self-employment and wages — both filer_social_security_wages and spouse_social_security_wages are required, even if one is zero. For split rates set wrt to filer_self_employment_income or spouse_self_employment_income.",
+                    "High business income may require qbi_is_sstb. For credits check num_dependents, num_ctc_dependents, eitc_eligible and num_eitc_children. Separate parents may need separation facts.",
+                ]
+            )
+            if year >= 2025:
+                lines.append(
+                    "Age flags apply the senior deduction automatically when eligible."
+                )
+        if state and year != 2026:
+            lines.extend(self._state_interview())
+        if year in GRAPH_YEARS:
+            lines.append("For the rate on the next dollar use marginal_rate().")
+        lines.append("What this leaves out")
+        lines.append(
+            CARE_CREDIT
+            if state or year == 2026
+            else "Withholding, refunds and balances due. " + CARE_CREDIT
+        )
+        if year == 2026:
+            lines.append(
+                "Tax table steps may skip a target. Try on_step='closer' when solving."
+            )
+            lines.extend(line for line in self.omissions if line != CARE_CREDIT)
+        elif state:
+            lines.extend(self.omissions)
+        lines.append(
+            f"Print tf.check({args}, **inputs) before using a total. ok means computable only."
+        )
+        lines.append(
+            f"Use g = tf.guide({guide_args}), then print(g.field('filing_status')) or print(g.full()) for all warnings and sources."
+        )
+        return "\n".join(lines)
+
+    def _state_interview(self):
+        facts = state_facts.available(self.state, self.year)
+        if facts:
+            yield f"Supply state_facts=tf.state_facts.{self.state}(...). Check g.field(name) before entering an amount."
+            for f in facts:
+                if f.required_by:
+                    statuses = f.required_statuses or f.statuses
+                    when = (
+                        "All statuses"
+                        if len(statuses) == len(OTSFilingStatus)
+                        else ", ".join(statuses)
+                    )
+                    yield f"{when} — {f.name}"
+            conditional = [
+                f.name
+                for f in facts
+                if f.name in self.conditional_inputs and not f.required_by
+            ]
+            if conditional:
+                yield "Depending on your inputs — " + ", ".join(conditional)
+            if self.state == "CA":
+                yield "incentive_stock_option_gains requires alternative_minimum_tax from Schedule P."
+        if self.state == "IN" and facts:
+            yield "Use the January 1 county. Stop if spouses lived in different counties."
+        yield from (
+            line
+            for line in self.limitations
+            if line.startswith(("Nonzero general inputs", "Positive amounts refused"))
+        )
+
+    def full(self) -> str:
         """Render this checklist as Markdown."""
         place = _GUIDE_TITLES.get(self.state, self.state)
         lines = [
             f"# {place} income tax for {self.year}",
             "",
-            self.summary,
+            self.summary
+            if self.year != 2026
+            else "Every 2026 estimate is provisional.",
             "",
             "## What to ask",
             "",
@@ -181,10 +311,53 @@ class TaxGuide:
             lines.append(
                 f"- {question.prompt} ({fields})" if fields else f"- {question.prompt}"
             )
+        if self.year == 2026:
+            lines.extend(["", self.summary])
+        if self.state is None:
+            backend = "graph" if self.year in GRAPH_YEARS else "ots"
+            lines.extend(
+                [
+                    "",
+                    (
+                        f'Use backend="auto" or "{backend}". Choices for on_error are {_choices(OTSErrorPolicy)}. '
+                        'Batch mode accepts "cross" or "zip".'
+                    ),
+                ]
+            )
+            if self.year in GRAPH_YEARS:
+                lines.append('Income solving accepts on_step="raise" or "closer".')
+        if self.year in GRAPH_YEARS:
+            lines.extend(["", "## Brackets and marginal rates", ""])
+            results = InterpretedTaxReturn.model_fields
+            lines.append(
+                f"- `federal_tax_bracket` — {results['federal_tax_bracket'].description}"
+            )
+            if self.state and self.year in (2024, 2025):
+                from .form_manifest import jurisdiction_form
+
+                form = jurisdiction_form(self.year, self.state) or {}
+                if any(
+                    row["field"] == "state_tax_bracket"
+                    for row in form.get("outputs", ())
+                ):
+                    lines.append(
+                        f"- `state_tax_bracket` — {results['state_tax_bracket'].description}"
+                    )
+            lines.append(
+                f"- `qualified_dividends` — {TaxReturnInput.model_fields['qualified_dividends'].description}"
+            )
         for heading, items in (
             ("Defaults to check", self.assumptions),
-            ("What the estimate covers", self.limitations),
+            (
+                "What the estimate covers",
+                tuple(
+                    item for item in self.limitations if item not in self.refusal_codes
+                ),
+            ),
+            ("What this leaves out", self.omissions),
         ):
+            if not items:
+                continue
             lines.extend(["", f"## {heading}", ""])
             lines.extend(f"- {item}" for item in items)
         lines.extend(
@@ -196,11 +369,14 @@ class TaxGuide:
                 self.example,
                 "```",
                 "",
-                "## Official sources",
+                *(["## Official sources"] if self.sources else []),
                 "",
             ]
         )
         lines.extend(f"- [{label}]({url})" for label, url in self.sources)
+        if self.refusal_codes:
+            lines.extend(["", "## Refusal codes", ""])
+            lines.extend(f"- {item}" for item in self.refusal_codes)
         return "\n".join(lines)
 
 
@@ -247,8 +423,30 @@ for note in result.assumptions:
     print(note.text)"""
 
 
+def _choices(options):
+    return ", ".join(f"`{option.value}`" for option in options)
+
+
+_JOINT_BUSINESS = (
+    "On a joint return with business income split by spouse and W-2 wages, both filer_social_security_wages "
+    "and spouse_social_security_wages are required, even if one is zero. Use W-2 boxes 3 plus 7 for each spouse. "
+    "For a marginal rate on that business income, set wrt to filer_self_employment_income or spouse_self_employment_income "
+    "instead of the household total self_employment_income."
+)
+
+
+def _projection_prompt(question, fields):
+    if "filing_status" in fields:
+        return "Choose from " + _choices(OTSFilingStatus) + ". " + question
+    if "standard_or_itemized" in fields:
+        return "Choose from " + _choices(OTSDeductionType) + ". " + question
+    if "filer_social_security_wages" in fields:
+        return _JOINT_BUSINESS + " " + question
+    return question
+
+
 def _federal(year: int) -> TaxGuide:
-    statuses = ", ".join(f"`{s.value}`" for s in OTSFilingStatus)
+    statuses = _choices(OTSFilingStatus)
     questions = (
         Question(
             (),
@@ -272,7 +470,13 @@ def _federal(year: int) -> TaxGuide:
         ),
         Question(("filing_status",), f"How are you filing? Choose from {statuses}."),
         Question(
-            ("filer_65_or_older", "spouse_65_or_older"), "Who qualifies as 65 or older?"
+            ("filer_65_or_older", "spouse_65_or_older"),
+            (
+                "The age flags apply the senior deduction automatically where eligible. "
+                if year == 2025
+                else ""
+            )
+            + "Who qualifies as 65 or older?",
         ),
         Question(
             ("filer_blind", "spouse_blind"),
@@ -403,10 +607,8 @@ def _federal(year: int) -> TaxGuide:
                     "Married filing jointly with self-employment income? Ask which spouse earned it: each "
                     "spouse with a business files their own Schedule SE. Pass each spouse's net profit "
                     "(Schedule C line 31) as filer_self_employment_income and spouse_self_employment_income, "
-                    "zero allowed, instead of self_employment_income. With W-2 wages on the return, also ask "
-                    "each spouse's own Social Security wages (W-2 box 3 plus box 7, zero allowed) as "
-                    "filer_social_security_wages and spouse_social_security_wages: only a spouse's own wages "
-                    "use up that spouse's Social Security wage base."
+                    "zero allowed, instead of self_employment_income. "
+                    + _JOINT_BUSINESS
                 ),
             ),
         )
@@ -442,12 +644,13 @@ def _federal(year: int) -> TaxGuide:
             "`federal_total_tax` estimates Form 1040 line 24, including modeled self-employment, net investment income and Additional Medicare taxes. Ordinary employee payroll taxes are excluded.",
             "Withholding, payments and refundable credits affect your balance. This estimate cannot tell you your refund.",
             (
-                "Items with no input are left out of the result, without a warning or a record in `result.assumptions`. "
+                "Some items have no input and may be omitted silently. "
                 "They include adjustments to income other than the deductible half of self-employment tax "
                 "(a traditional IRA deduction while covered by a workplace plan also changes the Social Security "
                 "worksheet, Pub. 590-A, and is out of scope); "
-                "and Schedule 3 credits such as the education, child and dependent care and saver's credits."
+                "and Schedule 3 credits such as the education and saver's credits."
             ),
+            CARE_CREDIT,
             (
                 "Some situations are computed without their special treatment, also without a warning: "
                 "a nonresident or dual-status alien is computed as a full-year resident, which is outside scope."
@@ -573,13 +776,317 @@ def _indiana(year: int) -> TaxGuide:
     )
 
 
-def guide(*, year: int, state: str | None = None) -> TaxGuide:
-    """Print or inspect an offline preparation checklist.
+@dataclass(frozen=True)
+class GuideIndex:
+    """Available state codes by year, separated by validation status."""
 
-    Use print(guide(year=2025, state="IN")) for Markdown. A missing guide
-    raises ValueError for a supported return. An unsupported return raises
-    UnsupportedReturnError, as in evaluate_return.
+    states: dict[int, tuple[str, ...]]
+    opt_in: dict[int, tuple[str, ...]]
+
+    def __str__(self):
+        """Show the supported returns and how to start an interview."""
+        lines = [
+            "# Choose a tax year and state",
+            "Federal estimates are available for each year below. The default is 2025. Every 2026 estimate is provisional.",
+            '2018-2023 require an installation with OpenTaxSolver. Opt-in states require `backend="graph"` and `allow_unvalidated=True` and may give incorrect results.',
+        ]
+        for year, codes in self.states.items():
+            lines.append(f"- **{year}** " + ", ".join(codes))
+            if self.opt_in[year]:
+                lines.append("  - Opt-in only — " + ", ".join(self.opt_in[year]))
+        lines.append(
+            'Next, call `tf.guide(year=2025)` for federal questions or `tf.guide(year=2025, state="OH")` for a state. Use your actual year and state. Then call `tf.check(...)` before estimating.'
+        )
+        return "\n".join(lines)
+
+
+def _index():
+    states, opt_in = {}, {}
+    for y in sorted(set(OTS_YEARS + GRAPH_YEARS)):
+        available, other = [], []
+        for code in OTSState:
+            if code == OTSState.NONE:
+                continue
+            if graph_covers(y, code):
+                (available if graph_state_in_scope(code, y) else other).append(
+                    code.value
+                )
+            elif ots_serves(y, code):
+                available.append(code.value)
+        states[y] = tuple(sorted(available))
+        opt_in[y] = tuple(sorted(other))
+    return GuideIndex(states, opt_in)
+
+
+_PENSIONS = {
+    "OH": "For the Ohio retirement income credit, pass the qualifying amount already in Ohio AGI as retirement_income. Include distributions received on account of retirement. Exclude Social Security and amounts already deducted. See Ohio Schedule of Credits, line 2.",
+    "IL": "Illinois subtracts qualifying federally taxed retirement income on IL-1040 line 5. To model it here, add the eligible pension or IRA amount to other_subtractions once. This is an estimate shortcut, not an instruction to put it on Schedule M. Social Security is already subtracted.",
+    "MI": "Work out the allowed retirement or pension deduction using Form 4884. Include it in subtractions with the rest of Schedule 1, following the exclusions below. Do not assume the entire pension qualifies.",
+}
+
+
+def _online_paths(text):
+    return re.sub(
+        r"(?<!/)\bdocs/",
+        "https://github.com/mmacpherson/tenforty/blob/main/docs/",
+        text,
+    )
+
+
+def _fact_question(fact, year, *, details_only=False):
+    from .form_manifest import concept_fields, jurisdiction_form
+
+    row = next(
+        (
+            f
+            for f in jurisdiction_form(year, fact.state)["facts"]
+            if f.get("field") == fact.name
+        ),
+        {},
+    )
+    kind = {
+        "number": "dollar amount",
+        "integer": "whole number",
+        "boolean": "True or False",
+    }.get(fact.value_type, fact.value_type)
+    constraints = dict(fact.constraints)
+    if constraints.get("multiple_of") == 1:
+        kind = "whole dollars"
+    if "ge" in constraints:
+        kind += f", at least {constraints['ge']}"
+    allowed = dict(fact.supported_values).get("graph")
+    if allowed is not None:
+        kind += ", allowed values " + ", ".join(map(str, allowed))
+    triggers = [
+        concept_fields(year)[concept][0]
+        for cond in row.get("required_when", ())
+        for concept in cond.get("concepts", ())
+    ]
+    description = fact.description
+    if fact.required_by:
+        when = (
+            "Required for " + ", ".join(fact.required_statuses or fact.statuses) + "."
+        )
+    elif fact.name == "alternative_minimum_tax":
+        when = "The triggering input is incentive_stock_option_gains."
+    elif any(
+        term in description
+        for term in ("Required", "Zero if absent.", "Absent means none")
+    ) or fact.name in {
+        "state_wages",
+        "spouse_dependents",
+        "spouse_federal_agi",
+        "cap_deduction",
+    }:
+        when = ""
+    elif triggers:
+        when = "Needed when " + " or ".join(triggers) + " is nonzero"
+        if any(cond.get("unless_standard") for cond in row["required_when"]):
+            when += " unless you choose Standard"
+        when += ". Optional otherwise."
+    elif fact.required_when:
+        when = " ".join(c.description for c in fact.required_when)
+    elif fact.baselines:
+        when = (
+            "Default where applicable: "
+            + ", ".join(str(v) for v in dict.fromkeys(v for _, v in fact.baselines))
+            + "."
+        )
+    elif any(policy["absence"] == "zero" for policy in row.get("policies", ())):
+        when = (
+            "Defaults to False."
+            if fact.value_type == "boolean"
+            else "Defaults to zero."
+        )
+    else:
+        when = "Optional. Leave unset if it does not apply."
+    detail = f"{description.rstrip('.')}. Type — {kind}. Source — {fact.source}"
+    if not details_only and when:
+        detail = f"{when} {detail}"
+    return Question((fact.name,), public_text(_online_paths(detail)))
+
+
+def _state_omissions(year, state, form):
+    from .graph_scope import NO_INCOME_TAX_STATES
+
+    if OTSState(state) in NO_INCOME_TAX_STATES:
+        yield "Only state income tax is covered. Other state and local taxes are outside this estimate."
+        if state == "WA":
+            yield "Washington capital gains excise tax is not included."
+        return
+    from .briefing import treasury_warning
+
+    if warning := treasury_warning(state, year):
+        yield warning
+    if year in OTS_YEARS:
+        yield "No separate state facts are available. Do not rely on this estimate for state pension or IRA adjustments."
+        return
+    if (
+        "taxable_pensions"
+        not in state_facts._STATE_RETIREMENT_REFUSALS.get(state, ((), ""))[0]
+    ):
+        if state in ("GA", "IA") and year == 2025:
+            yield "Pension and IRA relief depends on the retirement facts above. The estimate cannot determine eligibility from federal amounts alone."
+        elif form:
+            yield (
+                "Pensions and IRA distributions. "
+                + state_facts._state_retirement_text(
+                    state,
+                    year,
+                    "graph",
+                    ["taxable_pensions", "taxable_ira_distributions"],
+                    [],
+                )[1]
+            )
+        else:
+            yield "State pension and IRA adjustments have not been validated. Check the state instructions."
+    for entry in form.get("reported_when", ()):
+        if entry.get("value") == "not_included":
+            yield entry["message"]
+    if state in state_facts._STATE_EIC_LINES and (state != "IA" or year == 2025):
+        name, first, second, caveat = state_facts._STATE_EIC_LINES[state]
+        yield f"The refundable earned income credit is outside state_total_tax. Check {name} line {first if year == 2024 else second}. {caveat}".strip()
+    extra = {
+        "CA": "The estimate excludes other nonrefundable credits such as child and dependent care. Supply California alternative minimum tax separately.",
+        "OR": "The state total excludes Portland-area local taxes and refundable credits.",
+        "VA": "The refundable earned income credit is outside state_total_tax.",
+        "IL": "The refundable Illinois Child Tax Credit is excluded. Check Schedule IL-E/EITC Step 5.",
+        "IN": "The total excludes credits.",
+        "ME": "The refundable Maine dependent exemption tax credit and earned income credit are excluded.",
+    }
+    for jurisdiction, first, text in STATE_NOTICES.values():
+        if jurisdiction == state and year >= first:
+            yield text
+    if state == "NY":
+        yield NY_PENSION
+    if state in extra:
+        yield extra[state]
+    if year == 2025 and state == "IA":
+        yield "The total stops before refundable child care credits."
+    yield "This is an income tax estimate. It does not calculate a state refund or balance due."
+
+
+def _state_guide(year, state):
+    from .form_manifest import jurisdiction_form
+    from .mappings import state_natural_to_node
+    from .ots_state_gaps import OTS_STATE_DOMAIN_LIMITS, OTS_STATE_INPUT_GAPS
+
+    facts = sorted(
+        state_facts.available(state, year),
+        key=lambda f: (
+            0
+            if f.required_by
+            else 1
+            if f.required_when
+            or f.name == "income_subtractions_exclude_social_security"
+            else 2
+        ),
+    )
+    opt_in = year in GRAPH_YEARS and not graph_state_in_scope(state, year)
+    summary = (
+        f"Full-year residents. Start with tf.guide(year={year}) for federal inputs."
+    )
+    if opt_in:
+        summary = (
+            '**Unvalidated state estimate. Figures may be wrong. Pass backend="graph", allow_unvalidated=True only if you accept that risk.** '
+            + summary
+        )
+    if facts:
+        summary += f" Pass state_facts=tf.state_facts.{state}(...) with the fields below. An omitted fact can trigger a refusal. Run tf.check with the complete return."
+    else:
+        summary += " No separate state_facts fields are available."
+    limits = []
+    form = {}
+    if year in GRAPH_YEARS:
+        mapping = state_natural_to_node(OTSState(state), year)
+        refused = [
+            name
+            for name in ("dependent_exemptions", "state_adjustment")
+            if name not in mapping
+        ]
+        if refused:
+            limits.append(
+                "Nonzero general inputs refused here: " + ", ".join(refused) + "."
+            )
+        form = jurisdiction_form(year, state) or {}
+        for entry in (
+            *form.get("rejections", ()),
+            *form.get("unavailable_statuses", ()),
+        ):
+            limits.append(public_text(entry["message"]))
+        if state in state_facts._STATE_RETIREMENT_REFUSALS:
+            names, reason = state_facts._STATE_RETIREMENT_REFUSALS[state]
+            limits.append(
+                "Positive amounts refused for " + ", ".join(names) + ". " + reason
+            )
+        if state in _PENSIONS:
+            summary += " " + _PENSIONS[state]
+    else:
+        for gap in (*OTS_STATE_INPUT_GAPS, *OTS_STATE_DOMAIN_LIMITS):
+            if year in gap.years and gap.form_id == STATE_TO_FORM.get(OTSState(state)):
+                limits.append(
+                    public_text(
+                        f"Check {gap.name} before filing. OTS may refuse it. "
+                        + (gap.form_line if hasattr(gap, "form_line") else gap.reason)
+                    )
+                )
+    required = tuple(
+        f.name
+        for f in facts
+        if f.required_statuses is None and len(f.statuses) == len(OTSFilingStatus)
+    )
+    conditional = tuple(
+        f.name
+        for f in facts
+        if f.name not in required
+        and (
+            f.required_by
+            or f.required_when
+            or f.name == "income_subtractions_exclude_social_security"
+        )
+    )
+    example = (
+        f'import tenforty as tf\n\nprint(tf.check(year={year}, state="{state}", w2_income=60000'
+        + (', backend="graph", allow_unvalidated=True' if opt_in else "")
+        + "))"
+    )
+    return TaxGuide(
+        year,
+        state,
+        summary,
+        tuple(_fact_question(f, year) for f in facts),
+        required,
+        conditional,
+        tuple(f.name for f in facts if f.name not in required + conditional),
+        ("Check result.assumptions for the choices used on this return.",),
+        tuple(limits),
+        example,
+        (),
+        omissions=tuple(
+            public_text(_online_paths(line))
+            for line in _state_omissions(year, state, form)
+        ),
+    )
+
+
+def guide(year: int | None = None, state: str | None = None) -> TaxGuide | GuideIndex:
+    """Return the offline coverage index or a checklist for a specific return.
+
+    Print tf.guide() to choose a year. Try tf.guide(2025, "OH") for state
+    inputs and tf.check(...) to review the facts before evaluating. Print
+    the checklist for a summary, .field(name) for one input or .full() for details.
     """
+    import inspect
+
+    from .guidance import guidance
+
+    with guidance(inspect.signature(guide), (), dict(year=year, state=state)):
+        return _guide(year, state)
+
+
+def _guide(year, state):
+    if year is None and state is None:
+        return _index()
     if type(year) is not int or (
         state is not None and (not isinstance(state, str) or not state)
     ):
@@ -587,7 +1094,12 @@ def guide(*, year: int, state: str | None = None) -> TaxGuide:
         if type(year) in (str, float, bool):
             message += f" Received year {year!r}."
         raise ValueError(message)
-    select_backend("auto", year, state)
+    select_backend(
+        "graph" if year in (2024, 2025) else "auto",
+        year,
+        state,
+        allow_unvalidated=year in (2024, 2025),
+    )
     if year == 2026:
         from .federal.policy import RULES
         from .federal.solve import _AXES, _OUTPUTS, GUIDANCE
@@ -602,7 +1114,7 @@ def guide(*, year: int, state: str | None = None) -> TaxGuide:
             summary += " " + _zero_routes(_year())[state]["statement"]
         unavailable = {"dependent_exemptions", "state_adjustment", "state_facts"}
         questions = tuple(
-            Question(fields, rule.question)
+            Question(fields, _projection_prompt(rule.question, fields))
             for rule in RULES.values()
             if (
                 fields := tuple(
@@ -629,6 +1141,12 @@ def guide(*, year: int, state: str | None = None) -> TaxGuide:
             "separation_agreement_or_decree",
             "separate_homes_at_year_end",
         )
+        codes = (
+            "federal_missing_fact — Missing fact the caller can supply. Pass the argument named by identifier.",
+            "federal_pending_guidance — Waiting on final official guidance. Changing the deduction election changes the return. Using Standard in place of itemizing can overstate tax.",
+            "federal_out_of_scope — Outside this estimate's scope. No additional fact resolves the refusal for the same return.",
+            "state_year_unavailable — The requested state estimate is not yet available. The identifier gives the state code.",
+        )
         return TaxGuide(
             year,
             state,
@@ -642,23 +1160,88 @@ def guide(*, year: int, state: str | None = None) -> TaxGuide:
                 for k in q.inputs
                 if k not in required + conditional
             ),
-            tuple(r.treatment for r in RULES.values()),
             (
-                "federal_missing_fact — Missing fact the caller can supply. Pass the argument named by identifier.",
-                "federal_pending_guidance — Waiting on final official guidance. Changing the deduction election changes the return. Using Standard in place of itemizing can overstate tax.",
-                "federal_out_of_scope — Outside this estimate's scope. No additional fact resolves the refusal for the same return.",
-                "state_year_unavailable — The requested state estimate is not yet available. The identifier gives the state code.",
+                "Omitted income starts at zero. The filing status defaults to Single.",
+                "The age flags apply the senior deduction automatically where eligible.",
+                "Give the taxable part of each pension or IRA distribution, even if zero.",
+                "Check child counts and eligibility before relying on credits. An undetermined credit appears as None.",
+                "Report each spouse's business income separately on a joint return when both have businesses.",
+                "Read result.assumptions for the choices and draft instructions used.",
+            ),
+            (
+                "Federal income tax and credits for the income sources listed above. State coverage is limited to "
+                + states
+                + ".",
                 'A 2026 federal batch stops atomically. Each entry in error.details["refusals"] gives row_index, code and identifier in original order. In zip mode, fix or omit those positions across all input columns before retrying. Scalars and routing, validation and engine errors have no list.',
                 GUIDANCE,
                 "Solve inputs include " + ", ".join(_AXES) + ".",
                 "Solve outputs include " + ", ".join(_OUTPUTS) + ".",
-                "Refunds and balances due are unavailable for 2026.",
+                *codes,
             ),
             _example(year, state),
             (("Form 1040", "https://www.irs.gov/forms-pubs/about-form-1040"),),
+            refusal_codes=codes,
+            omissions=(
+                "Refunds and balances due are unavailable for 2026.",
+                "The estimate leaves out the charitable deduction for nonitemizers.",
+                CARE_CREDIT,
+                "Nonzero dependent_exemptions and state_adjustment are refused. State facts are unavailable.",
+                *(_state_omissions(year, state, {}) if state else ()),
+            ),
         )
-    if year not in _GUIDE_YEARS or state not in _GUIDE_TITLES:
-        raise ValueError(
-            "Guides cover federal (state=None) and Indiana (state='IN') for 2024 and 2025."
+    if year < 2024 and not state:
+        return TaxGuide(
+            year,
+            None,
+            "OpenTaxSolver federal estimate. Check that your installation includes OTS.",
+            (
+                Question(
+                    ("filing_status",),
+                    "How are you filing? Choose from "
+                    + _choices(OTSFilingStatus)
+                    + ".",
+                ),
+                Question(
+                    ("standard_or_itemized",),
+                    "Choose from " + _choices(OTSDeductionType) + ".",
+                ),
+                Question(("w2_income",), "What are your wages?"),
+            ),
+            ("year",),
+            (),
+            ("filing_status", "standard_or_itemized", "w2_income"),
+            ("Omitted income defaults to zero.",),
+            (
+                "Check unsupported inputs with tf.check. Retirement distributions and Social Security are unavailable on this route.",
+            ),
+            _example(year, None),
+            (("Form 1040", f"https://www.irs.gov/pub/irs-prior/i1040gi--{year}.pdf"),),
         )
-    return _federal(year) if state is None else _indiana(year)
+    if state is None:
+        return _federal(year)
+    if state == "IN" and year in _GUIDE_YEARS:
+        from dataclasses import replace
+
+        indiana = _indiana(year)
+        general = _state_guide(year, state)
+        return replace(
+            indiana,
+            questions=tuple(
+                Question(
+                    q.inputs,
+                    q.prompt
+                    + " "
+                    + " ".join(
+                        dict.fromkeys(
+                            _fact_question(f, year, details_only=True).prompt
+                            for f in state_facts.available(state, year)
+                            if f.name in q.inputs
+                        )
+                    ),
+                )
+                for q in indiana.questions
+            ),
+            limitations=indiana.limitations + general.limitations,
+            omissions=general.omissions,
+        )
+    return _state_guide(year, state)

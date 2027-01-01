@@ -257,6 +257,7 @@ def test_earned_income_credit_is_30_percent_of_the_federal_credit(year):
     expected = math.floor(federal * 0.30 + 0.5)
     assert without.state_total_tax - with_credit.state_total_tax == expected
     assert [a.id for a in with_credit.assumptions] == [
+        "federal.form_2441.care_credit_excluded",
         "federal.form_8959.line_1.w2_box_1_used_as_box_5",
         "oh.local_income_tax",
     ]

@@ -308,7 +308,11 @@ def _check(v, row, compared=None):
         return "no total"
     checked = check_outputs(result, cells, v)
     if row.get("in_eic_disallowance") == "unknown":
-        assert result.federal_earned_income_credit is None
+        # IRS EITC tables, 2026 maximum AGI across all child counts.
+        limit = 70244 if v["filing_status"] == "Married/Joint" else 62974
+        assert result.federal_earned_income_credit == (
+            0 if form_cell(cells, "11a") >= limit else None
+        )
         return "unknown EIC eligibility"
     if (
         v.get("schedule_1_income")

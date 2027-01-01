@@ -661,6 +661,12 @@ def _assert_metadata(args: dict, assumptions: tuple, engine: str, result: dict) 
     assumptions = tuple(record for record in assumptions if record["id"] != CTC_ID)
     status = args["filing_status"]
     expected = set()
+    if args.get("rental_income", 0) > 0:
+        expected.add("federal.qbi.rental_profit_excluded")
+    if args.get("num_dependents") and (
+        args.get("w2_income", 0) > 0 or args.get("self_employment_income", 0) > 0
+    ):
+        expected.add("federal.form_2441.care_credit_excluded")
     if not args.get("num_dependents"):
         if status == "Head_of_House":
             expected.add("federal.form_1040.filing_status.head_of_household")

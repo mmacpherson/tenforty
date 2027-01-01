@@ -453,7 +453,7 @@ def test_ots_map_passes_dependents_and_age_boxes(year, inputs):
 )
 def test_ots_refuses_the_schedule_1a_subtractions_it_cannot_take(name):
     """OTS gets no Schedule OR-ASC codes 390-392; graph computes them."""
-    with pytest.raises(UnsupportedInputError, match=r"tenforty-s48h\.119"):
+    with pytest.raises(UnsupportedInputError, match="not yet mapped"):
         evaluate_return(
             year=2025, state="OR", w2_income=60_000, backend="ots", **{name: 1_000}
         )
