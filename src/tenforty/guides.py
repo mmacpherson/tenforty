@@ -9,10 +9,12 @@ from .graph_scope import graph_state_in_scope
 from .guidance import public_text
 from .models import (
     STATE_TO_FORM,
+    InterpretedTaxReturn,
     OTSDeductionType,
     OTSErrorPolicy,
     OTSFilingStatus,
     OTSState,
+    TaxReturnInput,
 )
 from .routing import GRAPH_YEARS, OTS_YEARS, graph_covers, ots_serves, select_backend
 
@@ -181,9 +183,9 @@ class TaxGuide:
         if not matches and self.state:
             return guide(self.year).field(name)
         if self.state is None or self.year == 2026:
-            from .models import TaxReturnInput
-
             field = TaxReturnInput.model_fields.get(name)
+            if name in ("federal_tax_bracket", "state_tax_bracket"):
+                field = InterpretedTaxReturn.model_fields[name]
             if field and field.description and field.description not in matches:
                 matches.append(_online_paths(public_text(field.description)))
         if not matches:
@@ -233,6 +235,8 @@ class TaxGuide:
                 )
         if state and year != 2026:
             lines.extend(self._state_interview())
+        if year in GRAPH_YEARS:
+            lines.append("For the rate on the next dollar use marginal_rate().")
         lines.append("What this leaves out")
         lines.append(
             CARE_CREDIT
@@ -322,6 +326,26 @@ class TaxGuide:
             )
             if self.year in GRAPH_YEARS:
                 lines.append('Income solving accepts on_step="raise" or "closer".')
+        if self.year in GRAPH_YEARS:
+            lines.extend(["", "## Brackets and marginal rates", ""])
+            results = InterpretedTaxReturn.model_fields
+            lines.append(
+                f"- `federal_tax_bracket` — {results['federal_tax_bracket'].description}"
+            )
+            if self.state and self.year in (2024, 2025):
+                from .form_manifest import jurisdiction_form
+
+                form = jurisdiction_form(self.year, self.state) or {}
+                if any(
+                    row["field"] == "state_tax_bracket"
+                    for row in form.get("outputs", ())
+                ):
+                    lines.append(
+                        f"- `state_tax_bracket` — {results['state_tax_bracket'].description}"
+                    )
+            lines.append(
+                f"- `qualified_dividends` — {TaxReturnInput.model_fields['qualified_dividends'].description}"
+            )
         for heading, items in (
             ("Defaults to check", self.assumptions),
             (

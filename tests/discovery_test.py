@@ -614,3 +614,46 @@ def test_treasury_prompt_tracks_state_notices(year):
             assert "U.S. Treasury interest" in text
             if note.input:
                 assert note.input.split(".")[-1] in text
+
+
+@pytest.mark.parametrize("year", [2024, 2025, 2026])
+def test_bracket_and_dividend_planning_guidance(year):
+    """The result fields and the guide distinguish brackets from planning rates."""
+    guide = tf.guide(year)
+    bracket = guide.field("federal_tax_bracket")
+    assert "marginal_rate()" in bracket and "line 15" in bracket
+    assert "total federal taxable income" in bracket and "phase-outs" in bracket
+    assert "marginal_rate()" in str(guide)
+    assert "qualified dividends" in bracket
+    assert "total federal taxable income" in guide.full()
+    dividends = guide.field("qualified_dividends")
+    for text in (
+        guide.full(),
+        dividends,
+        inspect.getdoc(tf.marginal_rate),
+        inspect.getdoc(tf.marginal_rates),
+    ):
+        assert "ordinary_dividends" in text and "qualified_dividends" in text
+        assert "negative" in text and "At or above" in text
+        assert "two evaluate_return()" in text
+    if year < 2026:
+        assert "`state_tax_bracket`" not in tf.guide(year, "IN").full()
+        assert "`state_tax_bracket`" in tf.guide(year, "OH").full()
+        state = tf.guide(year, "OH").field("state_tax_bracket")
+        assert "taxable nonbusiness income" in state
+        assert "marginal_rate(output='state_total_tax')" in state
+
+
+@pytest.mark.parametrize("function", [tf.marginal_rate, tf.marginal_rates])
+def test_rate_help_names_what_total_tax_includes(function):
+    """Show why a rate can land on either side of the schedule bracket."""
+    text = " ".join(inspect.getdoc(function).split())
+    for term in (
+        "above or below",
+        "Additional Medicare Tax",
+        "net investment income tax",
+        "self-employment tax",
+        "AMT",
+        "credit phase-outs",
+    ):
+        assert term in text

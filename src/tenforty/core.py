@@ -3831,6 +3831,18 @@ def marginal_rate(
 ) -> float | MarginalRateResult:
     """Compute a planning rate or a MarginalRateResult with .rate.
 
+    The rate reflects all taxes in ``output`` and can be above or below the
+    bracket. For ``total_tax``, this includes Additional Medicare Tax, net
+    investment income tax, self-employment tax, alternative minimum tax (AMT)
+    and the effects of credit phase-outs.
+
+    When qualified_dividends is below ordinary_dividends, the rate for
+    ``wrt='qualified_dividends'`` measures a change in classification.
+    The dividend total stays fixed, so the rate is often negative.
+    At or above the total, both amounts rise. For a new qualified dividend,
+    compare two evaluate_return() calls. Increase both dividend inputs by
+    the same amount in the second call.
+
     Pass ``with_assumptions=True`` for the rate result with ``assumptions``.
     The gross axes ira_distributions and pensions hold taxable amounts
     fixed. Use taxable_ira_distributions or taxable_pensions for taxable income.
@@ -4003,6 +4015,18 @@ def marginal_rates(
     _supplied: frozenset[str] | None = None,
 ) -> dict[str, float | None] | MarginalRatesResult:
     """Compute planning rates or a MarginalRatesResult with .rates.
+
+    The rate reflects all taxes in ``output`` and can be above or below the
+    bracket. For ``total_tax``, this includes Additional Medicare Tax, net
+    investment income tax, self-employment tax, alternative minimum tax (AMT)
+    and the effects of credit phase-outs.
+
+    When qualified_dividends is below ordinary_dividends, the rate for
+    ``qualified_dividends`` measures a change in classification.
+    The dividend total stays fixed, so the rate is often negative.
+    At or above the total, both amounts rise. For a new qualified dividend,
+    compare two evaluate_return() calls. Increase both dividend inputs by
+    the same amount in the second call.
 
     Pass ``with_assumptions=True`` for the rate result with ``assumptions``.
     The gross axes ira_distributions and pensions hold taxable amounts

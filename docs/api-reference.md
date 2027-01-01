@@ -244,13 +244,16 @@ orchestration layer before rerunning Form 1040.
 | state_adjusted_gross_income     | State-level Adjusted Gross Income                     |
 | state_taxable_income            | Income subject to state tax after deductions          |
 | state_total_tax                 | Total state tax liability                             |
-| state_tax_bracket               | Rate-schedule bracket (percent) holding state taxable income; None when not defined (no state, or not reported for that state) |
+| state_tax_bracket               | Rate-schedule bracket (percent) at the income subject to the schedule (Ohio uses taxable nonbusiness income). None when unavailable |
 | state_effective_tax_rate        | State tax as a percent of state taxable income; None when not defined |
 | assumptions                     | Recorded conventions this computation used because no input supplied them, as `Assumption` records (`()` if none were recorded; `None` on a failed return). Most are state conventions; Federal records have `state` null: `federal.itemized_deductions.legacy_amt` for the deprecated `itemized_deductions`, records where an OTS 2018-2023 return leaves out a credit, an election or a tax, `federal.schedule_se.joint_one_schedule_se` for a joint return's one Schedule SE, `federal.form_8995.qbi_loss_carryforward_not_tracked` for a qualified business net loss, `federal.form_1040.line_12e.spouse_eligibility` when a separate filer uses the spouse’s age or blindness for the standard deduction, and `federal.form_8615.not_applied` and `federal.dependent_filer.joint_return_with_tax` for a filer who can be claimed as a dependent (listed in [State facts](state-facts.md)). In `evaluate_returns`, a list of each record's JSON. See [State facts](state-facts.md) and [Itemized deductions](itemized-deductions.md) |
 
-The bracket fields are the rate schedule's own bracket, not `marginal_rate()`,
-which is the graph's planning sensitivity (see
-[Marginal Rates for Every Input](#marginal-rates-for-every-input)). The graph reports state brackets for CA,
+For 2024–2026, the federal bracket uses total taxable income on Form 1040
+line 15. Long-term gains and qualified dividends can put that total above
+the bracket for the next dollar of wages. For planning, use
+[`marginal_rate()`](#marginal-rates-for-every-input). It reflects all taxes
+in the selected output and the effects of phase-outs, so it can be above
+or below the bracket. The graph reports state brackets for CA,
 NJ, NY, OH, OR and VA at full precision; OTS prints its bracket to 0.1%, so
 the two can differ in the last digit (NY 6.85% is 6.9 on OTS).
 
@@ -344,6 +347,13 @@ supply the amount California taxes in
 `state_facts=tenforty.state_facts.CA(taxable_other_income=...)`.
 Use zero only if you know none of the amount is taxable there. For a
 comparison, evaluate both scenarios with the facts that apply to each.
+
+**New qualified dividends.** While `qualified_dividends` is below
+`ordinary_dividends`, increasing just the qualified part reclassifies
+existing income. The total stays fixed and the rate is often negative.
+At or above the total, both amounts rise together. To measure a new
+qualified dividend, compare two `evaluate_return()` calls. Increase both
+inputs by the dividend amount in the second call.
 
 Both Python rate functions follow a small increase in the selected input.
 At a continuous kink the rate uses the side reached by that increase.

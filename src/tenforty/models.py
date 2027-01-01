@@ -794,7 +794,16 @@ class TaxReturnInput(BaseModel):
             "nonzero amount reports that in assumptions."
         ),
     )
-    qualified_dividends: float = 0.0
+    qualified_dividends: float = Field(
+        default=0.0,
+        description=(
+            "The qualified part of ordinary_dividends. For 2024 through 2026, while this part is below the total, "
+            "wrt='qualified_dividends' reclassifies existing dividends. The total stays fixed, so the rate "
+            "is often negative. At or above the total, increasing the qualified part raises the total too. "
+            "For a new qualified dividend, compare two evaluate_return() calls. Add the same amount to "
+            "ordinary_dividends and qualified_dividends in the second call."
+        ),
+    )
     ordinary_dividends: float = 0.0
     short_term_capital_gains: float = Field(
         default=0.0,
@@ -2237,7 +2246,15 @@ class InterpretedTaxReturn(BaseModel):
 
     federal_adjusted_gross_income: float = 0.0
     federal_effective_tax_rate: float | None = None
-    federal_tax_bracket: float | None = None
+    federal_tax_bracket: float | None = Field(
+        default=None,
+        description=(
+            "The statutory ordinary income bracket in percent at total federal taxable income "
+            "(Form 1040 line 15 for 2024 through 2026). Long-term gains and qualified dividends can put "
+            "that total in a higher bracket than the next dollar of wages. The bracket excludes "
+            "other taxes and phase-outs. Use marginal_rate() for planning."
+        ),
+    )
     federal_taxable_income: float = 0.0
     federal_qbi_deduction: float = 0.0
     federal_amt: float = 0.0
@@ -2279,7 +2296,14 @@ class InterpretedTaxReturn(BaseModel):
     )
     state_taxable_income: float = 0.0
     state_total_tax: float = 0.0
-    state_tax_bracket: float | None = None
+    state_tax_bracket: float | None = Field(
+        default=None,
+        description=(
+            "The state rate schedule's bracket in percent at the income subject to that schedule, "
+            "when reported. Ohio uses taxable nonbusiness income. Other taxes and phase-outs can "
+            "change the rate on the next dollar. Use marginal_rate(output='state_total_tax') for planning."
+        ),
+    )
     state_effective_tax_rate: float | None = None
 
     assumptions: tuple[Assumption, ...] | None = Field(

@@ -31,6 +31,11 @@ Ask a few relevant questions at a time. Leave out names and identifying numbers.
 Use backend="auto" or "graph". Choices for on_error are `raise`, `warn`, `ignore`. Batch mode accepts "cross" or "zip".
 Income solving accepts on_step="raise" or "closer".
 
+## Brackets and marginal rates
+
+- `federal_tax_bracket` — The statutory ordinary income bracket in percent at total federal taxable income (Form 1040 line 15 for 2024 through 2026). Long-term gains and qualified dividends can put that total in a higher bracket than the next dollar of wages. The bracket excludes other taxes and phase-outs. Use marginal_rate() for planning.
+- `qualified_dividends` — The qualified part of ordinary_dividends. For 2024 through 2026, while this part is below the total, wrt='qualified_dividends' reclassifies existing dividends. The total stays fixed, so the rate is often negative. At or above the total, increasing the qualified part raises the total too. For a new qualified dividend, compare two evaluate_return() calls. Add the same amount to ordinary_dividends and qualified_dividends in the second call.
+
 ## Defaults to check
 
 - Filing status defaults to Single. Omitted income amounts generally count as zero.
